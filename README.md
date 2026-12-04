@@ -1,56 +1,49 @@
-# Welcome to your Expo app 👋
+# PALO
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Tarefas e notas arrumadas pelo método P.A.R.A (projetos, áreas, recursos,
+arquivo). Um só código em TypeScript para iPhone, iPad, Android, web, Mac e
+Windows, com os dados no Supabase e sincronizados entre todos.
 
-## Get started
+É a sucessora da app SwiftUI em `todoapp`, com o mesmo modelo de dados, a
+mesma paleta azul e neutra, e as mesmas regras: listas inteligentes, tarefas
+recorrentes que se clonam ao fechar, lixo com 30 dias.
 
-1. Install dependencies
+## Stack
 
-   ```bash
-   npm install
-   ```
+- **Expo (React Native) + Expo Router** — iOS, iPadOS e Android nativos, e a
+  web através do react-native-web.
+- **Supabase** — Postgres, login com email e sincronização em tempo real. O
+  esquema está em `supabase/migrations/`; cada linha tem dono e o RLS só deixa
+  cada utilizador ver as suas.
+- **Mac e Windows** — a fazer (fase 4): a build web dentro do Tauri.
 
-2. Start the app
+## Desenvolvimento
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npm install
+cp .env.example .env.local   # e preencher com o URL e a chave publishable
+npm run web                  # browser
+npm run ios                  # simulador do iPhone (precisa de uma development build)
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Antes de dar uma tarefa por acabada: `npm run typecheck` e `npm run lint`.
 
-### Other setup steps
+## Estrutura
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+- `src/app/` — os ecrãs (rotas do Expo Router). `(app)/` precisa de sessão.
+- `src/components/` — a moldura (`Shell`: sidebar nos ecrãs largos, separadores
+  no telemóvel), as linhas e o editor de tarefas, componentes base.
+- `src/lib/` — o armazém de dados (`store.tsx`), datas e recorrência,
+  quick-add em linguagem natural, cliente Supabase.
+- `src/theme/` — a paleta, clara e escura.
 
-## Learn more
+## Deploy
 
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- **Web** — `npm run build:web` gera `dist/`. O `vercel.json` já está pronto:
+  importar o repositório na Vercel e definir `EXPO_PUBLIC_SUPABASE_URL` e
+  `EXPO_PUBLIC_SUPABASE_KEY`. Depois, acrescentar o domínio aos *Redirect URLs*
+  do Supabase (Authentication → URL Configuration).
+- **iPhone e iPad** — `npx eas-cli@latest build -p ios` e
+  `npx eas-cli@latest submit -p ios`. Precisa de uma conta Expo e do Apple
+  Developer Program (99 €/ano).
+- **Android** — `npx eas-cli@latest build -p android`.
