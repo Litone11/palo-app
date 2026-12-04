@@ -35,7 +35,7 @@ export default function Review() {
     .filter((t) => isUpcoming(t, now))
     .sort((a, b) => a.when_date!.localeCompare(b.when_date!))
     .slice(0, 6);
-  const projects = live(folders).filter((f) => f.category === ParaCategory.Projects).sort(byOrder);
+  const projects = live(folders).filter((f) => f.category === ParaCategory.Projects && !f.completed_at).sort(byOrder);
   const recentNotes = live(notes).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 5);
   const doneToday = tasks.filter((t) => t.completed_at && new Date(t.completed_at).toDateString() === now.toDateString()).length;
 

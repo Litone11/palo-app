@@ -33,6 +33,10 @@ export type Folder = {
   status: ProjectStatus;
   deadline: string | null;
   parent_area_id: string | null;
+  /** O que o projeto é, escrito por baixo do título. */
+  notes: string;
+  /** Preenchido quando o projeto foi concluído; sai da sidebar e vai para o Registo. */
+  completed_at: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;

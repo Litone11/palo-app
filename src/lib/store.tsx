@@ -246,6 +246,8 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
           status: ProjectStatus.NotStarted,
           deadline: null,
           parent_area_id: null,
+          notes: '',
+          completed_at: null,
           deleted_at: null,
           ...stamp(),
           ...fields,

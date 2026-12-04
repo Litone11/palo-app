@@ -1,18 +1,21 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { DatePicker } from '@/components/DatePicker';
 import { useCapture } from '@/components/Shell';
 import { TaskSection, useSticky } from '@/components/TaskList';
 import { QuickAdd } from '@/components/tasks';
-import { formatDue, relativeAge } from '@/lib/dates';
+import { formatDue, formatShortDate, relativeAge } from '@/lib/dates';
 import { folderNotes, folderTasks, lastActivity, progress } from '@/lib/folders';
 import { byListOrder } from '@/lib/lists';
+import { isActiveProject, useCompleteProject } from '@/lib/projects';
 import { byOrder, live, noteExcerpt, noteTitle, useStore } from '@/lib/store';
 import { ParaCategory, ProjectStatus, folderColors, statusName, type Folder, type Heading, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { space, tabular } from '@/theme/tokens';
+import { useColors } from '@/theme/theme';
 import { Anchored, Button, Empty, Field, Icon, IconButton, ListRow, Menu, MenuItem, Page, Pill, ProgressPie, SectionHeader, Separator, Text, Touchable, useIsWide } from '@/ui';
 
 const singular: Record<ParaCategory, string> = {
@@ -52,10 +55,12 @@ export default function FolderScreen() {
 }
 
 function FolderPage({ folder }: { folder: Folder }) {
+  const c = useColors();
   const wide = useIsWide();
   const store = useStore();
   useCapture({ folder_id: folder.id });
   const trash = useTrash();
+  const completeProject = useCompleteProject();
   const [showDone, setShowDone] = useState(false);
   const [fresh] = useState(!folder.name);
 
@@ -70,14 +75,25 @@ function FolderPage({ folder }: { folder: Folder }) {
   const headings = store.headings.filter((h) => h.folder_id === folder.id).sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
   const loose = open.filter((t) => !t.heading_id || !headings.some((h) => h.id === t.heading_id));
   const notes = folderNotes(folder, store.folders, store.notes).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-  const children = live(store.folders).filter((f) => f.parent_area_id === folder.id).sort(byOrder);
+  const children = live(store.folders).filter((f) => f.parent_area_id === folder.id && isActiveProject(f)).sort(byOrder);
+  const finishedChildren = live(store.folders).filter((f) => f.parent_area_id === folder.id && f.completed_at).length;
+  const completed = isProject && !!folder.completed_at;
   const areas = live(store.folders).filter((f) => f.category === ParaCategory.Areas && f.id !== folder.id);
   const area = areas.find((a) => a.id === folder.parent_area_id);
   const p = progress(all);
 
   const icon = isArea ? (
     <View style={styles.titleIcon}><Icon name="cube-outline" size={24} tint={folder.color_hex} /></View>
-  ) : isProject || archived ? (
+  ) : completed ? (
+    // Concluir faz o círculo dar lugar a um visto, a crescer.
+    <Animated.View entering={ZoomIn.springify().damping(14)} style={styles.titleIcon}>
+      <Icon name="checkmark-circle" size={26} tint={folder.color_hex} />
+    </Animated.View>
+  ) : isProject ? (
+    <Touchable onPress={() => completeProject(folder)} rounded={14} accessibilityLabel="Concluir projeto" style={styles.titleIcon}>
+      <ProgressPie value={p.ratio} color={folder.color_hex} size={22} />
+    </Touchable>
+  ) : archived ? (
     <View style={styles.titleIcon}><ProgressPie value={p.ratio} color={folder.color_hex} size={22} /></View>
   ) : (
     <View style={styles.titleIcon}><Icon name="bookmark-outline" size={22} tint={folder.color_hex} /></View>
@@ -88,7 +104,11 @@ function FolderPage({ folder }: { folder: Folder }) {
       title={folder.name}
       editTitle={{ onChange: (name) => update({ name }), placeholder: `Novo ${singular[folder.category].toLowerCase()}`, autoFocus: fresh }}
       icon={icon}
-      subtitle={`${singular[folder.category]}${p.total ? `  ·  ${p.done} de ${p.total} feitas` : ''}  ·  mexido ${relativeAge(lastActivity(folder, all, notes))}`}
+      subtitle={
+        completed
+          ? `Projeto concluído a ${formatShortDate(folder.completed_at!)}`
+          : `${singular[folder.category]}${p.total ? `  ·  ${p.done} de ${p.total} feitas` : ''}  ·  mexido ${relativeAge(lastActivity(folder, all, notes))}`
+      }
       actions={
         <Anchored width={260} trigger={(open) => <IconButton icon="ellipsis-horizontal" label="Mais" onPress={open} />}>
           {(close) => (
@@ -112,6 +132,18 @@ function FolderPage({ folder }: { folder: Folder }) {
                 ))}
               </Menu>
               <Separator />
+              {isProject && (
+                <>
+                  <Menu>
+                    {completed ? (
+                      <MenuItem icon="arrow-undo-outline" label="Reabrir projeto" onPress={() => { update({ completed_at: null }); close(); }} />
+                    ) : (
+                      <MenuItem icon="checkmark-circle-outline" label="Concluir projeto" onPress={() => { close(); completeProject(folder); }} />
+                    )}
+                  </Menu>
+                  <Separator />
+                </>
+              )}
               <Menu>
                 {!archived && <MenuItem icon="archive-outline" label="Arquivar" onPress={() => { update({ category: ParaCategory.Archive, is_archived: true }); close(); }} />}
                 <MenuItem icon="trash-outline" label="Apagar" destructive onPress={() => { close(); trash('folders', folder.id); router.navigate('/'); }} />
@@ -164,7 +196,18 @@ function FolderPage({ folder }: { folder: Folder }) {
           </Anchored>
         )}
         {archived && <Button title="Tirar do arquivo" icon="arrow-undo-outline" onPress={() => update({ category: ParaCategory.Projects, is_archived: false })} />}
+        {completed && <Button title="Reabrir" icon="arrow-undo-outline" onPress={() => update({ completed_at: null })} />}
       </View>
+
+      {/* As notas do projeto: o que ele é, sem caixa à volta. */}
+      <Field
+        bare
+        multiline
+        value={folder.notes}
+        onChangeText={(notes) => update({ notes })}
+        placeholder="Notas"
+        style={[styles.notes, { color: c.textSecondary }]}
+      />
 
       {isArea && (
         <>
@@ -174,17 +217,34 @@ function FolderPage({ folder }: { folder: Folder }) {
           }} />} />
           {children.map((ch) => {
             const cp = progress(folderTasks(ch, store.folders, store.tasks));
+            const left = cp.total - cp.done;
             return (
               <ListRow
                 key={ch.id}
                 leading={<ProgressPie value={cp.ratio} color={ch.color_hex} size={16} />}
                 title={ch.name || 'Novo projeto'}
-                trailing={cp.total ? <Text variant="meta" color="textTertiary" style={tabular}>{cp.done}/{cp.total}</Text> : undefined}
+                detail={statusName[ch.status]}
+                trailing={
+                  <View style={styles.childMeta}>
+                    {ch.deadline && (
+                      <View style={styles.childDeadline}>
+                        <Icon name="flag-outline" size={12} color="textTertiary" />
+                        <Text variant="meta" color="textTertiary" style={tabular}>{formatDue(ch.deadline, false)}</Text>
+                      </View>
+                    )}
+                    {left > 0 && <Text variant="meta" color="textTertiary" style={tabular}>{left}</Text>}
+                  </View>
+                }
                 onPress={() => router.navigate(`/folder/${ch.id}`)}
               />
             );
           })}
-          {children.length === 0 && <Text variant="meta" color="textTertiary" style={{ padding: space[2] }}>Sem projetos nesta área.</Text>}
+          {children.length === 0 && <Text variant="meta" color="textTertiary" style={{ padding: space[2] }}>Sem projetos a correr.</Text>}
+          {finishedChildren > 0 && (
+            <Text variant="meta" color="textTertiary" style={{ paddingHorizontal: space[2], paddingTop: space[1] }}>
+              {finishedChildren === 1 ? '1 projeto concluído, no Registo' : `${finishedChildren} projetos concluídos, no Registo`}
+            </Text>
+          )}
         </>
       )}
 
@@ -254,6 +314,9 @@ function HeadingBlock({ heading, tasks }: { heading: Heading; tasks: Task[] }) {
 }
 
 const styles = StyleSheet.create({
+  notes: { marginTop: space[3], marginLeft: 36, minHeight: 24 },
+  childMeta: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  childDeadline: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   headingRow: { flexDirection: 'row', alignItems: 'center', minHeight: 28, paddingBottom: space[1], gap: space[2] },
   footerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[1], marginTop: space[4], marginLeft: -space[2] },
   titleIcon: { width: 28, alignItems: 'center' },

@@ -1,27 +1,20 @@
 import { router } from 'expo-router';
 
-import { formatShortDate } from '@/lib/dates';
 import { live, useStore } from '@/lib/store';
 import { ParaCategory } from '@/lib/types';
 import { useColors } from '@/theme/theme';
-import { tabular } from '@/theme/tokens';
-import { Empty, IconButton, ListRow, Page, ProgressPie, Row, SectionHeader, Text, TitleIcon } from '@/ui';
+import { Empty, IconButton, ListRow, Page, ProgressPie, TitleIcon } from '@/ui';
 
-/** O que já não puxa por ninguém: projetos arquivados e tarefas feitas. */
+/** As pastas postas de lado. As tarefas feitas e os projetos concluídos estão no Registo. */
 export default function Archive() {
   const c = useColors();
   const store = useStore();
   const folders = live(store.folders).filter((f) => f.category === ParaCategory.Archive);
-  const done = store.tasks
-    .filter((t) => !t.deleted_at && t.is_completed)
-    .sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
-    .slice(0, 200);
 
   return (
     <Page title="Arquivo" icon={<TitleIcon name="archive" tint={c.textSecondary} />}>
       {folders.length > 0 && (
         <>
-          <SectionHeader title="Pastas" style={{ marginTop: 0 }} />
           {folders.map((f) => (
             <ListRow
               key={f.id}
@@ -33,21 +26,7 @@ export default function Archive() {
           ))}
         </>
       )}
-      <SectionHeader title="Registo" style={folders.length ? undefined : { marginTop: 0 }} />
-      {done.map((t) => (
-        <ListRow
-          key={t.id}
-          muted
-          title={t.title || 'Sem título'}
-          trailing={
-            <Row gap={1}>
-              {t.completed_at && <Text variant="meta" color="textTertiary" style={tabular}>{formatShortDate(t.completed_at)}</Text>}
-              <IconButton icon="arrow-undo-outline" label="Reabrir" size={16} color="textTertiary" onPress={() => store.toggleTask(t)} />
-            </Row>
-          }
-        />
-      ))}
-      {done.length === 0 && folders.length === 0 && <Empty icon="archive-outline" />}
+      {folders.length === 0 && <Empty icon="archive-outline" />}
     </Page>
   );
 }

@@ -127,7 +127,7 @@ export function QuickAdd({ defaults = {}, placeholder }: { defaults?: Partial<Ta
   const { addTask, folders } = useStore();
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
-  const parsed = text.trim() ? parseQuickAdd(text, live(folders)) : null;
+  const parsed = text.trim() ? parseQuickAdd(text, live(folders).filter((f) => !f.completed_at)) : null;
   const hints = parsed
     ? [
         parsed.when_bucket === 'someday' ? 'Algum dia' : parsed.when_bucket === 'evening' ? 'Esta noite' : parsed.when_date && formatDue(parsed.when_date, parsed.has_when_time),
@@ -288,7 +288,7 @@ function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onClose: (
   const update = (patch: Partial<Task>) => store.updateTask(task.id, patch);
   const whenDate = task.when_date ? new Date(task.when_date) : null;
   const today = startOfDay(new Date());
-  const folders = live(store.folders).filter((f) => f.category !== ParaCategory.Archive).sort(byOrder);
+  const folders = live(store.folders).filter((f) => f.category !== ParaCategory.Archive && (!f.completed_at || f.id === task.folder_id)).sort(byOrder);
   const folder = folders.find((f) => f.id === task.folder_id);
   const headings = folder ? store.headings.filter((h) => h.folder_id === folder.id).sort((a, b) => a.sort_order - b.sort_order) : [];
   const heading = headings.find((h) => h.id === task.heading_id);

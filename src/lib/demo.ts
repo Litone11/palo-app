@@ -25,12 +25,17 @@ export function demoData(): Data {
 
   const folder = (name: string, category: ParaCategory, color: string, extra: Partial<Folder> = {}): Folder => ({
     id: id(), name, category, color_hex: color, icon_name: 'folder', sort_order: n, is_archived: false,
-    status: ProjectStatus.NotStarted, deadline: null, parent_area_id: null, created_at: stamp, updated_at: stamp, deleted_at: null, ...extra,
+    status: ProjectStatus.NotStarted, deadline: null, parent_area_id: null, notes: '', completed_at: null, created_at: stamp, updated_at: stamp, deleted_at: null, ...extra,
   });
   const casa = folder('Casa', ParaCategory.Areas, '#5E9478');
   const trabalho = folder('Trabalho', ParaCategory.Areas, '#5B74C4');
   const mudanca = folder('Mudança de casa', ParaCategory.Projects, '#B08A3E', { parent_area_id: casa.id, status: ProjectStatus.InProgress, deadline: iso(addDays(today, 18)) });
-  const site = folder('Novo site do estúdio', ParaCategory.Projects, '#3F8C94', { parent_area_id: trabalho.id, status: ProjectStatus.InProgress });
+  const site = folder('Novo site do estúdio', ParaCategory.Projects, '#3F8C94', {
+    parent_area_id: trabalho.id,
+    status: ProjectStatus.InProgress,
+    notes: 'Site novo em português e inglês, pronto antes da feira de março.',
+  });
+  const passaporte = folder('Renovar o passaporte', ParaCategory.Projects, '#8A6FB8', { completed_at: iso(addDays(now, -1)) });
   const ferias = folder('Férias de verão', ParaCategory.Projects, '#C0657A');
   const receitas = folder('Receitas', ParaCategory.Resources, '#7C7F88');
 
@@ -62,6 +67,8 @@ export function demoData(): Data {
     task('Aprender a fazer pão', { when_bucket: 'someday' }),
     task('Comprar lâmpadas'),
     task('Marcar dentista'),
+    task('Tirar fotografia tipo passe', { folder_id: passaporte.id, is_completed: true, completed_at: iso(addDays(now, -2)) }),
+    task('Marcar ida à loja do cidadão', { folder_id: passaporte.id, is_completed: true, completed_at: iso(addDays(now, -1)) }),
   ];
   const checklist_items: ChecklistItem[] = [
     { id: id(), task_id: tasks[1].id, title: 'Pedir NIF da empresa', is_done: true, sort_order: 0, created_at: stamp, updated_at: stamp },
@@ -78,5 +85,5 @@ export function demoData(): Data {
     note('Bolo de laranja', 'Receita da avó, a que nunca falha.', receitas.id, 60 * 26),
     note('Ideias soltas', 'Aprender a fazer pão. Ler mais ensaios.', null, 60 * 72),
   ];
-  return { folders: [casa, trabalho, mudanca, site, ferias, receitas], tasks, notes, headings, checklist_items };
+  return { folders: [casa, trabalho, mudanca, site, ferias, passaporte, receitas], tasks, notes, headings, checklist_items };
 }

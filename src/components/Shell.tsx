@@ -90,7 +90,8 @@ export function useNavGroups(): Nav[][] {
 /** As pastas pela árvore: projetos soltos, depois cada área com os seus. */
 export function useFolderTree() {
   const { folders } = useStore();
-  const all = live(folders).sort(byOrder);
+  // Os projetos concluídos saem daqui: vivem no Registo.
+  const all = live(folders).filter((f) => !f.completed_at).sort(byOrder);
   const areas = all.filter((f) => f.category === ParaCategory.Areas);
   const projects = all.filter((f) => f.category === ParaCategory.Projects);
   return {
