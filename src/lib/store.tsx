@@ -30,6 +30,8 @@ type Store = Data & {
   addTask: (fields?: Partial<Task>) => Task;
   updateTask: (id: string, patch: Partial<Task>) => void;
   toggleTask: (task: Task) => void;
+  /** Dá às tarefas a ordem desta lista (só escreve as que mudam de lugar). */
+  reorderTasks: (ids: string[]) => void;
   addFolder: (fields: Partial<Folder> & { name: string }) => Folder;
   updateFolder: (id: string, patch: Partial<Folder>) => void;
   addNote: (fields?: Partial<Note>) => Note;
@@ -234,6 +236,12 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
           });
           for (const item of data.checklist_items.filter((c) => c.task_id === task.id)) addChecklistItem(clone.id, item.title);
         }
+      },
+      reorderTasks: (ids) => {
+        ids.forEach((id, i) => {
+          const t = data.tasks.find((x) => x.id === id);
+          if (t && t.sort_order !== i) patchRow('tasks', id, { sort_order: i });
+        });
       },
       addFolder: (fields) => {
         const folder: Folder = {

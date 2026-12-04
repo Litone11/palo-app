@@ -12,8 +12,28 @@ import type { Task } from '@/lib/types';
 export type Editing = { id: string; discardIfEmpty?: boolean };
 type OpenTask = (id: string, options?: { discardIfEmpty?: boolean }) => void;
 
+/** Onde se pode largar uma tarefa arrastada: uma lista do sistema ou uma pasta. */
+export type DropTarget = 'inbox' | 'today' | 'someday' | `folder:${string}`;
+
+/** O menu de uma ou mais tarefas: no ponto do clique direito, ou numa folha no telemóvel. */
+export type TaskMenu = { ids: string[]; at: { x: number; y: number } | null; mode?: 'all' | 'when' | 'move' };
+
 type Frame = {
   editing: Editing | null;
+  menu: TaskMenu | null;
+  openMenu: (m: TaskMenu) => void;
+  closeMenu: () => void;
+  /** As tarefas selecionadas (teclado, ⌘-clique, toque longo). */
+  selection: string[];
+  /** No telemóvel, depois de um toque longo: tocar seleciona em vez de abrir. */
+  selecting: boolean;
+  select: (ids: string[], options?: { selecting?: boolean }) => void;
+  clearSelection: () => void;
+  /** Por cima de que lista da sidebar está a tarefa arrastada. */
+  dropHover: DropTarget | null;
+  setDropHover: (t: DropTarget | null) => void;
+  searchOpen: boolean;
+  setSearchOpen: (open: boolean) => void;
   open: OpenTask;
   close: () => void;
   kept: ReadonlySet<string>;
@@ -24,6 +44,17 @@ type Frame = {
 
 const FrameContext = createContext<Frame>({
   editing: null,
+  menu: null,
+  openMenu: () => {},
+  closeMenu: () => {},
+  selection: [],
+  selecting: false,
+  select: () => {},
+  clearSelection: () => {},
+  dropHover: null,
+  setDropHover: () => {},
+  searchOpen: false,
+  setSearchOpen: () => {},
   open: () => {},
   close: () => {},
   kept: new Set(),
@@ -39,6 +70,21 @@ export function FrameProvider({ children }: { children: ReactNode }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [lingering, setLingering] = useState<string[]>([]);
   const [defaults, setDefaultsState] = useState<Partial<Task>>({});
+  const [selection, setSelection] = useState<string[]>([]);
+  const [selecting, setSelecting] = useState(false);
+  const [dropHover, setDropHoverState] = useState<DropTarget | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [menu, setMenu] = useState<TaskMenu | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const select = useCallback((ids: string[], options?: { selecting?: boolean }) => {
+    setSelection(ids);
+    if (options?.selecting !== undefined) setSelecting(options.selecting);
+  }, []);
+  const clearSelection = useCallback(() => {
+    setSelection([]);
+    setSelecting(false);
+  }, []);
+  const setDropHover = useCallback((t: DropTarget | null) => setDropHoverState((cur) => (cur === t ? cur : t)), []);
 
   const open = useCallback<OpenTask>((id, options) => setEditing({ id, ...options }), []);
   const close = useCallback(() => setEditing(null), []);
@@ -53,8 +99,8 @@ export function FrameProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Frame>(() => {
     const kept = new Set(lingering);
     if (editing) kept.add(editing.id);
-    return { editing, open, close, kept, linger, defaults, setDefaults };
-  }, [editing, open, close, lingering, linger, defaults, setDefaults]);
+    return { editing, menu, openMenu: setMenu, closeMenu, open, close, kept, linger, defaults, setDefaults, selection, selecting, select, clearSelection, dropHover, setDropHover, searchOpen, setSearchOpen };
+  }, [editing, menu, closeMenu, open, close, lingering, linger, defaults, setDefaults, selection, selecting, select, clearSelection, dropHover, setDropHover, searchOpen]);
 
   return <FrameContext.Provider value={value}>{children}</FrameContext.Provider>;
 }

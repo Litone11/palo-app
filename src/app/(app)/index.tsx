@@ -1,9 +1,10 @@
 import { Redirect, router, type Href } from 'expo-router';
 import { View } from 'react-native';
 
+import { useFrame } from '@/components/editing';
 import { NavLink, ProjectLink, useFolderTree, useNavGroups } from '@/components/Shell';
 import { space } from '@/theme/tokens';
-import { Icon, ListRow, Page, Text, Touchable, useIsWide, type IconName } from '@/ui';
+import { Icon, IconButton, ListRow, Page, Text, Touchable, useIsWide, type IconName } from '@/ui';
 
 /**
  * Nos ecrãs largos a sidebar já mostra as listas, por isso abre-se em "Hoje".
@@ -14,10 +15,11 @@ export default function Home() {
   const wide = useIsWide();
   const groups = useNavGroups();
   const tree = useFolderTree();
+  const { setSearchOpen } = useFrame();
   if (wide) return <Redirect href="/today" />;
 
   return (
-    <Page title="PALO" root>
+    <Page title="PALO" root actions={<IconButton icon="search" label="Procurar" onPress={() => setSearchOpen(true)} />}>
       {groups.map((group, i) => (
         <View key={i} style={{ marginBottom: space[5] }}>
           {group.map((n) => <NavLink key={n.href} nav={n} active={false} large />)}

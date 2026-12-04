@@ -1,18 +1,20 @@
 import { router, usePathname } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { folderTasks, progress } from '@/lib/folders';
 import { isInbox, isOverdue, isToday, listName, listPath, type SystemList } from '@/lib/lists';
 import { byOrder, live, useStore } from '@/lib/store';
+import { webData } from '@/lib/web';
 import { ParaCategory, type Folder } from '@/lib/types';
 import { elevation, layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Anchored, Icon, IconButton, Menu, MenuItem, ProgressPie, Text, Touchable, type IconName } from '@/ui';
 
-import { FrameProvider, useFrame } from './editing';
+import { FrameProvider, useFrame, type DropTarget } from './editing';
+import { KeyboardShortcuts, SearchPalette, SelectionBar, TaskMenuHost } from './interaction';
 import { TaskEditor } from './tasks';
 
 // ── Abrir uma tarefa e criar uma nova ────────────────────────────────────────
@@ -24,6 +26,10 @@ export function AppFrame({ children }: { children: ReactNode }) {
     <FrameProvider>
       {children}
       <TaskEditor />
+      <TaskMenuHost />
+      <SelectionBar />
+      <SearchPalette />
+      <KeyboardShortcuts />
     </FrameProvider>
   );
 }
@@ -36,7 +42,9 @@ export function AddButton() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { addTask } = useStore();
-  const { open, defaults } = useFrame();
+  const { open, defaults, selecting } = useFrame();
+  // Durante uma seleção, a barra das ações ocupa o fundo; o + sai da frente.
+  if (selecting) return null;
   return (
     <Animated.View entering={FadeIn} exiting={FadeOut} style={[styles.fab, { bottom: insets.bottom + space[5], backgroundColor: c.accent, ...elevation(3, c) }]}>
       <Touchable
@@ -55,7 +63,7 @@ export function AddButton() {
 
 // ── Navegação ───────────────────────────────────────────────────────────────
 
-type Nav = { href: string; label: string; icon: IconName; tint: string; match: (p: string) => boolean; count?: number; alert?: number };
+type Nav = { href: string; label: string; icon: IconName; tint: string; match: (p: string) => boolean; count?: number; alert?: number; drop?: DropTarget };
 
 /** As listas, pela ordem e com as cores que as distinguem de relance. */
 export function useNavGroups(): Nav[][] {
@@ -72,12 +80,12 @@ export function useNavGroups(): Nav[][] {
   });
   const today = tasks.filter((t) => isToday(t, now));
   return [
-    [list('inbox', 'file-tray', c.accent, { count: tasks.filter(isInbox).length })],
+    [list('inbox', 'file-tray', c.accent, { count: tasks.filter(isInbox).length, drop: 'inbox' })],
     [
-      list('today', 'star', c.today, { count: today.length, alert: today.filter((t) => isOverdue(t, now) || (t.deadline && new Date(t.deadline) <= now)).length }),
+      list('today', 'star', c.today, { drop: 'today', count: today.length, alert: today.filter((t) => isOverdue(t, now) || (t.deadline && new Date(t.deadline) <= now)).length }),
       list('upcoming', 'calendar', c.danger, { match: (p) => p === '/upcoming' || p === '/calendar' }),
       list('anytime', 'layers', c.success),
-      list('someday', 'archive', c.warning),
+      list('someday', 'archive', c.warning, { drop: 'someday' }),
     ],
     [list('logbook', 'checkmark-done-circle', c.success)],
     [
@@ -107,10 +115,16 @@ export function Sidebar() {
   const path = usePathname();
   const groups = useNavGroups();
   const tree = useFolderTree();
+  const { dropHover, setSearchOpen } = useFrame();
 
   return (
     <View style={[styles.sidebar, { backgroundColor: c.sidebar }]}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: space[10], paddingBottom: space[6], paddingHorizontal: space[3] }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: space[6], paddingBottom: space[6], paddingHorizontal: space[3] }}>
+        <Touchable onPress={() => setSearchOpen(true)} style={[styles.link, { marginBottom: space[4] }]} accessibilityLabel="Procurar">
+          <Icon name="search" size={16} color="textTertiary" />
+          <Text variant="row" color="textTertiary" style={{ flex: 1 }}>Procurar</Text>
+          {Platform.OS === 'web' && <Text variant="meta" color="textQuaternary">⌘K</Text>}
+        </Touchable>
         {groups.map((group, i) => (
           <View key={i} style={{ marginBottom: space[4] }}>
             {group.map((n) => <NavLink key={n.href} nav={n} active={n.match(path)} />)}
@@ -120,7 +134,11 @@ export function Sidebar() {
         {tree.loose.map((p) => <ProjectLink key={p.id} folder={p} active={path === `/folder/${p.id}`} />)}
         {tree.areas.map(({ area, projects }) => (
           <View key={area.id} style={{ marginTop: space[4] }}>
-            <Touchable onPress={() => router.navigate(`/folder/${area.id}`)} selected={path === `/folder/${area.id}`} style={styles.link}>
+            <Touchable
+              onPress={() => router.navigate(`/folder/${area.id}`)}
+              selected={path === `/folder/${area.id}` || dropHover === `folder:${area.id}`}
+              style={[styles.link, dropHover === `folder:${area.id}` && { backgroundColor: c.accentSoft }]}
+              {...webData({ drop: `folder:${area.id}` })}>
               <Icon name="cube-outline" size={17} tint={area.color_hex} />
               <Text variant="rowStrong" numberOfLines={1} style={{ flex: 1 }}>{area.name || 'Sem nome'}</Text>
             </Touchable>
@@ -175,8 +193,16 @@ export function NewListButton() {
 
 export function NavLink({ nav, active, large }: { nav: Nav; active: boolean; large?: boolean }) {
   const c = useColors();
+  const { dropHover } = useFrame();
+  // Uma tarefa arrastada por cima: a lista acende-se para dizer "larga aqui".
+  const hovered = !!nav.drop && dropHover === nav.drop;
   return (
-    <Touchable onPress={() => router.navigate(nav.href as never)} selected={active} style={[styles.link, large && styles.linkLarge]} accessibilityLabel={nav.label}>
+    <Touchable
+      onPress={() => router.navigate(nav.href as never)}
+      selected={active || hovered}
+      style={[styles.link, large && styles.linkLarge, hovered && { backgroundColor: c.accentSoft }]}
+      accessibilityLabel={nav.label}
+      {...(nav.drop ? webData({ drop: nav.drop }) : {})}>
       <Icon name={nav.icon} size={large ? 20 : 17} tint={nav.tint} />
       <Text variant="row" style={[{ flex: 1 }, large && { fontSize: 17 }]}>{nav.label}</Text>
       {nav.alert ? (
@@ -190,11 +216,18 @@ export function NavLink({ nav, active, large }: { nav: Nav; active: boolean; lar
 }
 
 export function ProjectLink({ folder, active, large }: { folder: Folder; active: boolean; large?: boolean }) {
+  const c = useColors();
   const { folders, tasks } = useStore();
   const p = progress(folderTasks(folder, folders, tasks));
   const open = p.total - p.done;
+  const { dropHover } = useFrame();
+  const hovered = dropHover === `folder:${folder.id}`;
   return (
-    <Touchable onPress={() => router.navigate(`/folder/${folder.id}`)} selected={active} style={[styles.link, large && styles.linkLarge]}>
+    <Touchable
+      onPress={() => router.navigate(`/folder/${folder.id}`)}
+      selected={active || hovered}
+      style={[styles.link, large && styles.linkLarge, hovered && { backgroundColor: c.accentSoft }]}
+      {...webData({ drop: `folder:${folder.id}` })}>
       <View style={{ width: large ? 20 : 17, alignItems: 'center' }}>
         <ProgressPie value={p.ratio} color={folder.color_hex} size={large ? 16 : 14} />
       </View>

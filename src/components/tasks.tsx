@@ -1,11 +1,12 @@
-import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 
 import { formatDue, sameDay, startOfDay } from '@/lib/dates';
 import { deadlineLabel, isOverdue, isToday, when } from '@/lib/lists';
+import { haptic } from '@/lib/haptics';
 import { parseQuickAdd } from '@/lib/quickAdd';
+import { webData } from '@/lib/web';
 import { byOrder, live, useStore } from '@/lib/store';
 import { ParaCategory, recurrenceName, type Priority, type Recurrence, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
@@ -31,7 +32,7 @@ export function Checkbox({ checked, priority = 4, onPress, size = 18 }: { checke
       onPress={() => {
         if (!checked) {
           scale.set(withSequence(withTiming(0.78, timing.fast), withSpring(1, spring.snappy)));
-          if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+          haptic('tap');
         }
         onPress();
       }}
@@ -60,7 +61,7 @@ export type RowContext = 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' 
  * Uma tarefa numa lista. Sem bordas nem caixas: o visto, o título, e à
  * direita só o que ajuda a decidir.
  */
-export function TaskRow({ task, context, onOpen }: { task: Task; context: RowContext; onOpen: (t: Task) => void }) {
+export function TaskRow({ task, context, selected, onPress }: { task: Task; context: RowContext; selected?: boolean; onPress: (e: GestureResponderEvent) => void }) {
   const c = useColors();
   const { toggleTask, folders, checklist_items } = useStore();
   const { editing, linger } = useFrame();
@@ -80,7 +81,7 @@ export function TaskRow({ task, context, onOpen }: { task: Task; context: RowCon
   if (wide && editing?.id === task.id) return <TaskCard task={task} />;
 
   return (
-    <Touchable onPress={() => onOpen(task)} style={styles.row} accessibilityRole="button" accessibilityLabel={task.title}>
+    <Touchable onPress={onPress} selected={selected} style={styles.row} accessibilityRole="button" accessibilityLabel={task.title}>
       <Checkbox checked={task.is_completed} priority={task.priority} onPress={toggle} />
       <View style={styles.rowBody}>
         {showStar && <Icon name={task.when_bucket === 'evening' ? 'moon' : 'star'} size={13} tint={task.when_bucket === 'evening' ? c.evening : c.today} />}
@@ -152,7 +153,7 @@ export function QuickAdd({ defaults = {}, placeholder }: { defaults?: Partial<Ta
   };
 
   return (
-    <View style={styles.row}>
+    <View style={styles.row} {...webData({ quickadd: '1' })}>
       <View style={[styles.addRing, { borderColor: focused ? c.accent : c.textQuaternary }]}>
         <Icon name="add" size={13} color={focused ? 'accentText' : 'textTertiary'} />
       </View>
