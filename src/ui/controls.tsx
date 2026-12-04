@@ -1,0 +1,184 @@
+import type { ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, TextInput, View, type GestureResponderEvent, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+
+import { layout, radius, space, type } from '@/theme/tokens';
+import { useColors } from '@/theme/theme';
+
+import { Icon, type IconName } from './Icon';
+import { Text, type ColorName } from './Text';
+import { Touchable } from './Touchable';
+
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  color = 'textSecondary',
+  size = 18,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: (e: GestureResponderEvent) => void;
+  color?: ColorName;
+  size?: number;
+}) {
+  return (
+    <Touchable onPress={onPress} accessibilityLabel={label} accessibilityRole="button" hitSlop={6} rounded={radius.sm} style={styles.iconButton}>
+      <Icon name={icon} size={size} color={color} />
+    </Touchable>
+  );
+}
+
+/**
+ * Três tipos e não mais: o principal (um por ecrã, no máximo), o simples
+ * (texto azul, sem caixa) e o destrutivo.
+ */
+export function Button({
+  title,
+  onPress,
+  kind = 'plain',
+  icon,
+  disabled,
+  style,
+}: {
+  title: string;
+  onPress: (e: GestureResponderEvent) => void;
+  kind?: 'primary' | 'plain' | 'destructive' | 'secondary';
+  icon?: IconName;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const c = useColors();
+  const fg: ColorName = kind === 'primary' ? 'onAccent' : kind === 'destructive' ? 'danger' : kind === 'secondary' ? 'text' : 'accentText';
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      style={(state) => {
+        const { pressed, hovered } = state as { pressed: boolean; hovered?: boolean };
+        const base =
+          kind === 'primary' ? c.accent : kind === 'secondary' ? c.well : 'transparent';
+        const overlay = pressed ? 0.75 : hovered ? 0.9 : 1;
+        return [
+          styles.button,
+          { backgroundColor: base, opacity: disabled ? 0.4 : kind === 'primary' || kind === 'secondary' ? overlay : 1 },
+          kind !== 'primary' && kind !== 'secondary' && (pressed || hovered) && { backgroundColor: pressed ? c.pressed : c.hover },
+          style,
+        ];
+      }}>
+      {icon && <Icon name={icon} size={16} color={fg} />}
+      <Text variant="control" color={fg}>{title}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Um campo de texto. O "bare" não tem caixa nenhuma: é o que se usa para
+ * editar no sítio (títulos, notas), onde uma caixa denunciava um formulário.
+ */
+export function Field({ bare, variant = 'row', style, ...props }: TextInputProps & { bare?: boolean; variant?: keyof typeof type }) {
+  const c = useColors();
+  return (
+    <TextInput
+      placeholderTextColor={c.textQuaternary}
+      {...props}
+      style={[
+        type[variant],
+        { color: c.text },
+        bare ? styles.bare : [styles.field, { backgroundColor: c.well }],
+        Platform.OS === 'web' && (noOutline as TextStyle),
+        style,
+      ]}
+    />
+  );
+}
+
+const noOutline = { outlineStyle: 'none' } as unknown;
+
+/** Um botão com texto e ícone que parece metadado até se passar por cima: "Quando", "Prazo", "Pasta". */
+export function Pill({ icon, label, onPress, active, color = 'textSecondary', tint }: { icon?: IconName; label: string; onPress: (e: GestureResponderEvent) => void; active?: boolean; color?: ColorName; tint?: string }) {
+  const c = useColors();
+  return (
+    <Touchable onPress={onPress} selected={active} rounded={radius.sm} style={styles.pill}>
+      {tint && <View style={[styles.tint, { backgroundColor: tint }]} />}
+      {icon && <Icon name={icon} size={14} color={active ? 'accentText' : color} />}
+      <Text variant="meta" color={active ? 'accentText' : color} style={!active && { color: c[color] }}>{label}</Text>
+    </Touchable>
+  );
+}
+
+/** Uma escolha entre poucas opções, lado a lado. */
+export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  const c = useColors();
+  return (
+    <View style={[styles.segmented, { backgroundColor: c.well }]}>
+      {options.map((o) => {
+        const active = o.value === value;
+        return (
+          <Pressable key={o.value} onPress={() => onChange(o.value)} style={[styles.segment, active && { backgroundColor: c.raised, ...shadowLite(c.dark) }]}>
+            <Text variant="control" color={active ? 'text' : 'textSecondary'}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const shadowLite = (dark: boolean) => ({ shadowColor: '#000', shadowOpacity: dark ? 0.4 : 0.08, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } });
+
+export function Separator({ inset = 0 }: { inset?: number }) {
+  const c = useColors();
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.separator, marginLeft: inset }} />;
+}
+
+export function Spacer({ size = 4 }: { size?: keyof typeof space }) {
+  return <View style={{ height: space[size] }} />;
+}
+
+/** O que se vê quando uma lista está vazia: um ícone grande e quase apagado. Nada de frases. */
+export function Empty({ icon, label }: { icon: IconName; label?: string }) {
+  return (
+    <View style={styles.empty}>
+      <Icon name={icon} size={56} color="textQuaternary" />
+      {label ? <Text variant="meta" color="textTertiary">{label}</Text> : null}
+    </View>
+  );
+}
+
+export function Row({ children, gap = 2, style }: { children: ReactNode; gap?: keyof typeof space; style?: StyleProp<ViewStyle> }) {
+  return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: space[gap] }, style]}>{children}</View>;
+}
+
+const styles = StyleSheet.create({
+  iconButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 14, minHeight: 34, borderRadius: radius.md },
+  field: { borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, minHeight: layout.rowHeight - 4 },
+  bare: { padding: 0, backgroundColor: 'transparent', borderWidth: 0 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, height: 28 },
+  tint: { width: 8, height: 8, borderRadius: 4 },
+  segmented: { flexDirection: 'row', borderRadius: radius.md, padding: 2, alignSelf: 'flex-start' },
+  segment: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.sm },
+  empty: { alignItems: 'center', justifyContent: 'center', paddingVertical: 72, gap: space[3] },
+});
+
+/** Uma opção dentro de um popover ou menu. */
+export function MenuItem({ icon, label, detail, checked, onPress, tint, destructive }: { icon?: IconName; label: string; detail?: string; checked?: boolean; onPress: () => void; tint?: string; destructive?: boolean }) {
+  return (
+    <Touchable onPress={onPress} rounded={radius.sm} style={menuStyles.item} accessibilityRole="menuitem">
+      {tint ? <View style={[menuStyles.swatch, { backgroundColor: tint }]} /> : icon ? <Icon name={icon} size={16} color={destructive ? 'danger' : 'textSecondary'} /> : null}
+      <Text variant="row" color={destructive ? 'danger' : 'text'} style={{ flex: 1 }} numberOfLines={1}>{label}</Text>
+      {detail ? <Text variant="meta" color="textTertiary">{detail}</Text> : null}
+      {checked ? <Icon name="checkmark" size={16} color="accentText" /> : null}
+    </Touchable>
+  );
+}
+
+export function Menu({ children }: { children: ReactNode }) {
+  return <View style={menuStyles.menu}>{children}</View>;
+}
+
+const menuStyles = StyleSheet.create({
+  menu: { padding: 6 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36, paddingHorizontal: 10 },
+  swatch: { width: 10, height: 10, borderRadius: 5, marginHorizontal: 3 },
+});

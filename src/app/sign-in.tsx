@@ -1,16 +1,17 @@
+import { Image } from 'expo-image';
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Field, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
-import { space } from '@/theme/palette';
+import { radius, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
+import { Button, Field, Text } from '@/ui';
 
 /**
- * Entrar ou criar conta com email e palavra-passe. A conta é o que junta os
- * dados do iPhone, do Mac, do Windows e do browser.
+ * Entrar ou criar conta. A conta é o que junta os dados do iPhone, do Mac,
+ * do Windows e do browser.
  */
 export default function SignIn() {
   const c = useColors();
@@ -24,28 +25,34 @@ export default function SignIn() {
   if (session) return <Redirect href="/" />;
 
   const submit = async () => {
+    if (busy || !email || password.length < 6) return;
     setBusy(true);
     setMessage(null);
     const credentials = { email: email.trim(), password };
     const { data, error } =
-      mode === 'signIn' ? await supabase.auth.signInWithPassword(credentials) : await supabase.auth.signUp(credentials);
+      mode === 'signIn'
+        ? await supabase.auth.signInWithPassword(credentials)
+        : await supabase.auth.signUp({
+            ...credentials,
+            // O link do email volta para onde a conta foi criada; sem isto ia
+            // para o Site URL do Supabase, que por omissão é localhost:3000.
+            options: Platform.OS === 'web' && typeof window !== 'undefined' ? { emailRedirectTo: window.location.origin } : undefined,
+          });
     setBusy(false);
     if (error) setMessage({ text: translate(error.message), error: true });
     else if (mode === 'signUp' && !data.session)
-      setMessage({ text: 'Conta criada. Abre o email de confirmação que te enviámos e depois entra aqui.', error: false });
+      setMessage({ text: 'Conta criada. Confirma o email que te enviámos e volta para entrar.', error: false });
   };
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.page, { backgroundColor: c.bg }]}>
       <View style={styles.column}>
-        <View style={[styles.logo, { backgroundColor: c.accent }]}>
-          <T variant="title" tone="onAccent" style={{ fontWeight: '800' }}>P</T>
-        </View>
-        <T variant="display" style={{ textAlign: 'center' }}>PALO</T>
-        <T variant="label" tone="textMuted" style={{ textAlign: 'center', marginBottom: space.xl }}>
+        <Image source={require('../../assets/images/icon.png')} style={styles.logo} />
+        <Text variant="largeTitle" style={{ textAlign: 'center' }}>{mode === 'signIn' ? 'Bem-vindo de volta' : 'Criar conta'}</Text>
+        <Text variant="row" color="textSecondary" style={{ textAlign: 'center', marginTop: space[2], marginBottom: space[8] }}>
           Tarefas e notas, arrumadas por projetos, áreas e recursos.
-        </T>
-        <Card style={{ gap: space.md }}>
+        </Text>
+        <View style={{ gap: space[2] }}>
           <Field value={email} onChangeText={setEmail} placeholder="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" inputMode="email" />
           <Field
             value={password}
@@ -55,17 +62,19 @@ export default function SignIn() {
             autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
             onSubmitEditing={submit}
           />
-          {message && <T variant="label" tone={message.error ? 'overdue' : 'success'}>{message.text}</T>}
-          <Button title={mode === 'signIn' ? 'Entrar' : 'Criar conta'} onPress={submit} disabled={busy || !email || password.length < 6} />
-          <Button
-            kind="ghost"
-            title={mode === 'signIn' ? 'Ainda não tenho conta' : 'Já tenho conta'}
-            onPress={() => {
-              setMode(mode === 'signIn' ? 'signUp' : 'signIn');
-              setMessage(null);
-            }}
-          />
-        </Card>
+        </View>
+        {message && (
+          <Text variant="meta" color={message.error ? 'danger' : 'success'} style={{ marginTop: space[3], textAlign: 'center' }}>{message.text}</Text>
+        )}
+        <Button kind="primary" title={mode === 'signIn' ? 'Entrar' : 'Criar conta'} onPress={submit} disabled={busy || !email || password.length < 6} style={{ marginTop: space[5], minHeight: 44 }} />
+        <Button
+          title={mode === 'signIn' ? 'Ainda não tenho conta' : 'Já tenho conta'}
+          onPress={() => {
+            setMode(mode === 'signIn' ? 'signUp' : 'signIn');
+            setMessage(null);
+          }}
+          style={{ marginTop: space[2], alignSelf: 'center' }}
+        />
       </View>
     </KeyboardAvoidingView>
   );
@@ -81,7 +90,7 @@ function translate(message: string): string {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg },
-  column: { width: '100%', maxWidth: 380 },
-  logo: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: space.md },
+  page: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[5] },
+  column: { width: '100%', maxWidth: 340 },
+  logo: { width: 72, height: 72, borderRadius: radius.xl, alignSelf: 'center', marginBottom: space[6] },
 });

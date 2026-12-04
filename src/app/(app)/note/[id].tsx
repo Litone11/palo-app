@@ -1,102 +1,117 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Platform, StyleSheet, View, type TextStyle } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, type TextStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DatePicker } from '@/components/DatePicker';
 import { useOpenTask } from '@/components/Shell';
 import { QuickAdd, TaskRow } from '@/components/tasks';
-import { Card, Chip, Empty, Field, IconButton, Screen, Section, T, useIsWide } from '@/components/ui';
 import { formatDue, relativeAge } from '@/lib/dates';
 import { byDue, byOrder, live, useStore } from '@/lib/store';
-import { ParaCategory } from '@/lib/types';
-import { radius, space } from '@/theme/palette';
+import { ParaCategory, type Note } from '@/lib/types';
+import { useTrash } from '@/lib/useTrash';
+import { layout, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
+import { Anchored, Empty, Field, IconButton, Menu, MenuItem, Page, Pill, SectionHeader, Separator, Text, useIsWide } from '@/ui';
 
-/** Uma nota: o texto, e ao lado a pasta, o prazo e as tarefas que nasceram dela. */
+/**
+ * Uma nota é uma página: o título grande e o texto, escritos no sítio. A pasta,
+ * o prazo e o responsável ficam numa linha discreta por cima; as tarefas que
+ * nasceram da nota, por baixo.
+ */
 export default function NoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const c = useColors();
-  const wide = useIsWide();
-  const openTask = useOpenTask();
   const store = useStore();
   const note = store.notes.find((n) => n.id === id);
-  const [picking, setPicking] = useState(false);
-
   if (!note) {
     return (
-      <Screen title="Nota" back={() => router.navigate('/notes')}>
-        <Empty icon="document-text-outline" title={store.ready ? 'Esta nota já não existe' : 'A carregar…'} />
-      </Screen>
+      <Page title="Nota" back={{ label: 'Notas', onPress: () => router.navigate('/notes') }}>
+        <Empty icon="document-text-outline" label={store.ready ? 'Esta nota já não existe' : undefined} />
+      </Page>
     );
   }
+  return <NoteEditor note={note} />;
+}
 
-  const update = (patch: Parameters<typeof store.updateNote>[1]) => store.updateNote(note.id, patch);
+function NoteEditor({ note }: { note: Note }) {
+  const c = useColors();
+  const wide = useIsWide();
+  const insets = useSafeAreaInsets();
+  const openTask = useOpenTask();
+  const store = useStore();
+  const trash = useTrash();
+
+  const update = (patch: Partial<Note>) => store.updateNote(note.id, patch);
   const noteTasks = store.tasks.filter((t) => t.note_id === note.id && !t.deleted_at && !t.parent_id).sort(byDue);
   const folders = live(store.folders).filter((f) => f.category !== ParaCategory.Archive).sort(byOrder);
-
-  const side = (
-    <View style={{ gap: 0 }}>
-      <Section title="Tarefas da nota" right={<T variant="caption" tone="textMuted">{noteTasks.filter((t) => !t.is_completed).length} por fazer</T>} style={{ marginTop: wide ? 0 : space.lg }}>
-        <Card padded={false} style={{ overflow: 'hidden' }}>
-          <View style={{ padding: space.sm }}>
-            <QuickAdd noteId={note.id} folderId={note.folder_id} placeholder="Tarefa a partir desta nota…" />
-          </View>
-          {noteTasks.map((t) => <TaskRow key={t.id} task={t} showFolder={false} onOpen={(x) => openTask(x.id)} />)}
-        </Card>
-      </Section>
-      <Section title="Pasta">
-        <View style={styles.chips}>
-          <Chip label="Nenhuma" active={!note.folder_id} onPress={() => update({ folder_id: null })} />
-          {folders.map((f) => (
-            <Chip key={f.id} label={f.name} color={f.color_hex} active={note.folder_id === f.id} onPress={() => update({ folder_id: f.id })} />
-          ))}
-        </View>
-      </Section>
-      <Section title="Prazo">
-        <View style={styles.chips}>
-          <Chip label={note.deadline ? formatDue(note.deadline, false) : 'Sem prazo'} icon="flag-outline" active={picking} onPress={() => setPicking(!picking)} />
-          {note.deadline && <Chip label="Tirar" icon="close" onPress={() => update({ deadline: null })} />}
-        </View>
-        {picking && (
-          <Card style={{ marginTop: space.sm, maxWidth: 340 }}>
-            <DatePicker value={note.deadline ? new Date(note.deadline) : null} onChange={(d) => { update({ deadline: d.toISOString() }); setPicking(false); }} />
-          </Card>
-        )}
-      </Section>
-      <Section title="Responsável">
-        <Field value={note.owner} onChangeText={(owner) => update({ owner })} placeholder="Quem responde por isto" />
-      </Section>
-    </View>
-  );
+  const folder = folders.find((f) => f.id === note.folder_id);
+  const inset = wide ? layout.pageInsetWide : layout.pageInsetPhone;
 
   return (
-    <Screen
-      title={note.title.trim() || 'Nota sem título'}
-      subtitle={`Editada ${relativeAge(note.updated_at)}`}
-      back={() => (router.canGoBack() ? router.back() : router.navigate('/notes'))}
-      maxWidth={1180}
-      actions={<IconButton icon="trash-outline" label="Mandar para o lixo" onPress={() => { store.trash('notes', note.id); router.navigate('/notes'); }} />}>
-      <View style={{ flexDirection: wide ? 'row' : 'column', gap: space.xl, alignItems: 'flex-start' }}>
-        <View style={[styles.paper, { backgroundColor: c.card, borderColor: c.line, flex: wide ? 3 : undefined, width: wide ? undefined : '100%' }]}>
-          <Field value={note.title} onChangeText={(title) => update({ title })} placeholder="Título" style={[styles.title, { color: c.text }]} />
-          <Field
-            value={note.body}
-            onChangeText={(body) => update({ body })}
-            placeholder="Escreve aqui. # para títulos, - para listas."
-            multiline
-            scrollEnabled={false}
-            style={[styles.body, { color: c.textBody }, Platform.OS === 'web' && ({ fieldSizing: 'content' } as TextStyle)]}
-          />
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 160 }} keyboardShouldPersistTaps="handled">
+      <View style={[styles.column, { paddingHorizontal: inset, paddingTop: wide ? space[8] : insets.top + space[3] }]}>
+        <View style={styles.toolbar}>
+          <IconButton icon="chevron-back" label="Voltar" color="accentText" onPress={() => (router.canGoBack() ? router.back() : router.navigate('/notes'))} />
+          <Text variant="meta" color="textTertiary" style={{ flex: 1 }}>Editada {relativeAge(note.updated_at)}</Text>
+          <IconButton icon="trash-outline" label="Apagar nota" color="textTertiary" onPress={() => { trash('notes', note.id); router.navigate('/notes'); }} />
         </View>
-        <View style={{ flex: wide ? 2 : undefined, width: wide ? undefined : '100%' }}>{side}</View>
+
+        <View style={styles.meta}>
+          <Anchored width={260} trigger={(open) => <Pill icon={folder ? undefined : 'folder-outline'} tint={folder?.color_hex} label={folder?.name ?? 'Sem pasta'} onPress={open} />}>
+            {(close) => (
+              <Menu>
+                <MenuItem icon="file-tray-outline" label="Sem pasta" checked={!note.folder_id} onPress={() => { update({ folder_id: null }); close(); }} />
+                {folders.map((f) => (
+                  <MenuItem key={f.id} tint={f.color_hex} label={f.name || 'Sem nome'} checked={note.folder_id === f.id} onPress={() => { update({ folder_id: f.id }); close(); }} />
+                ))}
+              </Menu>
+            )}
+          </Anchored>
+          <Anchored width={300} trigger={(open) => <Pill icon="flag-outline" label={note.deadline ? `Prazo ${formatDue(note.deadline, false)}` : 'Prazo'} color={note.deadline ? 'text' : 'textSecondary'} onPress={open} />}>
+            {(close) => (
+              <>
+                <View style={{ padding: space[3] }}>
+                  <DatePicker value={note.deadline ? new Date(note.deadline) : null} onChange={(d) => { update({ deadline: d.toISOString() }); close(); }} />
+                </View>
+                {note.deadline && (
+                  <>
+                    <Separator />
+                    <Menu>
+                      <MenuItem icon="close-circle-outline" label="Tirar prazo" onPress={() => { update({ deadline: null }); close(); }} />
+                    </Menu>
+                  </>
+                )}
+              </>
+            )}
+          </Anchored>
+          <View style={styles.owner}>
+            <Field bare variant="meta" value={note.owner} onChangeText={(owner) => update({ owner })} placeholder="Responsável" style={{ minWidth: 90, color: c.textSecondary }} />
+          </View>
+        </View>
+
+        <Field bare variant="largeTitle" value={note.title} onChangeText={(title) => update({ title })} placeholder="Sem título" multiline autoFocus={!note.title && !note.body} style={{ marginTop: space[4] }} />
+        <Field
+          bare
+          variant="body"
+          value={note.body}
+          onChangeText={(body) => update({ body })}
+          placeholder="Escreve aqui…"
+          multiline
+          scrollEnabled={false}
+          style={[{ marginTop: space[3], minHeight: 240, color: c.text, textAlignVertical: 'top' }, Platform.OS === 'web' && ({ fieldSizing: 'content' } as TextStyle)]}
+        />
+
+        <SectionHeader title="Tarefas" />
+        {noteTasks.map((t) => <TaskRow key={t.id} task={t} showFolder={false} onOpen={(x) => openTask(x.id)} />)}
+        <QuickAdd noteId={note.id} folderId={note.folder_id} />
       </View>
-    </Screen>
+
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  paper: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space.lg, minHeight: 420 },
-  title: { borderWidth: 0, backgroundColor: 'transparent', fontSize: 22, fontWeight: '700', paddingHorizontal: 0 },
-  body: { borderWidth: 0, backgroundColor: 'transparent', fontSize: 15.5, lineHeight: 24, paddingHorizontal: 0, minHeight: 340, textAlignVertical: 'top' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  column: { width: '100%', maxWidth: layout.readingWidth + layout.pageInsetWide * 2, alignSelf: 'center' },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginLeft: -space[2] },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2, marginTop: space[4], marginLeft: -space[2] },
+  owner: { paddingHorizontal: space[2], height: 28, justifyContent: 'center' },
 });

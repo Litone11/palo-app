@@ -1,12 +1,11 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Card, Dot, Empty, IconButton, Screen, Section, T, useIsWide } from '@/components/ui';
 import { formatShortDate } from '@/lib/dates';
 import { live, useStore } from '@/lib/store';
 import { ParaCategory } from '@/lib/types';
-import { space } from '@/theme/palette';
 import { useColors } from '@/theme/theme';
+import { tabular } from '@/theme/tokens';
+import { Empty, IconButton, ListRow, Page, ProgressPie, Row, SectionHeader, Text, TitleIcon, useIsWide } from '@/ui';
 
 /** O que já não puxa por ninguém: projetos arquivados e tarefas feitas. */
 export default function Archive() {
@@ -17,36 +16,39 @@ export default function Archive() {
   const done = store.tasks
     .filter((t) => !t.deleted_at && t.is_completed && !t.parent_id)
     .sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
-    .slice(0, 100);
+    .slice(0, 200);
 
   return (
-    <Screen title="Arquivo" back={wide ? undefined : () => router.navigate('/browse')}>
-      <Section title="Pastas arquivadas" style={{ marginTop: space.sm }}>
-        <Card padded={false} style={{ overflow: 'hidden' }}>
-          {folders.length === 0 ? <Empty icon="archive-outline" title="Nada arquivado" /> : folders.map((f) => (
-            <Pressable key={f.id} onPress={() => router.navigate(`/folder/${f.id}`)} style={[styles.row, { borderBottomColor: c.rowLine }]}>
-              <Dot color={f.color_hex} />
-              <T variant="row" tone="textRow" style={{ flex: 1 }}>{f.name}</T>
-              <IconButton icon="arrow-undo-outline" label="Tirar do arquivo" size={16} onPress={() => store.updateFolder(f.id, { category: ParaCategory.Projects, is_archived: false })} />
-            </Pressable>
+    <Page title="Arquivo" icon={<TitleIcon name="archive" tint={c.textSecondary} />} back={wide ? undefined : { label: 'Pastas', onPress: () => router.navigate('/browse') }}>
+      {folders.length > 0 && (
+        <>
+          <SectionHeader title="Pastas" style={{ marginTop: 0 }} />
+          {folders.map((f) => (
+            <ListRow
+              key={f.id}
+              leading={<ProgressPie value={1} color={f.color_hex} size={16} />}
+              title={f.name || 'Sem nome'}
+              onPress={() => router.navigate(`/folder/${f.id}`)}
+              trailing={<IconButton icon="arrow-undo-outline" label="Tirar do arquivo" size={16} color="textTertiary" onPress={() => store.updateFolder(f.id, { category: ParaCategory.Projects, is_archived: false })} />}
+            />
           ))}
-        </Card>
-      </Section>
-      <Section title="Tarefas feitas">
-        <Card padded={false} style={{ overflow: 'hidden' }}>
-          {done.length === 0 ? <Empty icon="checkmark-done-outline" title="Ainda nada feito" /> : done.map((t) => (
-            <View key={t.id} style={[styles.row, { borderBottomColor: c.rowLine }]}>
-              <T variant="row" tone="textMuted" style={{ flex: 1, textDecorationLine: 'line-through' }}>{t.title}</T>
-              {t.completed_at && <T variant="caption" tone="textFaint">{formatShortDate(t.completed_at)}</T>}
-              <IconButton icon="arrow-undo-outline" label="Reabrir" size={16} onPress={() => store.toggleTask(t)} />
-            </View>
-          ))}
-        </Card>
-      </Section>
-    </Screen>
+        </>
+      )}
+      <SectionHeader title="Registo" style={folders.length ? undefined : { marginTop: 0 }} />
+      {done.map((t) => (
+        <ListRow
+          key={t.id}
+          muted
+          title={t.title || 'Sem título'}
+          trailing={
+            <Row gap={1}>
+              {t.completed_at && <Text variant="meta" color="textTertiary" style={tabular}>{formatShortDate(t.completed_at)}</Text>}
+              <IconButton icon="arrow-undo-outline" label="Reabrir" size={16} color="textTertiary" onPress={() => store.toggleTask(t)} />
+            </Row>
+          }
+        />
+      ))}
+      {done.length === 0 && folders.length === 0 && <Empty icon="archive-outline" />}
+    </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 8, paddingHorizontal: space.md, borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 46 },
-});

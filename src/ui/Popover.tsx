@@ -1,0 +1,106 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Modal, Pressable, StyleSheet, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+
+import { spring, timing } from '@/theme/motion';
+import { elevation, layout, radius, space } from '@/theme/tokens';
+import { useColors } from '@/theme/theme';
+
+import { Sheet } from './Sheet';
+
+type Rect = { x: number; y: number; width: number; height: number };
+
+type Measurable = {
+  getBoundingClientRect?: () => { x: number; y: number; width: number; height: number };
+  measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void;
+};
+
+/**
+ * Um botão com o seu popover. O `trigger` desenha o botão e recebe a função
+ * que abre; o conteúdo recebe a que fecha. A posição mede-se no próprio
+ * clique, a partir do elemento carregado, para o popover nascer de onde o
+ * botão está agora.
+ */
+export function Anchored({
+  trigger,
+  children,
+  width,
+}: {
+  trigger: (open: (e: GestureResponderEvent) => void) => ReactNode;
+  children: (close: () => void) => ReactNode;
+  width?: number;
+}) {
+  const [anchor, setAnchor] = useState<Rect | null>(null);
+  const open = useCallback((e: GestureResponderEvent) => {
+    const target = e.currentTarget as unknown as Measurable;
+    if (target.getBoundingClientRect) {
+      const r = target.getBoundingClientRect();
+      setAnchor({ x: r.x, y: r.y, width: r.width, height: r.height });
+    } else {
+      target.measureInWindow?.((x, y, w, h) => setAnchor({ x, y, width: w, height: h }));
+    }
+  }, []);
+  const close = useCallback(() => setAnchor(null), []);
+  return (
+    <>
+      {trigger(open)}
+      <Popover anchor={anchor} onClose={close} width={width}>
+        {children(close)}
+      </Popover>
+    </>
+  );
+}
+
+const EXIT_MS = 120;
+
+/**
+ * Um painel pequeno que nasce do botão que o abriu: escolher "Quando", uma
+ * pasta, uma cor. No telemóvel não há onde o pendurar, e vira uma folha.
+ */
+export function Popover({ anchor, onClose, children, width = 280 }: { anchor: Rect | null; onClose: () => void; children: ReactNode; width?: number }) {
+  const c = useColors();
+  const window = useWindowDimensions();
+  const wide = window.width >= layout.wideBreakpoint;
+  const [shown, setShown] = useState<Rect | null>(anchor);
+  const [height, setHeight] = useState(0);
+  const progress = useSharedValue(0);
+  // Fica com a última posição enquanto a saída anima.
+  if (anchor && anchor !== shown) setShown(anchor);
+
+  useEffect(() => {
+    if (!wide) return;
+    if (anchor) {
+      progress.value = withSpring(1, spring.snappy);
+      return;
+    }
+    progress.value = withTiming(0, { ...timing.fast, duration: EXIT_MS });
+    const t = setTimeout(() => setShown(null), EXIT_MS);
+    return () => clearTimeout(t);
+  }, [anchor, wide, progress]);
+
+  const style = useAnimatedStyle(() => ({ opacity: progress.value, transform: [{ translateY: (1 - progress.value) * -4 }, { scale: 0.97 + 0.03 * progress.value }] }));
+
+  if (!wide) return <Sheet open={anchor !== null} onClose={onClose}>{children}</Sheet>;
+  if (!shown) return null;
+
+  // Por baixo do botão, alinhado à esquerda; se não couber, por cima e encostado.
+  const margin = space[2];
+  const left = Math.min(Math.max(margin, shown.x), window.width - width - margin);
+  const below = shown.y + shown.height + 6;
+  const top = height && below + height > window.height - margin ? Math.max(margin, shown.y - height - 6) : below;
+
+  return (
+    <Modal visible transparent animationType="none" onRequestClose={onClose}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fechar" />
+      <Animated.View
+        onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
+        style={[styles.popover, { left, top, width, backgroundColor: c.raised, borderColor: c.border, ...elevation(2, c) }, style]}>
+        {children}
+      </Animated.View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  popover: { position: 'absolute', borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+});

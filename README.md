@@ -28,14 +28,22 @@ npm run ios                  # simulador do iPhone (precisa de uma development b
 
 Antes de dar uma tarefa por acabada: `npm run typecheck` e `npm run lint`.
 
+Para trabalhar o design sem conta: abrir `http://localhost:8081/?demo` no
+browser. Entra com dados de exemplo em memória e nada vai para o Supabase. Só
+existe em desenvolvimento.
+
+O plano de design está em `docs/plano-design.md`.
+
 ## Estrutura
 
 - `src/app/` — os ecrãs (rotas do Expo Router). `(app)/` precisa de sessão.
+- `src/ui/` — os componentes base: texto, controlos, página, popover, folha,
+  toast, progresso. Só usam os tokens.
 - `src/components/` — a moldura (`Shell`: sidebar nos ecrãs largos, separadores
-  no telemóvel), as linhas e o editor de tarefas, componentes base.
+  no telemóvel), as linhas e o editor de tarefas.
 - `src/lib/` — o armazém de dados (`store.tsx`), datas e recorrência,
   quick-add em linguagem natural, cliente Supabase.
-- `src/theme/` — a paleta, clara e escura.
+- `src/theme/` — os tokens (cor, tipografia, espaço, elevação) e o movimento.
 
 ## Deploy
 

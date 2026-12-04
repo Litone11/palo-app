@@ -2,13 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { darkPalette, lightPalette, type Palette } from './palette';
+import { darkColors, lightColors, type Colors } from './tokens';
 
 export type Appearance = 'system' | 'light' | 'dark';
 
-type ThemeState = { colors: Palette; appearance: Appearance; setAppearance: (a: Appearance) => void };
+type ThemeState = { colors: Colors; appearance: Appearance; setAppearance: (a: Appearance) => void };
 
-const ThemeContext = createContext<ThemeState>({ colors: lightPalette, appearance: 'system', setAppearance: () => {} });
+const ThemeContext = createContext<ThemeState>({ colors: lightColors, appearance: 'system', setAppearance: () => {} });
 const key = 'palo.appearance';
 
 /** "Seguir o sistema" é o default e muda logo com o sistema, sem reiniciar. */
@@ -25,7 +25,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ThemeState>(() => {
     const dark = appearance === 'system' ? system === 'dark' : appearance === 'dark';
     return {
-      colors: dark ? darkPalette : lightPalette,
+      colors: dark ? darkColors : lightColors,
       appearance,
       setAppearance: (a) => {
         setAppearanceState(a);

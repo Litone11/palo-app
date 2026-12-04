@@ -1,41 +1,41 @@
 import { Redirect, Slot } from 'expo-router';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 
 import { Shell } from '@/components/Shell';
-import { T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
 import { useColors } from '@/theme/theme';
+import { useToast } from '@/ui';
 
 /** Tudo o que está aqui dentro precisa de sessão; sem ela vai para o login. */
 export default function AppLayout() {
-  const { session, loading } = useAuth();
+  const { session, loading, demo } = useAuth();
   const c = useColors();
   if (loading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}>
-        <ActivityIndicator color={c.accent} />
+        <ActivityIndicator color={c.textTertiary} />
       </View>
     );
   }
-  if (!session) return <Redirect href="/sign-in" />;
+  if (!session && !demo) return <Redirect href="/sign-in" />;
   return (
     <Shell>
       <Slot />
-      <ErrorBanner />
+      <ErrorToast />
     </Shell>
   );
 }
 
-function ErrorBanner() {
+/** Um erro de rede vira uma pílula como as outras, em vez de uma faixa vermelha. */
+function ErrorToast() {
   const { error, clearError } = useStore();
-  const c = useColors();
-  if (!error) return null;
-  return (
-    <Pressable onPress={clearError} style={{ position: 'absolute', top: 16, left: 16, right: 16, alignItems: 'center' }}>
-      <View style={{ backgroundColor: c.overdue, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, maxWidth: 520 }}>
-        <T variant="label" tone="onAccent">{error} — toca para fechar</T>
-      </View>
-    </Pressable>
-  );
+  const toast = useToast();
+  useEffect(() => {
+    if (!error) return;
+    toast(error);
+    clearError();
+  }, [error, clearError, toast]);
+  return null;
 }

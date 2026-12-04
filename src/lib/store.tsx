@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useAuth } from './auth';
+import { demoData } from './demo';
 import { nextOccurrence } from './dates';
 import { supabase } from './supabase';
 import { ParaCategory, ProjectStatus, type Folder, type Note, type Task, type TableName } from './types';
@@ -43,14 +44,15 @@ const now = () => new Date().toISOString();
 
 /** Trocar de conta monta um armazém novo — nada da conta anterior fica em memória. */
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const { session } = useAuth();
+  const { session, demo } = useAuth();
   const userId = session?.user.id ?? null;
-  return <StoreInner key={userId ?? 'signed-out'} userId={userId}>{children}</StoreInner>;
+  return <StoreInner key={demo ? 'demo' : (userId ?? 'signed-out')} userId={demo ? null : userId} demo={demo}>{children}</StoreInner>;
 }
 
-function StoreInner({ userId, children }: { userId: string | null; children: ReactNode }) {
-  const [data, setData] = useState<Data>(empty);
-  const [ready, setReady] = useState(false);
+/** Com `demo`, os dados vêm de `demoData()` e nada vai para a rede. */
+function StoreInner({ userId, demo, children }: { userId: string | null; demo: boolean; children: ReactNode }) {
+  const [data, setData] = useState<Data>(() => (demo ? demoData() : empty));
+  const [ready, setReady] = useState(demo);
   const [error, setError] = useState<string | null>(null);
 
   // Carregar: primeiro a cópia local, depois a rede.
@@ -123,9 +125,9 @@ function StoreInner({ userId, children }: { userId: string | null; children: Rea
   const insertRow = useCallback(
     <T extends { id: string }>(table: TableName, row: T) => {
       setData((d) => ({ ...d, [table]: [...(d[table] as unknown as T[]), row] }));
-      supabase.from(table).insert(row).then(report('Não foi possível guardar'));
+      if (!demo) supabase.from(table).insert(row).then(report('Não foi possível guardar'));
     },
-    [report],
+    [report, demo],
   );
 
   // Escrever um título letra a letra não pode ser um pedido por letra: as
@@ -139,6 +141,7 @@ function StoreInner({ userId, children }: { userId: string | null; children: Rea
         ...d,
         [table]: (d[table] as { id: string }[]).map((r) => (r.id === id ? { ...r, ...stamped } : r)),
       }));
+      if (demo) return;
       const key = `${table}:${id}`;
       const queued = pending.current.get(key);
       if (queued) clearTimeout(queued.timer);
@@ -149,7 +152,7 @@ function StoreInner({ userId, children }: { userId: string | null; children: Rea
       }, 400);
       pending.current.set(key, { table, id, patch: merged, timer });
     },
-    [report],
+    [report, demo],
   );
 
   const store = useMemo<Store>(() => {
@@ -248,10 +251,10 @@ function StoreInner({ userId, children }: { userId: string | null; children: Rea
       restore: (table, id) => patchRow(table, id, { deleted_at: null }),
       purge: (table, id) => {
         setData((d) => ({ ...d, [table]: (d[table] as { id: string }[]).filter((r) => r.id !== id) }));
-        supabase.from(table).delete().eq('id', id).then(report('Não foi possível apagar'));
+        if (!demo) supabase.from(table).delete().eq('id', id).then(report('Não foi possível apagar'));
       },
     };
-  }, [data, ready, error, insertRow, patchRow, report]);
+  }, [data, ready, error, insertRow, patchRow, report, demo]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

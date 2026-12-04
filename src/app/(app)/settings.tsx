@@ -2,57 +2,59 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { Platform, View } from 'react-native';
 
-import { Button, Card, Chip, Screen, Section, T, useIsWide } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
-import { space } from '@/theme/palette';
-import { useTheme, type Appearance } from '@/theme/theme';
+import { space } from '@/theme/tokens';
+import { useColors, useTheme, type Appearance } from '@/theme/theme';
+import { Button, Page, SectionHeader, Segmented, Text, TitleIcon, useIsWide } from '@/ui';
 
-const appearances: { value: Appearance; label: string }[] = [
-  { value: 'system', label: 'Seguir o sistema' },
-  { value: 'light', label: 'Claro' },
-  { value: 'dark', label: 'Escuro' },
+const shortcuts: [string, string][] = [
+  ['hoje · amanhã · sexta · 12/3', 'data'],
+  ['15h · 9:30', 'hora'],
+  ['p1 … p4', 'prioridade'],
+  ['#nome', 'pasta'],
+  ['todos os dias · dias úteis · todas as segundas', 'repetir'],
 ];
 
 export default function Settings() {
+  const c = useColors();
   const wide = useIsWide();
   const { session } = useAuth();
   const { appearance, setAppearance } = useTheme();
 
   return (
-    <Screen title="Definições" back={wide ? undefined : () => router.navigate('/browse')} maxWidth={720}>
-      <Section title="Aparência" style={{ marginTop: space.sm }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          {appearances.map((a) => <Chip key={a.value} label={a.label} active={appearance === a.value} onPress={() => setAppearance(a.value)} />)}
-        </View>
-      </Section>
-      <Section title="Conta">
-        <Card style={{ gap: space.md }}>
-          <T variant="label" tone="textSecondary">Sessão iniciada como</T>
-          <T variant="heading">{session?.user.email}</T>
-          <T variant="caption" tone="textMuted">As tarefas e notas sincronizam entre todos os aparelhos com esta conta.</T>
-          <Button title="Terminar sessão" kind="secondary" icon="log-out-outline" onPress={() => supabase.auth.signOut()} style={{ alignSelf: 'flex-start' }} />
-        </Card>
-      </Section>
-      <Section title="Atalhos do quick-add">
-        <Card style={{ gap: 6 }}>
-          {[
-            ['hoje, amanhã, sexta, 12/3', 'data'],
-            ['15h, 9:30', 'hora'],
-            ['p1 … p4', 'prioridade'],
-            ['#nome', 'pasta'],
-            ['todos os dias, dias úteis, todas as segundas', 'repetir'],
-          ].map(([k, v]) => (
-            <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
-              <T variant="label" tone="textRow">{k}</T>
-              <T variant="label" tone="textMuted">{v}</T>
-            </View>
-          ))}
-        </Card>
-      </Section>
-      <Section title="Sobre">
-        <T variant="label" tone="textMuted">PALO {Constants.expoConfig?.version} · {Platform.OS}</T>
-      </Section>
-    </Screen>
+    <Page title="Definições" icon={<TitleIcon name="settings" tint={c.textSecondary} />} back={wide ? undefined : { label: 'Pastas', onPress: () => router.navigate('/browse') }}>
+      <SectionHeader title="Aparência" style={{ marginTop: 0 }} />
+      <View style={{ paddingVertical: space[3] }}>
+        <Segmented<Appearance>
+          value={appearance}
+          onChange={setAppearance}
+          options={[
+            { value: 'system', label: 'Sistema' },
+            { value: 'light', label: 'Claro' },
+            { value: 'dark', label: 'Escuro' },
+          ]}
+        />
+      </View>
+
+      <SectionHeader title="Conta" />
+      <View style={{ paddingVertical: space[3], gap: space[1] }}>
+        <Text variant="row">{session?.user.email}</Text>
+        <Text variant="meta" color="textTertiary">As tarefas e notas sincronizam entre todos os aparelhos com esta conta.</Text>
+        <Button title="Terminar sessão" kind="destructive" onPress={() => supabase.auth.signOut()} style={{ alignSelf: 'flex-start', marginTop: space[2], marginLeft: -14 }} />
+      </View>
+
+      <SectionHeader title="Escrever tarefas depressa" />
+      <View style={{ paddingVertical: space[2] }}>
+        {shortcuts.map(([k, v]) => (
+          <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[4], paddingVertical: 7 }}>
+            <Text variant="row">{k}</Text>
+            <Text variant="meta" color="textTertiary">{v}</Text>
+          </View>
+        ))}
+      </View>
+
+      <Text variant="meta" color="textQuaternary" style={{ marginTop: space[10] }}>PALO {Constants.expoConfig?.version} · {Platform.OS}</Text>
+    </Page>
   );
 }

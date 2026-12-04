@@ -1,16 +1,15 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { monthGrid, monthLong, sameDay, startOfDay, weekdayLetters } from '@/lib/dates';
+import { tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-
-import { T } from './ui';
+import { IconButton, Text } from '@/ui';
 
 /**
- * Um calendário de mês desenhado à mão. Os seletores nativos de data são
- * diferentes em cada plataforma e o do browser nem existe em todas; este é
- * igual no iPhone, no Mac, no Windows e na web.
+ * Um calendário de mês desenhado à mão, igual em todas as plataformas — os
+ * seletores nativos são diferentes em cada uma e o do browser nem existe em
+ * todas.
  */
 export function DatePicker({ value, onChange }: { value: Date | null; onChange: (d: Date) => void }) {
   const c = useColors();
@@ -26,33 +25,35 @@ export function DatePicker({ value, onChange }: { value: Date | null; onChange: 
   return (
     <View>
       <View style={styles.head}>
-        <T variant="heading" style={{ flex: 1, textTransform: 'capitalize' }}>
+        <Text variant="rowStrong" style={{ flex: 1, textTransform: 'capitalize' }}>
           {monthLong[cursor.month]} {cursor.year}
-        </T>
-        <Pressable onPress={() => shift(-1)} hitSlop={8} style={styles.nav} accessibilityLabel="Mês anterior">
-          <Ionicons name="chevron-back" size={18} color={c.textSecondary} />
-        </Pressable>
-        <Pressable onPress={() => shift(1)} hitSlop={8} style={styles.nav} accessibilityLabel="Mês seguinte">
-          <Ionicons name="chevron-forward" size={18} color={c.textSecondary} />
-        </Pressable>
+        </Text>
+        <IconButton icon="chevron-back" label="Mês anterior" size={16} onPress={() => shift(-1)} />
+        <IconButton icon="chevron-forward" label="Mês seguinte" size={16} onPress={() => shift(1)} />
       </View>
       <View style={styles.grid}>
         {weekdayLetters.map((l, i) => (
           <View key={`h${i}`} style={styles.cell}>
-            <T variant="caption" tone="textFaint">{l}</T>
+            <Text variant="meta" color="textTertiary" style={{ fontSize: 11 }}>{l}</Text>
           </View>
         ))}
         {days.map((d) => {
-          const selected = value && sameDay(d, value);
+          const selected = !!value && sameDay(d, value);
           const isToday = sameDay(d, today);
           const outside = d.getMonth() !== cursor.month;
+          const past = d < today;
           return (
-            <Pressable key={d.toISOString()} style={styles.cell} onPress={() => onChange(d)}>
-              <View style={[styles.day, selected && { backgroundColor: c.accent }, !selected && isToday && { borderWidth: 1, borderColor: c.accent }]}>
-                <Text style={{ fontSize: 13, color: selected ? c.onAccent : outside ? c.textGhost : isToday ? c.accentText : c.textRow, fontWeight: isToday || selected ? '600' : '400' }}>
-                  {d.getDate()}
-                </Text>
-              </View>
+            <Pressable key={d.toISOString()} style={styles.cell} onPress={() => onChange(d)} accessibilityLabel={d.toDateString()}>
+              {({ hovered }: { pressed: boolean; hovered?: boolean }) => (
+                <View style={[styles.day, selected ? { backgroundColor: c.accent } : hovered ? { backgroundColor: c.hover } : null]}>
+                  <Text
+                    variant="meta"
+                    color={selected ? 'onAccent' : isToday ? 'accentText' : outside || past ? 'textQuaternary' : 'text'}
+                    style={[tabular, (isToday || selected) && { fontWeight: '600' }]}>
+                    {d.getDate()}
+                  </Text>
+                </View>
+              )}
             </Pressable>
           );
         })}
@@ -62,9 +63,8 @@ export function DatePicker({ value, onChange }: { value: Date | null; onChange: 
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  nav: { padding: 4 },
+  head: { flexDirection: 'row', alignItems: 'center', marginBottom: 4, paddingLeft: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  cell: { width: `${100 / 7}%`, alignItems: 'center', justifyContent: 'center', height: 34 },
-  day: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  cell: { width: `${100 / 7}%`, alignItems: 'center', justifyContent: 'center', height: 32 },
+  day: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });
