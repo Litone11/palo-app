@@ -178,7 +178,8 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
         priority: 4,
         is_completed: false,
         completed_at: null,
-        sort_order: 0,
+        // Uma tarefa nova vai para o fim da lista onde foi criada.
+        sort_order: data.tasks.reduce((max, t) => Math.max(max, t.sort_order), 0) + 1,
         recurrence: null,
         folder_id: null,
         heading_id: null,

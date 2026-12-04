@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 
 import { useCapture } from '@/components/Shell';
-import { groupBy, TaskSection } from '@/components/TaskList';
+import { groupBy, TaskSection, useSticky } from '@/components/TaskList';
 import { QuickAdd } from '@/components/tasks';
 import { addDays, daysFrom, monthLong, startOfDay } from '@/lib/dates';
 import { byListOrder, isUpcoming, listName, when } from '@/lib/lists';
@@ -32,10 +32,11 @@ export default function Upcoming() {
   const now = new Date();
   useCapture(when.tomorrow());
 
-  const shown = tasks
-    .filter((t) => isUpcoming(t, now))
-    .sort((a, b) => a.when_date!.localeCompare(b.when_date!) || byListOrder(a, b));
-  const groups = groupBy(shown, (t) => bucket(t.when_date!, now));
+  const shown = useSticky(tasks.filter((t) => isUpcoming(t, now))).sort(
+    (a, b) => (a.when_date ?? '').localeCompare(b.when_date ?? '') || byListOrder(a, b),
+  );
+  // Uma tarefa aberta que perdeu a data fica onde estava, num grupo à parte.
+  const groups = groupBy(shown, (t) => (t.when_date ? bucket(t.when_date, now) : 'Sem data'));
 
   return (
     <Page

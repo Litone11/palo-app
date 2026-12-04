@@ -1,5 +1,5 @@
-import { router, useFocusEffect, usePathname } from 'expo-router';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { router, usePathname } from 'expo-router';
+import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,54 +7,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { folderTasks, progress } from '@/lib/folders';
 import { isInbox, isOverdue, isToday, listName, listPath, type SystemList } from '@/lib/lists';
 import { byOrder, live, useStore } from '@/lib/store';
-import { ParaCategory, type Folder, type Task } from '@/lib/types';
+import { ParaCategory, type Folder } from '@/lib/types';
 import { elevation, layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Anchored, Icon, IconButton, Menu, MenuItem, ProgressPie, Text, Touchable, type IconName } from '@/ui';
 
+import { FrameProvider, useFrame } from './editing';
 import { TaskEditor } from './tasks';
 
 // ── Abrir uma tarefa e criar uma nova ────────────────────────────────────────
 
-type OpenTask = (id: string, options?: { discardIfEmpty?: boolean }) => void;
-const EditorContext = createContext<OpenTask>(() => {});
-/** Qualquer ecrã abre o editor de uma tarefa através disto. */
-export const useOpenTask = () => useContext(EditorContext);
-
-type Capture = { defaults: Partial<Task>; setDefaults: (d: Partial<Task>) => void };
-const CaptureContext = createContext<Capture>({ defaults: {}, setDefaults: () => {} });
-/**
- * O ecrã à frente diz onde cai uma tarefa criada pelo botão + (a pasta dele,
- * hoje, algum dia). Vale enquanto o ecrã estiver focado; ao sair, volta a
- * não haver nada (a tarefa vai para a Entrada).
- */
-export function useCapture(defaults: Partial<Task>) {
-  const { setDefaults } = useContext(CaptureContext);
-  const key = JSON.stringify(defaults);
-  useFocusEffect(
-    useCallback(() => {
-      setDefaults(JSON.parse(key));
-      return () => setDefaults({});
-    }, [key, setDefaults]),
-  );
-}
+export { useCapture, useOpenTask } from './editing';
 
 export function AppFrame({ children }: { children: ReactNode }) {
-  const [editing, setEditing] = useState<{ id: string; discardIfEmpty?: boolean } | null>(null);
-  const [defaults, setDefaultsState] = useState<Partial<Task>>({});
-  const open = useCallback<OpenTask>((id, options) => setEditing({ id, ...options }), []);
-  const setDefaults = useCallback((d: Partial<Task>) => {
-    setDefaultsState((current) => (JSON.stringify(current) === JSON.stringify(d) ? current : d));
-  }, []);
-  const capture = useMemo(() => ({ defaults, setDefaults }), [defaults, setDefaults]);
-
   return (
-    <EditorContext.Provider value={open}>
-      <CaptureContext.Provider value={capture}>
-        {children}
-        <TaskEditor taskId={editing?.id ?? null} discardIfEmpty={editing?.discardIfEmpty} onClose={() => setEditing(null)} />
-      </CaptureContext.Provider>
-    </EditorContext.Provider>
+    <FrameProvider>
+      {children}
+      <TaskEditor />
+    </FrameProvider>
   );
 }
 
@@ -66,8 +36,7 @@ export function AddButton() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { addTask } = useStore();
-  const open = useOpenTask();
-  const { defaults } = useContext(CaptureContext);
+  const { open, defaults } = useFrame();
   return (
     <Animated.View entering={FadeIn} exiting={FadeOut} style={[styles.fab, { bottom: insets.bottom + space[5], backgroundColor: c.accent, ...elevation(3, c) }]}>
       <Touchable

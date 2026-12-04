@@ -32,6 +32,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToast({ id: counter.current, message, action });
   }, []);
 
+  // ⌘Z (Ctrl+Z no Windows) faz o mesmo que tocar em "Desfazer", enquanto a
+  // pílula estiver à vista. Num campo de texto, fica o desfazer do próprio campo.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !toast?.action) return;
+    const action = toast.action;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'z' || e.shiftKey || !(e.metaKey || e.ctrlKey)) return;
+      const el = document.activeElement;
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable)) return;
+      e.preventDefault();
+      action.onPress();
+      setToast(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [toast]);
+
   useEffect(() => {
     if (!toast) return;
     if (timer.current) clearTimeout(timer.current);

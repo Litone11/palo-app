@@ -1,7 +1,7 @@
 import { useCapture } from '@/components/Shell';
-import { TaskSection } from '@/components/TaskList';
+import { TaskSection, useSticky } from '@/components/TaskList';
 import { QuickAdd } from '@/components/tasks';
-import { byListOrder, isEvening, isToday, listName, when } from '@/lib/lists';
+import { byListOrder, isToday, listName, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
 import { useColors } from '@/theme/theme';
 import { Empty, Icon, Page, TitleIcon, useIsWide } from '@/ui';
@@ -17,9 +17,9 @@ export default function Today() {
   const now = new Date();
   useCapture(when.today());
 
-  const all = tasks.filter((t) => isToday(t, now)).sort(byListOrder);
-  const evening = all.filter((t) => isEvening(t, now));
-  const day = all.filter((t) => !isEvening(t, now));
+  const all = useSticky(tasks.filter((t) => isToday(t, now))).sort(byListOrder);
+  const evening = all.filter((t) => t.when_bucket === 'evening');
+  const day = all.filter((t) => t.when_bucket !== 'evening');
 
   return (
     <Page title={listName.today} icon={<TitleIcon name="star" tint={c.today} />} subtitle={`${weekdays[now.getDay()]}, ${now.getDate()} de ${months[now.getMonth()]}`}>

@@ -1,5 +1,5 @@
-import { useCapture } from './Shell';
-import { groupBy, TaskSection } from './TaskList';
+import { useCapture } from './editing';
+import { groupBy, TaskSection, useSticky } from './TaskList';
 import { QuickAdd } from './tasks';
 import { byListOrder, isAnytime, isSomeday, listName } from '@/lib/lists';
 import { byOrder, useStore } from '@/lib/store';
@@ -20,9 +20,7 @@ export function ByFolder({ list }: { list: 'anytime' | 'someday' }) {
   useCapture(defaults);
 
   const order = [...folders].sort(byOrder).map((f) => f.id);
-  const shown = tasks
-    .filter((t) => (list === 'anytime' ? isAnytime(t, now) : isSomeday(t)))
-    .sort((a, b) => order.indexOf(a.folder_id ?? '') - order.indexOf(b.folder_id ?? '') || byListOrder(a, b));
+  const shown = useSticky(tasks.filter((t) => (list === 'anytime' ? isAnytime(t, now) : isSomeday(t)))).sort((a, b) => order.indexOf(a.folder_id ?? '') - order.indexOf(b.folder_id ?? '') || byListOrder(a, b));
   const groups = groupBy(shown, (t) => t.folder_id ?? '');
 
   return (

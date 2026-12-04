@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 
 import { formatDue, sameDay, startOfDay } from '@/lib/dates';
 import { deadlineLabel, isOverdue, isToday, when } from '@/lib/lists';
@@ -7,24 +9,42 @@ import { parseQuickAdd } from '@/lib/quickAdd';
 import { byOrder, live, useStore } from '@/lib/store';
 import { ParaCategory, recurrenceName, type Priority, type Recurrence, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
-import { layout, radius, space, tabular } from '@/theme/tokens';
+import { spring, timing } from '@/theme/motion';
+import { elevation, layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Anchored, Field, Icon, IconButton, Menu, MenuItem, Pill, Separator, Sheet, Text, Touchable, useIsWide } from '@/ui';
 
 import { DatePicker } from './DatePicker';
+import { useFrame } from './editing';
 
-/** O visto: um círculo fino, que a prioridade pinta. */
+/**
+ * O visto: um círculo fino, que a prioridade pinta. Ao marcar, encolhe e
+ * volta com uma mola curta, e o visto aparece a crescer.
+ */
 export function Checkbox({ checked, priority = 4, onPress, size = 18 }: { checked: boolean; priority?: Priority; onPress: () => void; size?: number }) {
   const c = useColors();
+  const scale = useSharedValue(1);
   const ring = priority === 1 ? c.danger : priority === 2 ? c.warning : priority === 3 ? c.accent : c.textQuaternary;
+  const bounce = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        if (!checked) {
+          scale.set(withSequence(withTiming(0.78, timing.fast), withSpring(1, spring.snappy)));
+          if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        }
+        onPress();
+      }}
       hitSlop={12}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
-      style={[styles.check, { width: size, height: size, borderRadius: size / 2, borderColor: checked ? c.accent : ring, backgroundColor: checked ? c.accent : 'transparent' }]}>
-      {checked && <Icon name="checkmark" size={size - 6} color="onAccent" />}
+      accessibilityState={{ checked }}>
+      <Animated.View style={[styles.check, { width: size, height: size, borderRadius: size / 2, borderColor: checked ? c.accent : ring, backgroundColor: checked ? c.accent : 'transparent' }, bounce]}>
+        {checked && (
+          <Animated.View entering={ZoomIn.springify().damping(spring.snappy.damping).stiffness(spring.snappy.stiffness)}>
+            <Icon name="checkmark" size={size - 6} color="onAccent" />
+          </Animated.View>
+        )}
+      </Animated.View>
     </Pressable>
   );
 }
@@ -43,17 +63,25 @@ export type RowContext = 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' 
 export function TaskRow({ task, context, onOpen }: { task: Task; context: RowContext; onOpen: (t: Task) => void }) {
   const c = useColors();
   const { toggleTask, folders, checklist_items } = useStore();
+  const { editing, linger } = useFrame();
   const wide = useIsWide();
   const folder = context !== 'folder' && wide && task.folder_id ? folders.find((f) => f.id === task.folder_id) : undefined;
   const steps = checklist_items.filter((s) => s.task_id === task.id);
   const today = isToday(task);
   // Em "Qualquer altura" e nas pastas, uma estrela diz "isto é para hoje".
   const showStar = today && (context === 'anytime' || context === 'folder' || context === 'note');
-  const showWhen = !!task.when_date && !today && context !== 'upcoming' && context !== 'logbook';
+  const showWhen = !!task.when_date && !today && !task.is_completed && context !== 'upcoming' && context !== 'logbook';
+  const toggle = () => {
+    if (!task.is_completed) linger(task.id);
+    toggleTask(task);
+  };
+
+  // Nos ecrãs largos a tarefa abre no sítio, como um cartão no meio da lista.
+  if (wide && editing?.id === task.id) return <TaskCard task={task} />;
 
   return (
     <Touchable onPress={() => onOpen(task)} style={styles.row} accessibilityRole="button" accessibilityLabel={task.title}>
-      <Checkbox checked={task.is_completed} priority={task.priority} onPress={() => toggleTask(task)} />
+      <Checkbox checked={task.is_completed} priority={task.priority} onPress={toggle} />
       <View style={styles.rowBody}>
         {showStar && <Icon name={task.when_bucket === 'evening' ? 'moon' : 'star'} size={13} tint={task.when_bucket === 'evening' ? c.evening : c.today} />}
         <Text
@@ -169,36 +197,92 @@ export function whenLabel(task: Task): string | null {
   return formatDue(task.when_date, task.has_when_time);
 }
 
-/**
- * O editor de uma tarefa. Título e notas escrevem-se no sítio, sem caixas;
- * por baixo, os passos; o resto são pílulas que abrem um popover cada.
- *
- * `discardIfEmpty`: a tarefa acabou de ser criada pelo botão + e, se sair
- * sem título, não fica a fazer número na lista.
- */
-export function TaskEditor({ taskId, discardIfEmpty, onClose }: { taskId: string | null; discardIfEmpty?: boolean; onClose: () => void }) {
+/** Fechar o editor; uma tarefa acabada de criar pelo + e deixada vazia não fica. */
+function useCloseEditor() {
+  const { editing, close } = useFrame();
   const store = useStore();
+  return () => {
+    const task = store.tasks.find((t) => t.id === editing?.id);
+    if (editing?.discardIfEmpty && task && !task.title.trim() && !task.notes.trim()) store.purge('tasks', task.id);
+    close();
+  };
+}
+
+/**
+ * O editor no telemóvel: uma folha que sobe do fundo. Nos ecrãs largos a
+ * tarefa abre no sítio (`TaskCard`) e esta folha não aparece.
+ */
+export function TaskEditor() {
+  const store = useStore();
+  const wide = useIsWide();
+  const { editing } = useFrame();
   const trash = useTrash();
-  const task = store.tasks.find((t) => t.id === taskId);
+  const close = useCloseEditor();
+  const task = store.tasks.find((t) => t.id === editing?.id);
   const [last, setLast] = useState<Task | undefined>(task);
   if (task && task !== last) setLast(task);
   const shown = task ?? last;
 
-  const close = () => {
-    if (discardIfEmpty && task && !task.title.trim() && !task.notes.trim()) store.purge('tasks', task.id);
-    onClose();
-  };
-
   return (
-    <Sheet open={!!task && !task.deleted_at} onClose={close}>
-      {shown && <EditorBody task={shown} onClose={close} onTrash={() => { trash('tasks', shown.id); onClose(); }} />}
+    <Sheet open={!wide && !!task && !task.deleted_at} onClose={close}>
+      {shown && <EditorBody task={shown} onClose={close} onTrash={() => { trash('tasks', shown.id); close(); }} />}
     </Sheet>
   );
 }
 
-function EditorBody({ task, onClose, onTrash }: { task: Task; onClose: () => void; onTrash: () => void }) {
+/**
+ * A tarefa aberta no sítio: a linha cresce para um cartão elevado e as
+ * vizinhas afastam-se. Fecha com Esc ou com um clique fora dele.
+ */
+function TaskCard({ task }: { task: Task }) {
+  const c = useColors();
+  const trash = useTrash();
+  const close = useCloseEditor();
+  // Na web, o nó de uma View é o próprio elemento do DOM.
+  const ref = useRef<HTMLElement | null>(null);
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  });
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    // Um popover aberto (quando, prazo, pasta) é um diálogo à parte: um clique
+    // ou um Esc lá dentro é dele, não do cartão.
+    const inDialog = (target: EventTarget | null) => target instanceof Element && !!target.closest('[aria-modal="true"]');
+    const dialogOpen = () => !!document.querySelector('[aria-modal="true"]');
+    const onDown = (e: MouseEvent) => {
+      const node = ref.current;
+      if (!node || node.contains(e.target as Node) || inDialog(e.target)) return;
+      closeRef.current();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !dialogOpen()) closeRef.current();
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  return (
+    <Animated.View
+      ref={(n: unknown) => {
+        ref.current = n as unknown as HTMLElement | null;
+      }}
+      entering={FadeIn.duration(timing.standard.duration)}
+      style={[styles.card, { backgroundColor: c.raised, borderColor: c.border, ...elevation(2, c) }]}>
+      <EditorBody inline task={task} onClose={close} onTrash={() => { trash('tasks', task.id); close(); }} />
+    </Animated.View>
+  );
+}
+
+function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean }) {
   const c = useColors();
   const store = useStore();
+  const { linger } = useFrame();
   const [step, setStep] = useState('');
 
   const update = (patch: Partial<Task>) => store.updateTask(task.id, patch);
@@ -211,14 +295,21 @@ function EditorBody({ task, onClose, onTrash }: { task: Task; onClose: () => voi
   const steps = store.checklist_items.filter((s) => s.task_id === task.id).sort((a, b) => a.sort_order - b.sort_order);
   const label = whenLabel(task);
 
-  return (
-    <ScrollView contentContainerStyle={styles.editor} keyboardShouldPersistTaps="handled">
+  const body = (
+    <>
       <View style={styles.editorHead}>
         <View style={{ paddingTop: 3 }}>
-          <Checkbox checked={task.is_completed} priority={task.priority} onPress={() => store.toggleTask(task)} />
+          <Checkbox
+            checked={task.is_completed}
+            priority={task.priority}
+            onPress={() => {
+              if (!task.is_completed) linger(task.id);
+              store.toggleTask(task);
+            }}
+          />
         </View>
-        <Field bare variant="headline" value={task.title} onChangeText={(title) => update({ title })} placeholder="Nova tarefa" multiline style={{ flex: 1 }} autoFocus={!task.title} />
-        <IconButton icon="close" label="Fechar" onPress={onClose} />
+        <Field bare variant={inline ? 'rowStrong' : 'headline'} value={task.title} onChangeText={(title) => update({ title })} placeholder="Nova tarefa" multiline style={{ flex: 1 }} autoFocus={!task.title || inline} />
+        {!inline && <IconButton icon="close" label="Fechar" onPress={onClose} />}
       </View>
 
       <Field bare value={task.notes} onChangeText={(notes) => update({ notes })} placeholder="Notas" multiline style={{ marginLeft: 30, minHeight: 44, color: c.textSecondary }} />
@@ -379,6 +470,13 @@ function EditorBody({ task, onClose, onTrash }: { task: Task; onClose: () => voi
         <View style={{ flex: 1 }} />
         <IconButton icon="trash-outline" label="Apagar" color="textTertiary" onPress={onTrash} />
       </View>
+    </>
+  );
+
+  if (inline) return <View style={[styles.editor, { padding: space[4] }]}>{body}</View>;
+  return (
+    <ScrollView contentContainerStyle={styles.editor} keyboardShouldPersistTaps="handled">
+      {body}
     </ScrollView>
   );
 }
@@ -396,6 +494,7 @@ const styles = StyleSheet.create({
   hints: { flexDirection: 'row', gap: 4 },
   hint: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.sm },
   editor: { padding: space[5], gap: space[3] },
+  card: { marginVertical: space[3], marginHorizontal: -space[2], borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   editorHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3] },
   step: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 32, paddingLeft: 8 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2 },

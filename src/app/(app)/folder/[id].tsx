@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { DatePicker } from '@/components/DatePicker';
 import { useCapture } from '@/components/Shell';
-import { TaskSection } from '@/components/TaskList';
+import { TaskSection, useSticky } from '@/components/TaskList';
 import { QuickAdd } from '@/components/tasks';
 import { formatDue, relativeAge } from '@/lib/dates';
 import { folderNotes, folderTasks, lastActivity, progress } from '@/lib/folders';
@@ -65,8 +65,8 @@ function FolderPage({ folder }: { folder: Folder }) {
   const archived = folder.category === ParaCategory.Archive;
   const all = folderTasks(folder, store.folders, store.tasks);
   const own = all.filter((t) => t.folder_id === folder.id);
-  const open = own.filter((t) => !t.is_completed).sort(byListOrder);
-  const done = own.filter((t) => t.is_completed).sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''));
+  const open = useSticky(own.filter((t) => !t.is_completed)).sort(byListOrder);
+  const done = own.filter((t) => t.is_completed && !open.includes(t)).sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''));
   const headings = store.headings.filter((h) => h.folder_id === folder.id).sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
   const loose = open.filter((t) => !t.heading_id || !headings.some((h) => h.id === t.heading_id));
   const notes = folderNotes(folder, store.folders, store.notes).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
