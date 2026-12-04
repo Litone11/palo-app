@@ -102,7 +102,7 @@ export function Pill({ icon, label, onPress, active, color = 'textSecondary', ti
     <Touchable onPress={onPress} selected={active} rounded={radius.sm} style={styles.pill}>
       {tint && <View style={[styles.tint, { backgroundColor: tint }]} />}
       {icon && <Icon name={icon} size={14} color={active ? 'accentText' : color} />}
-      <Text variant="meta" color={active ? 'accentText' : color} style={!active && { color: c[color] }}>{label}</Text>
+      {label ? <Text variant="meta" color={active ? 'accentText' : color} style={!active && { color: c[color] }}>{label}</Text> : null}
     </Touchable>
   );
 }

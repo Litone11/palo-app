@@ -38,23 +38,51 @@ export type Folder = {
   deleted_at: string | null;
 };
 
+/** "Esta noite" é hoje mas para depois; "Algum dia" é sem data, mas decidido. */
+export type WhenBucket = 'evening' | 'someday';
+
 export type Task = {
   id: string;
   title: string;
   notes: string;
-  due_date: string | null;
-  has_due_time: boolean;
+  /** Quando a vou fazer. Sem hora, é o dia; com `has_when_time`, há lembrete. */
+  when_date: string | null;
+  has_when_time: boolean;
+  when_bucket: WhenBucket | null;
+  /** Até quando tem de estar feita. Independente do "quando". */
+  deadline: string | null;
   priority: Priority;
   is_completed: boolean;
   completed_at: string | null;
   sort_order: number;
   recurrence: Recurrence | null;
-  parent_id: string | null;
   folder_id: string | null;
+  heading_id: string | null;
   note_id: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+};
+
+/** Uma secção dentro de um projeto ou área. */
+export type Heading = {
+  id: string;
+  folder_id: string;
+  title: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+};
+
+/** Um passo de uma tarefa: texto e visto, nada mais. */
+export type ChecklistItem = {
+  id: string;
+  task_id: string;
+  title: string;
+  is_done: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
 };
 
 export type Note = {
@@ -69,8 +97,9 @@ export type Note = {
   deleted_at: string | null;
 };
 
+/** As tabelas com lixo (`deleted_at`). Secções e passos apagam-se de vez. */
 export type TableName = 'folders' | 'tasks' | 'notes';
-export type RowOf<T extends TableName> = T extends 'folders' ? Folder : T extends 'tasks' ? Task : Note;
+export type AnyTable = TableName | 'headings' | 'checklist_items';
 
 export const categoryName: Record<ParaCategory, string> = {
   [ParaCategory.Projects]: 'Projetos',

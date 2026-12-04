@@ -1,92 +1,166 @@
-import { router, usePathname } from 'expo-router';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { router, useFocusEffect, usePathname } from 'expo-router';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { inSmartList } from '@/lib/dates';
 import { folderTasks, progress } from '@/lib/folders';
+import { isInbox, isOverdue, isToday, listName, listPath, type SystemList } from '@/lib/lists';
 import { byOrder, live, useStore } from '@/lib/store';
-import { ParaCategory, type Folder } from '@/lib/types';
-import { layout, radius, space, tabular } from '@/theme/tokens';
+import { ParaCategory, type Folder, type Task } from '@/lib/types';
+import { elevation, layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Anchored, Icon, IconButton, Menu, MenuItem, ProgressPie, Text, Touchable, useIsWide, type IconName } from '@/ui';
+import { Anchored, Icon, IconButton, Menu, MenuItem, ProgressPie, Text, Touchable, type IconName } from '@/ui';
 
 import { TaskEditor } from './tasks';
 
-type Nav = { href: string; label: string; icon: IconName; tint: string; match: (p: string) => boolean };
+// ── Abrir uma tarefa e criar uma nova ────────────────────────────────────────
 
-/** Cada lista tem a sua cor no ícone — é o que deixa encontrá-la de relance. */
-function useSections(): Nav[] {
-  const c = useColors();
-  return [
-    { href: '/', label: 'Dashboard', icon: 'grid', tint: c.accent, match: (p) => p === '/' },
-    { href: '/tasks', label: 'Tarefas', icon: 'star', tint: c.today, match: (p) => p.startsWith('/tasks') },
-    { href: '/calendar', label: 'Calendário', icon: 'calendar', tint: c.danger, match: (p) => p.startsWith('/calendar') },
-    { href: '/notes', label: 'Notas', icon: 'document-text', tint: c.evening, match: (p) => p.startsWith('/notes') || p.startsWith('/note/') },
-  ];
-}
-
+type OpenTask = (id: string, options?: { discardIfEmpty?: boolean }) => void;
+const EditorContext = createContext<OpenTask>(() => {});
 /** Qualquer ecrã abre o editor de uma tarefa através disto. */
-const EditorContext = createContext<(id: string) => void>(() => {});
 export const useOpenTask = () => useContext(EditorContext);
 
+type Capture = { defaults: Partial<Task>; setDefaults: (d: Partial<Task>) => void };
+const CaptureContext = createContext<Capture>({ defaults: {}, setDefaults: () => {} });
 /**
- * A moldura da app. Em ecrãs largos, uma sidebar discreta com as listas e a
- * árvore área → projeto; no telemóvel, separadores em baixo.
+ * O ecrã à frente diz onde cai uma tarefa criada pelo botão + (a pasta dele,
+ * hoje, algum dia). Vale enquanto o ecrã estiver focado; ao sair, volta a
+ * não haver nada (a tarefa vai para a Entrada).
  */
-export function Shell({ children }: { children: ReactNode }) {
-  const c = useColors();
-  const wide = useIsWide();
-  const [editing, setEditing] = useState<string | null>(null);
+export function useCapture(defaults: Partial<Task>) {
+  const { setDefaults } = useContext(CaptureContext);
+  const key = JSON.stringify(defaults);
+  useFocusEffect(
+    useCallback(() => {
+      setDefaults(JSON.parse(key));
+      return () => setDefaults({});
+    }, [key, setDefaults]),
+  );
+}
+
+export function AppFrame({ children }: { children: ReactNode }) {
+  const [editing, setEditing] = useState<{ id: string; discardIfEmpty?: boolean } | null>(null);
+  const [defaults, setDefaultsState] = useState<Partial<Task>>({});
+  const open = useCallback<OpenTask>((id, options) => setEditing({ id, ...options }), []);
+  const setDefaults = useCallback((d: Partial<Task>) => {
+    setDefaultsState((current) => (JSON.stringify(current) === JSON.stringify(d) ? current : d));
+  }, []);
+  const capture = useMemo(() => ({ defaults, setDefaults }), [defaults, setDefaults]);
 
   return (
-    <EditorContext.Provider value={setEditing}>
-      <View style={{ flex: 1, flexDirection: wide ? 'row' : 'column', backgroundColor: c.bg }}>
-        {wide && <Sidebar />}
-        <View style={{ flex: 1 }}>{children}</View>
-        {!wide && <TabBar />}
-      </View>
-      <TaskEditor taskId={editing} onClose={() => setEditing(null)} />
+    <EditorContext.Provider value={open}>
+      <CaptureContext.Provider value={capture}>
+        {children}
+        <TaskEditor taskId={editing?.id ?? null} discardIfEmpty={editing?.discardIfEmpty} onClose={() => setEditing(null)} />
+      </CaptureContext.Provider>
     </EditorContext.Provider>
   );
 }
 
-function Sidebar() {
+/**
+ * O botão + do telemóvel. Cria a tarefa onde se está e abre-a já a escrever;
+ * se sair sem título, desaparece.
+ */
+export function AddButton() {
   const c = useColors();
-  const path = usePathname();
-  const sections = useSections();
-  const { folders, tasks } = useStore();
+  const insets = useSafeAreaInsets();
+  const { addTask } = useStore();
+  const open = useOpenTask();
+  const { defaults } = useContext(CaptureContext);
+  return (
+    <Animated.View entering={FadeIn} exiting={FadeOut} style={[styles.fab, { bottom: insets.bottom + space[5], backgroundColor: c.accent, ...elevation(3, c) }]}>
+      <Touchable
+        rounded={radius.full}
+        style={styles.fabHit}
+        accessibilityLabel="Nova tarefa"
+        onPress={() => {
+          const task = addTask(defaults);
+          open(task.id, { discardIfEmpty: true });
+        }}>
+        <Icon name="add" size={30} color="onAccent" />
+      </Touchable>
+    </Animated.View>
+  );
+}
+
+// ── Navegação ───────────────────────────────────────────────────────────────
+
+type Nav = { href: string; label: string; icon: IconName; tint: string; match: (p: string) => boolean; count?: number; alert?: number };
+
+/** As listas, pela ordem e com as cores que as distinguem de relance. */
+export function useNavGroups(): Nav[][] {
+  const c = useColors();
+  const { tasks } = useStore();
+  const now = new Date();
+  const list = (key: SystemList, icon: IconName, tint: string, extra: Partial<Nav> = {}): Nav => ({
+    href: listPath[key],
+    label: listName[key],
+    icon,
+    tint,
+    match: (p) => p === listPath[key],
+    ...extra,
+  });
+  const today = tasks.filter((t) => isToday(t, now));
+  return [
+    [list('inbox', 'file-tray', c.accent, { count: tasks.filter(isInbox).length })],
+    [
+      list('today', 'star', c.today, { count: today.length, alert: today.filter((t) => isOverdue(t, now) || (t.deadline && new Date(t.deadline) <= now)).length }),
+      list('upcoming', 'calendar', c.danger, { match: (p) => p === '/upcoming' || p === '/calendar' }),
+      list('anytime', 'layers', c.success),
+      list('someday', 'archive', c.warning),
+    ],
+    [list('logbook', 'checkmark-done-circle', c.success)],
+    [
+      { href: '/notes', label: 'Notas', icon: 'document-text', tint: c.evening, match: (p) => p.startsWith('/notes') || p.startsWith('/note/') },
+      { href: '/review', label: 'Revisão', icon: 'grid', tint: c.accent, match: (p) => p === '/review' },
+    ],
+  ];
+}
+
+/** As pastas pela árvore: projetos soltos, depois cada área com os seus. */
+export function useFolderTree() {
+  const { folders } = useStore();
   const all = live(folders).sort(byOrder);
   const areas = all.filter((f) => f.category === ParaCategory.Areas);
   const projects = all.filter((f) => f.category === ParaCategory.Projects);
-  const loose = projects.filter((p) => !p.parent_area_id || !areas.some((a) => a.id === p.parent_area_id));
-  const resources = all.filter((f) => f.category === ParaCategory.Resources);
-  const todayCount = tasks.filter((t) => inSmartList(t, 'today')).length;
+  return {
+    loose: projects.filter((p) => !p.parent_area_id || !areas.some((a) => a.id === p.parent_area_id)),
+    areas: areas.map((a) => ({ area: a, projects: projects.filter((p) => p.parent_area_id === a.id) })),
+    resources: all.filter((f) => f.category === ParaCategory.Resources),
+  };
+}
+
+/** Nos ecrãs largos: a sidebar à esquerda e o ecrã à direita. */
+export function Sidebar() {
+  const c = useColors();
+  const path = usePathname();
+  const groups = useNavGroups();
+  const tree = useFolderTree();
 
   return (
     <View style={[styles.sidebar, { backgroundColor: c.sidebar }]}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: space[10], paddingBottom: space[6], paddingHorizontal: space[3] }}>
-        {sections.map((n) => (
-          <SideLink key={n.href} nav={n} active={n.match(path)} count={n.href === '/tasks' ? todayCount : undefined} />
-        ))}
-
-        <View style={{ height: space[6] }} />
-        {loose.map((p) => <ProjectLink key={p.id} folder={p} path={path} />)}
-
-        {areas.map((a) => (
-          <View key={a.id} style={{ marginTop: space[5] }}>
-            <Touchable onPress={() => router.navigate(`/folder/${a.id}`)} selected={path === `/folder/${a.id}`} style={styles.link}>
-              <Icon name="cube-outline" size={17} tint={a.color_hex} />
-              <Text variant="rowStrong" numberOfLines={1} style={{ flex: 1 }}>{a.name || 'Sem nome'}</Text>
-            </Touchable>
-            {projects.filter((p) => p.parent_area_id === a.id).map((p) => <ProjectLink key={p.id} folder={p} path={path} />)}
+        {groups.map((group, i) => (
+          <View key={i} style={{ marginBottom: space[4] }}>
+            {group.map((n) => <NavLink key={n.href} nav={n} active={n.match(path)} />)}
           </View>
         ))}
 
-        {resources.length > 0 && (
-          <View style={{ marginTop: space[5] }}>
+        {tree.loose.map((p) => <ProjectLink key={p.id} folder={p} active={path === `/folder/${p.id}`} />)}
+        {tree.areas.map(({ area, projects }) => (
+          <View key={area.id} style={{ marginTop: space[4] }}>
+            <Touchable onPress={() => router.navigate(`/folder/${area.id}`)} selected={path === `/folder/${area.id}`} style={styles.link}>
+              <Icon name="cube-outline" size={17} tint={area.color_hex} />
+              <Text variant="rowStrong" numberOfLines={1} style={{ flex: 1 }}>{area.name || 'Sem nome'}</Text>
+            </Touchable>
+            {projects.map((p) => <ProjectLink key={p.id} folder={p} active={path === `/folder/${p.id}`} />)}
+          </View>
+        ))}
+        {tree.resources.length > 0 && (
+          <View style={{ marginTop: space[4] }}>
             <Text variant="label" color="textTertiary" style={{ paddingHorizontal: space[2], marginBottom: space[1] }}>Recursos</Text>
-            {resources.map((r) => (
+            {tree.resources.map((r) => (
               <Touchable key={r.id} onPress={() => router.navigate(`/folder/${r.id}`)} selected={path === `/folder/${r.id}`} style={styles.link}>
                 <Icon name="bookmark-outline" size={16} tint={r.color_hex} />
                 <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{r.name || 'Sem nome'}</Text>
@@ -98,85 +172,74 @@ function Sidebar() {
 
       <View style={styles.footer}>
         <View style={{ flex: 1 }}>
-          <Anchored
-            width={260}
-            trigger={(open) => (
-              <Touchable onPress={open} style={[styles.link, { paddingRight: space[3], alignSelf: 'flex-start' }]} accessibilityLabel="Nova lista">
-                <Icon name="add" size={18} color="textSecondary" />
-                <Text variant="row" color="textSecondary">Nova lista</Text>
-              </Touchable>
-            )}>
-            {(close) => (
-              <Menu>
-                <MenuItem icon="ellipse-outline" label="Novo projeto" detail="Tem fim à vista" onPress={() => { close(); router.navigate('/folder/new?category=0'); }} />
-                <MenuItem icon="cube-outline" label="Nova área" detail="Contínua" onPress={() => { close(); router.navigate('/folder/new?category=1'); }} />
-                <MenuItem icon="bookmark-outline" label="Novo recurso" detail="Consulta" onPress={() => { close(); router.navigate('/folder/new?category=2'); }} />
-              </Menu>
-            )}
-          </Anchored>
+          <NewListButton />
         </View>
         <IconButton icon="archive-outline" label="Arquivo" color={path.startsWith('/archive') ? 'accentText' : 'textTertiary'} onPress={() => router.navigate('/archive')} />
         <IconButton icon="trash-outline" label="Lixo" color={path.startsWith('/trash') ? 'accentText' : 'textTertiary'} onPress={() => router.navigate('/trash')} />
         <IconButton icon="settings-outline" label="Definições" color={path.startsWith('/settings') ? 'accentText' : 'textTertiary'} onPress={() => router.navigate('/settings')} />
       </View>
-
     </View>
   );
 }
 
-function SideLink({ nav, active, count }: { nav: Nav; active: boolean; count?: number }) {
+export function NewListButton() {
   return (
-    <Touchable onPress={() => router.navigate(nav.href as never)} selected={active} style={styles.link} accessibilityLabel={nav.label}>
-      <Icon name={nav.icon} size={17} tint={nav.tint} />
-      <Text variant="row" style={{ flex: 1 }}>{nav.label}</Text>
-      {count ? <Text variant="meta" color="textTertiary" style={tabular}>{count}</Text> : null}
+    <Anchored
+      width={260}
+      trigger={(open) => (
+        <Touchable onPress={open} style={[styles.link, { paddingRight: space[3], alignSelf: 'flex-start' }]} accessibilityLabel="Nova lista">
+          <Icon name="add" size={18} color="textSecondary" />
+          <Text variant="row" color="textSecondary">Nova lista</Text>
+        </Touchable>
+      )}>
+      {(close) => (
+        <Menu>
+          <MenuItem icon="ellipse-outline" label="Novo projeto" detail="Tem fim à vista" onPress={() => { close(); router.navigate('/folder/new?category=0'); }} />
+          <MenuItem icon="cube-outline" label="Nova área" detail="Contínua" onPress={() => { close(); router.navigate('/folder/new?category=1'); }} />
+          <MenuItem icon="bookmark-outline" label="Novo recurso" detail="Consulta" onPress={() => { close(); router.navigate('/folder/new?category=2'); }} />
+        </Menu>
+      )}
+    </Anchored>
+  );
+}
+
+export function NavLink({ nav, active, large }: { nav: Nav; active: boolean; large?: boolean }) {
+  const c = useColors();
+  return (
+    <Touchable onPress={() => router.navigate(nav.href as never)} selected={active} style={[styles.link, large && styles.linkLarge]} accessibilityLabel={nav.label}>
+      <Icon name={nav.icon} size={large ? 20 : 17} tint={nav.tint} />
+      <Text variant="row" style={[{ flex: 1 }, large && { fontSize: 17 }]}>{nav.label}</Text>
+      {nav.alert ? (
+        <View style={[styles.badge, { backgroundColor: c.danger }]}>
+          <Text variant="meta" color="onAccent" style={[tabular, { fontSize: 11, fontWeight: '600' }]}>{nav.alert}</Text>
+        </View>
+      ) : null}
+      {nav.count ? <Text variant="meta" color="textTertiary" style={tabular}>{nav.count}</Text> : null}
     </Touchable>
   );
 }
 
-function ProjectLink({ folder, path }: { folder: Folder; path: string }) {
+export function ProjectLink({ folder, active, large }: { folder: Folder; active: boolean; large?: boolean }) {
   const { folders, tasks } = useStore();
   const p = progress(folderTasks(folder, folders, tasks));
   const open = p.total - p.done;
   return (
-    <Touchable onPress={() => router.navigate(`/folder/${folder.id}`)} selected={path === `/folder/${folder.id}`} style={styles.link}>
-      <View style={{ width: 17, alignItems: 'center' }}>
-        <ProgressPie value={p.ratio} color={folder.color_hex} />
+    <Touchable onPress={() => router.navigate(`/folder/${folder.id}`)} selected={active} style={[styles.link, large && styles.linkLarge]}>
+      <View style={{ width: large ? 20 : 17, alignItems: 'center' }}>
+        <ProgressPie value={p.ratio} color={folder.color_hex} size={large ? 16 : 14} />
       </View>
-      <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{folder.name || 'Novo projeto'}</Text>
+      <Text variant="row" numberOfLines={1} style={[{ flex: 1 }, large && { fontSize: 17 }]}>{folder.name || 'Novo projeto'}</Text>
       {open > 0 ? <Text variant="meta" color="textTertiary" style={tabular}>{open}</Text> : null}
     </Touchable>
-  );
-}
-
-function TabBar() {
-  const c = useColors();
-  const path = usePathname();
-  const sections = useSections();
-  const insets = useSafeAreaInsets();
-  const tabs: Nav[] = [
-    ...sections,
-    { href: '/browse', label: 'Pastas', icon: 'folder', tint: c.textSecondary, match: (p) => ['/browse', '/folder', '/archive', '/trash', '/settings'].some((s) => p.startsWith(s)) },
-  ];
-  return (
-    <View style={[styles.tabBar, { backgroundColor: c.bg, borderTopColor: c.separator, paddingBottom: Math.max(insets.bottom, space[2]) }]}>
-      {tabs.map((t) => {
-        const active = t.match(path);
-        return (
-          <Touchable key={t.href} onPress={() => router.navigate(t.href as never)} rounded={radius.md} style={styles.tab} accessibilityRole="tab" accessibilityState={{ selected: active }}>
-            <Icon name={(active ? t.icon : `${t.icon}-outline`) as IconName} size={22} color={active ? 'accent' : 'textTertiary'} />
-            <Text variant="meta" color={active ? 'accentText' : 'textTertiary'} style={{ fontSize: 10.5 }}>{t.label}</Text>
-          </Touchable>
-        );
-      })}
-    </View>
   );
 }
 
 const styles = StyleSheet.create({
   sidebar: { width: layout.sidebarWidth },
   link: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32, paddingHorizontal: space[2] },
+  linkLarge: { minHeight: 46, gap: 14 },
   footer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[3], paddingVertical: space[2] },
-  tabBar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6, paddingHorizontal: space[2] },
-  tab: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 4 },
+  badge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
+  fab: { position: 'absolute', right: space[5], width: 56, height: 56, borderRadius: 28 },
+  fabHit: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

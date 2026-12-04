@@ -1,9 +1,9 @@
 import type { Folder, Note, Task } from './types';
 
-/** As tarefas de topo de uma pasta e dos projetos lá dentro, sem lixo. */
+/** As tarefas de uma pasta e dos projetos lá dentro, sem lixo. */
 export function folderTasks(folder: Folder, folders: Folder[], tasks: Task[]): Task[] {
   const ids = new Set([folder.id, ...folders.filter((f) => f.parent_area_id === folder.id && !f.deleted_at).map((f) => f.id)]);
-  return tasks.filter((t) => !t.deleted_at && !t.parent_id && t.folder_id && ids.has(t.folder_id));
+  return tasks.filter((t) => !t.deleted_at && t.folder_id && ids.has(t.folder_id));
 }
 
 export function folderNotes(folder: Folder, folders: Folder[], notes: Note[]): Note[] {

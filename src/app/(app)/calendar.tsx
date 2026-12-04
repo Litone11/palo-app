@@ -2,10 +2,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { useOpenTask } from '@/components/Shell';
-import { QuickAdd, TaskRow } from '@/components/tasks';
+import { useCapture } from '@/components/Shell';
+import { TaskSection } from '@/components/TaskList';
+import { QuickAdd } from '@/components/tasks';
 import { formatDue, monthGrid, monthLong, sameDay, startOfDay, weekdayLetters } from '@/lib/dates';
-import { byDue, live, noteTitle, useStore } from '@/lib/store';
+import { byListOrder, when } from '@/lib/lists';
+import { live, noteTitle, useStore } from '@/lib/store';
 import { radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Button, Empty, IconButton, ListRow, Icon, Page, SectionHeader, Text, TitleIcon, useIsWide } from '@/ui';
@@ -16,15 +18,15 @@ const weekdayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 export default function CalendarScreen() {
   const c = useColors();
   const wide = useIsWide();
-  const openTask = useOpenTask();
   const { tasks, notes, folders } = useStore();
   const today = startOfDay(new Date());
   const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() });
   const [selected, setSelected] = useState(today);
   const days = monthGrid(cursor.year, cursor.month);
+  useCapture(when.on(selected));
 
-  const dated = tasks.filter((t) => !t.deleted_at && !t.parent_id && t.due_date);
-  const onDay = (d: Date) => dated.filter((t) => sameDay(new Date(t.due_date!), d));
+  const dated = tasks.filter((t) => !t.deleted_at && t.when_date);
+  const onDay = (d: Date) => dated.filter((t) => sameDay(new Date(t.when_date!), d));
   const deadlines = (d: Date) => [
     ...live(notes).filter((n) => n.deadline && sameDay(new Date(n.deadline), d)).map((n) => ({ id: n.id, label: noteTitle(n), href: `/note/${n.id}`, color: c.evening })),
     ...live(folders).filter((f) => f.deadline && sameDay(new Date(f.deadline), d)).map((f) => ({ id: f.id, label: f.name, href: `/folder/${f.id}`, color: f.color_hex })),
@@ -33,7 +35,7 @@ export default function CalendarScreen() {
     const d = new Date(cursor.year, cursor.month + n, 1);
     setCursor({ year: d.getFullYear(), month: d.getMonth() });
   };
-  const selectedTasks = onDay(selected).sort(byDue);
+  const selectedTasks = onDay(selected).sort(byListOrder);
   const selectedDeadlines = deadlines(selected);
   const month = monthLong[cursor.month];
 
@@ -98,8 +100,9 @@ export default function CalendarScreen() {
       {selectedDeadlines.map((e) => (
         <ListRow key={e.id} leading={<Icon name="flag" size={16} tint={e.color} />} title={`Prazo · ${e.label}`} onPress={() => router.navigate(e.href as never)} />
       ))}
-      {selectedTasks.map((t) => <TaskRow key={t.id} task={t} onOpen={(x) => openTask(x.id)} />)}
-      <QuickAdd key={selected.toISOString()} defaultDue={selected} />
+      <TaskSection tasks={selectedTasks} context="upcoming">
+        {wide && <QuickAdd key={selected.toISOString()} defaults={when.on(selected)} />}
+      </TaskSection>
       {selectedTasks.length === 0 && selectedDeadlines.length === 0 && <Empty icon="calendar-clear-outline" />}
     </Page>
   );

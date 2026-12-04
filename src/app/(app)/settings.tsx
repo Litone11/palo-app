@@ -1,12 +1,11 @@
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
 import { Platform, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { space } from '@/theme/tokens';
 import { useColors, useTheme, type Appearance } from '@/theme/theme';
-import { Button, Page, SectionHeader, Segmented, Text, TitleIcon, useIsWide } from '@/ui';
+import { Button, Page, SectionHeader, Segmented, Text, TitleIcon } from '@/ui';
 
 const shortcuts: [string, string][] = [
   ['hoje · amanhã · sexta · 12/3', 'data'],
@@ -18,12 +17,11 @@ const shortcuts: [string, string][] = [
 
 export default function Settings() {
   const c = useColors();
-  const wide = useIsWide();
   const { session } = useAuth();
   const { appearance, setAppearance } = useTheme();
 
   return (
-    <Page title="Definições" icon={<TitleIcon name="settings" tint={c.textSecondary} />} back={wide ? undefined : { label: 'Pastas', onPress: () => router.navigate('/browse') }}>
+    <Page title="Definições" icon={<TitleIcon name="settings" tint={c.textSecondary} />}>
       <SectionHeader title="Aparência" style={{ marginTop: 0 }} />
       <View style={{ paddingVertical: space[3] }}>
         <Segmented<Appearance>

@@ -3,15 +3,17 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DatePicker } from '@/components/DatePicker';
-import { useOpenTask } from '@/components/Shell';
-import { QuickAdd, TaskRow } from '@/components/tasks';
+import { useCapture } from '@/components/Shell';
+import { TaskSection } from '@/components/TaskList';
+import { QuickAdd } from '@/components/tasks';
 import { formatDue, relativeAge } from '@/lib/dates';
 import { folderNotes, folderTasks, lastActivity, progress } from '@/lib/folders';
-import { byDue, byOrder, live, noteExcerpt, noteTitle, useStore } from '@/lib/store';
-import { ParaCategory, ProjectStatus, folderColors, statusName, type Folder } from '@/lib/types';
+import { byListOrder } from '@/lib/lists';
+import { byOrder, live, noteExcerpt, noteTitle, useStore } from '@/lib/store';
+import { ParaCategory, ProjectStatus, folderColors, statusName, type Folder, type Heading, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { space, tabular } from '@/theme/tokens';
-import { Anchored, Button, Empty, Icon, IconButton, ListRow, Menu, MenuItem, Page, Pill, ProgressPie, SectionHeader, Separator, Text, Touchable, useIsWide } from '@/ui';
+import { Anchored, Button, Empty, Field, Icon, IconButton, ListRow, Menu, MenuItem, Page, Pill, ProgressPie, SectionHeader, Separator, Text, Touchable, useIsWide } from '@/ui';
 
 const singular: Record<ParaCategory, string> = {
   [ParaCategory.Projects]: 'Projeto',
@@ -41,7 +43,7 @@ export default function FolderScreen() {
   const folder = store.folders.find((f) => f.id === id);
   if (!folder) {
     return (
-      <Page title="" back={{ label: 'Voltar', onPress: () => router.navigate('/') }}>
+      <Page title="">
         <Empty icon="folder-outline" label={id !== 'new' && store.ready ? 'Esta pasta já não existe' : undefined} />
       </Page>
     );
@@ -51,8 +53,8 @@ export default function FolderScreen() {
 
 function FolderPage({ folder }: { folder: Folder }) {
   const wide = useIsWide();
-  const openTask = useOpenTask();
   const store = useStore();
+  useCapture({ folder_id: folder.id });
   const trash = useTrash();
   const [showDone, setShowDone] = useState(false);
   const [fresh] = useState(!folder.name);
@@ -63,8 +65,10 @@ function FolderPage({ folder }: { folder: Folder }) {
   const archived = folder.category === ParaCategory.Archive;
   const all = folderTasks(folder, store.folders, store.tasks);
   const own = all.filter((t) => t.folder_id === folder.id);
-  const open = own.filter((t) => !t.is_completed).sort(byDue);
-  const done = own.filter((t) => t.is_completed);
+  const open = own.filter((t) => !t.is_completed).sort(byListOrder);
+  const done = own.filter((t) => t.is_completed).sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''));
+  const headings = store.headings.filter((h) => h.folder_id === folder.id).sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
+  const loose = open.filter((t) => !t.heading_id || !headings.some((h) => h.id === t.heading_id));
   const notes = folderNotes(folder, store.folders, store.notes).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const children = live(store.folders).filter((f) => f.parent_area_id === folder.id).sort(byOrder);
   const areas = live(store.folders).filter((f) => f.category === ParaCategory.Areas && f.id !== folder.id);
@@ -85,7 +89,6 @@ function FolderPage({ folder }: { folder: Folder }) {
       editTitle={{ onChange: (name) => update({ name }), placeholder: `Novo ${singular[folder.category].toLowerCase()}`, autoFocus: fresh }}
       icon={icon}
       subtitle={`${singular[folder.category]}${p.total ? `  ·  ${p.done} de ${p.total} feitas` : ''}  ·  mexido ${relativeAge(lastActivity(folder, all, notes))}`}
-      back={wide ? undefined : { label: 'Pastas', onPress: () => (router.canGoBack() ? router.back() : router.navigate('/browse')) }}
       actions={
         <Anchored width={260} trigger={(open) => <IconButton icon="ellipsis-horizontal" label="Mais" onPress={open} />}>
           {(close) => (
@@ -185,13 +188,21 @@ function FolderPage({ folder }: { folder: Folder }) {
         </>
       )}
 
-      <SectionHeader title="Tarefas" style={{ marginTop: isArea ? space[8] : space[6] }} />
-      {open.map((t) => <TaskRow key={t.id} task={t} showFolder={false} onOpen={(x) => openTask(x.id)} />)}
-      <QuickAdd folderId={folder.id} />
-      {done.length > 0 && (
-        <Button title={showDone ? 'Esconder as feitas' : `Mostrar ${done.length} feita${done.length > 1 ? 's' : ''}`} onPress={() => setShowDone(!showDone)} style={{ alignSelf: 'flex-start', marginTop: space[2] }} />
-      )}
-      {showDone && done.map((t) => <TaskRow key={t.id} task={t} showFolder={false} onOpen={(x) => openTask(x.id)} />)}
+      {/* As tarefas soltas primeiro, depois cada secção com as suas. */}
+      <TaskSection title={isArea ? 'Tarefas' : undefined} tasks={loose} context="folder">
+        {wide && <QuickAdd defaults={{ folder_id: folder.id }} />}
+      </TaskSection>
+      {!isArea && <View style={{ height: space[2] }} />}
+      {headings.map((h) => (
+        <HeadingBlock key={h.id} heading={h} tasks={open.filter((t) => t.heading_id === h.id)} />
+      ))}
+      <View style={styles.footerActions}>
+        <Button title="Nova secção" icon="add" onPress={() => store.addHeading(folder.id)} />
+        {done.length > 0 && (
+          <Button title={showDone ? 'Esconder as feitas' : `Mostrar ${done.length} feita${done.length > 1 ? 's' : ''}`} onPress={() => setShowDone(!showDone)} />
+        )}
+      </View>
+      {showDone && <TaskSection tasks={done} context="folder" />}
 
       <SectionHeader
         title="Notas"
@@ -206,7 +217,45 @@ function FolderPage({ folder }: { folder: Folder }) {
   );
 }
 
+/**
+ * Uma secção dentro do projeto: o título edita-se no sítio, e o menu dela
+ * só tem "Apagar" — as tarefas ficam no projeto, sem secção.
+ */
+function HeadingBlock({ heading, tasks }: { heading: Heading; tasks: Task[] }) {
+  const wide = useIsWide();
+  const store = useStore();
+  const [fresh] = useState(!heading.title);
+  return (
+    <View style={{ marginTop: space[8] }}>
+      <View style={styles.headingRow}>
+        <Field
+          bare
+          variant="headline"
+          value={heading.title}
+          onChangeText={(title) => store.updateHeading(heading.id, { title })}
+          placeholder="Nova secção"
+          autoFocus={fresh}
+          style={{ flex: 1 }}
+        />
+        <Anchored width={220} trigger={(open) => <IconButton icon="ellipsis-horizontal" label="Mais" size={17} color="textTertiary" onPress={open} />}>
+          {(close) => (
+            <Menu>
+              <MenuItem icon="trash-outline" label="Apagar secção" destructive onPress={() => { close(); store.deleteHeading(heading.id); }} />
+            </Menu>
+          )}
+        </Anchored>
+      </View>
+      <Separator />
+      <TaskSection tasks={tasks} context="folder">
+        {wide && <QuickAdd defaults={{ folder_id: heading.folder_id, heading_id: heading.id }} />}
+      </TaskSection>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  headingRow: { flexDirection: 'row', alignItems: 'center', minHeight: 28, paddingBottom: space[1], gap: space[2] },
+  footerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[1], marginTop: space[4], marginLeft: -space[2] },
   titleIcon: { width: 28, alignItems: 'center' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2, marginLeft: 36 - space[2] },
   colors: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 4, paddingBottom: 4 },

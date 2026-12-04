@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +27,7 @@ export function Page({
   width = layout.readingWidth,
   scroll = true,
   editTitle,
+  root,
 }: {
   title: string;
   /** Para títulos que se editam no sítio (nome de um projeto). */
@@ -38,19 +40,24 @@ export function Page({
   children: ReactNode;
   width?: number;
   scroll?: boolean;
+  /** O ecrã de entrada do telemóvel: o único sem botão de voltar. */
+  root?: boolean;
 }) {
   const c = useColors();
   const wide = useIsWide();
   const insets = useSafeAreaInsets();
   const inset = wide ? layout.pageInsetWide : layout.pageInsetPhone;
+  // No telemóvel cada ecrã foi empurrado por cima da lista de entrada, por isso
+  // tem sempre por onde voltar.
+  const backTo = back ?? (wide || root ? undefined : { label: 'Listas', onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) });
   const column: ViewStyle = { width: '100%', maxWidth: width + inset * 2, paddingHorizontal: inset, alignSelf: 'center' };
 
   const header = (
     <View style={[column, { paddingTop: wide ? space[12] : insets.top + space[4], paddingBottom: space[6] }]}>
-      {back && (
-        <Touchable onPress={back.onPress} rounded={6} style={styles.back} accessibilityRole="button">
+      {backTo && (
+        <Touchable onPress={backTo.onPress} rounded={6} style={styles.back} accessibilityRole="button">
           <Icon name="chevron-back" size={20} color="accentText" />
-          <Text variant="control" color="accentText">{back.label}</Text>
+          <Text variant="control" color="accentText">{backTo.label}</Text>
         </Touchable>
       )}
       <View style={styles.titleRow}>

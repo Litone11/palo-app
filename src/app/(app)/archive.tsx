@@ -5,21 +5,20 @@ import { live, useStore } from '@/lib/store';
 import { ParaCategory } from '@/lib/types';
 import { useColors } from '@/theme/theme';
 import { tabular } from '@/theme/tokens';
-import { Empty, IconButton, ListRow, Page, ProgressPie, Row, SectionHeader, Text, TitleIcon, useIsWide } from '@/ui';
+import { Empty, IconButton, ListRow, Page, ProgressPie, Row, SectionHeader, Text, TitleIcon } from '@/ui';
 
 /** O que já não puxa por ninguém: projetos arquivados e tarefas feitas. */
 export default function Archive() {
   const c = useColors();
-  const wide = useIsWide();
   const store = useStore();
   const folders = live(store.folders).filter((f) => f.category === ParaCategory.Archive);
   const done = store.tasks
-    .filter((t) => !t.deleted_at && t.is_completed && !t.parent_id)
+    .filter((t) => !t.deleted_at && t.is_completed)
     .sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
     .slice(0, 200);
 
   return (
-    <Page title="Arquivo" icon={<TitleIcon name="archive" tint={c.textSecondary} />} back={wide ? undefined : { label: 'Pastas', onPress: () => router.navigate('/browse') }}>
+    <Page title="Arquivo" icon={<TitleIcon name="archive" tint={c.textSecondary} />}>
       {folders.length > 0 && (
         <>
           <SectionHeader title="Pastas" style={{ marginTop: 0 }} />

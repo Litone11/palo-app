@@ -1,17 +1,22 @@
-import { Redirect, Slot } from 'expo-router';
+import { Redirect, Slot, Stack, usePathname } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
-import { Shell } from '@/components/Shell';
+import { AddButton, AppFrame, Sidebar } from '@/components/Shell';
 import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
 import { useColors } from '@/theme/theme';
-import { useToast } from '@/ui';
+import { useIsWide, useToast } from '@/ui';
+
+// Ecrãs onde o + não cria uma tarefa (ou não faz sentido).
+const noAdd = ['/logbook', '/notes', '/note/', '/archive', '/trash', '/settings', '/review'];
 
 /** Tudo o que está aqui dentro precisa de sessão; sem ela vai para o login. */
 export default function AppLayout() {
   const { session, loading, demo } = useAuth();
   const c = useColors();
+  const wide = useIsWide();
+  const path = usePathname();
   if (loading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}>
@@ -20,11 +25,26 @@ export default function AppLayout() {
     );
   }
   if (!session && !demo) return <Redirect href="/sign-in" />;
+
+  // Largo: sidebar e o ecrã ao lado. Estreito: uma pilha nativa, com o gesto
+  // de voltar, e o + a flutuar por cima.
   return (
-    <Shell>
-      <Slot />
+    <AppFrame>
+      {wide ? (
+        <View style={{ flex: 1, flexDirection: 'row', backgroundColor: c.bg }}>
+          <Sidebar />
+          <View style={{ flex: 1 }}>
+            <Slot />
+          </View>
+        </View>
+      ) : (
+        <View style={{ flex: 1, backgroundColor: c.bg }}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }} />
+          {!noAdd.some((p) => path.startsWith(p)) && <AddButton />}
+        </View>
+      )}
       <ErrorToast />
-    </Shell>
+    </AppFrame>
   );
 }
 

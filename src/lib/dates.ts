@@ -1,4 +1,4 @@
-import type { Recurrence, Task } from './types';
+import type { Recurrence } from './types';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -40,44 +40,16 @@ export function nextOccurrence(reference: Date, rule: Recurrence): Date {
   }
 }
 
-export type SmartList = 'today' | 'upcoming' | 'overdue' | 'noDate';
-
-export const smartListName: Record<SmartList, string> = {
-  today: 'Hoje',
-  upcoming: 'Próximos 7 dias',
-  overdue: 'Atrasadas',
-  noDate: 'Sem data',
-};
-
-/** As listas inteligentes da app Swift. "Hoje" inclui as atrasadas, de propósito. */
-export function inSmartList(task: Task, list: SmartList, now = new Date()): boolean {
-  if (task.deleted_at || task.is_completed || task.parent_id) return false;
-  const today = startOfDay(now).getTime();
-  const due = task.due_date ? new Date(task.due_date).getTime() : Infinity;
-  switch (list) {
-    case 'today':
-      return due < today + DAY;
-    case 'upcoming':
-      return due >= today && due < today + 7 * DAY;
-    case 'overdue':
-      return due < today;
-    case 'noDate':
-      return task.due_date === null;
-  }
-}
-
-export function isOverdue(task: Task, now = new Date()): boolean {
-  if (!task.due_date || task.is_completed) return false;
-  const due = new Date(task.due_date);
-  return task.has_due_time ? due < now : due < startOfDay(now);
-}
-
 const weekdayShort = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const monthShort = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const monthLong = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const weekdayLetters = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 
 const time = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+/** Dias entre hoje e uma data (negativo se já passou). */
+export const daysFrom = (iso: string, now = new Date()) =>
+  Math.round((startOfDay(new Date(iso)).getTime() - startOfDay(now).getTime()) / DAY);
 
 /** "Hoje", "Amanhã", "seg 8 dez" — com a hora quando a tarefa a tem. */
 export function formatDue(iso: string, hasTime: boolean, now = new Date()): string {

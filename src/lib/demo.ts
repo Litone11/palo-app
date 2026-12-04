@@ -1,7 +1,8 @@
 import { Platform } from 'react-native';
 
 import { addDays, startOfDay } from './dates';
-import { ParaCategory, ProjectStatus, type Folder, type Note, type Task } from './types';
+import type { Data } from './store';
+import { ParaCategory, ProjectStatus, type ChecklistItem, type Folder, type Heading, type Note, type Task } from './types';
 
 /**
  * O modo de demonstração: dados de exemplo em memória, sem conta e sem rede.
@@ -14,7 +15,7 @@ export function isDemo(): boolean {
   return window.sessionStorage.getItem('palo.demo') === '1';
 }
 
-export function demoData(): { folders: Folder[]; tasks: Task[]; notes: Note[] } {
+export function demoData(): Data {
   const now = new Date();
   const today = startOfDay(now);
   const iso = (d: Date) => d.toISOString();
@@ -33,26 +34,39 @@ export function demoData(): { folders: Folder[]; tasks: Task[]; notes: Note[] } 
   const ferias = folder('Férias de verão', ParaCategory.Projects, '#C0657A');
   const receitas = folder('Receitas', ParaCategory.Resources, '#7C7F88');
 
+  const headings: Heading[] = [
+    { id: id(), folder_id: site.id, title: 'Design', sort_order: 0, created_at: stamp, updated_at: stamp },
+    { id: id(), folder_id: site.id, title: 'Conteúdo', sort_order: 1, created_at: stamp, updated_at: stamp },
+  ];
+  const [design, conteudo] = headings;
+
   const task = (title: string, extra: Partial<Task> = {}): Task => ({
-    id: id(), title, notes: '', due_date: null, has_due_time: false, priority: 4, is_completed: false, completed_at: null, sort_order: 0,
-    recurrence: null, parent_id: null, folder_id: null, note_id: null, created_at: stamp, updated_at: stamp, deleted_at: null, ...extra,
+    id: id(), title, notes: '', when_date: null, has_when_time: false, when_bucket: null, deadline: null, priority: 4,
+    is_completed: false, completed_at: null, sort_order: 0, recurrence: null, folder_id: null, heading_id: null, note_id: null,
+    created_at: stamp, updated_at: stamp, deleted_at: null, ...extra,
   });
   const tasks: Task[] = [
-    task('Ligar ao senhorio sobre a caução', { due_date: iso(today), folder_id: mudanca.id, priority: 1 }),
-    task('Rever o orçamento da transportadora', { due_date: iso(today), folder_id: mudanca.id, notes: 'Comparar com a segunda proposta.' }),
-    task('Responder ao email da Ana', { due_date: iso(new Date(today.getFullYear(), today.getMonth(), today.getDate(), 15)), has_due_time: true }),
-    task('Ir ao ginásio', { due_date: iso(today), recurrence: { kind: 'weekdays' } }),
-    task('Enviar faturas de novembro', { due_date: iso(addDays(today, -2)), folder_id: trabalho.id, priority: 2 }),
-    task('Wireframes da página inicial', { due_date: iso(addDays(today, 1)), folder_id: site.id }),
-    task('Escolher tipografia', { due_date: iso(addDays(today, 3)), folder_id: site.id, is_completed: false }),
-    task('Escrever textos da secção Sobre', { folder_id: site.id }),
-    task('Reunião com o cliente', { due_date: iso(new Date(addDays(today, 2).setHours(10))), has_due_time: true, folder_id: site.id, priority: 3 }),
+    task('Ligar ao senhorio sobre a caução', { when_date: iso(today), folder_id: mudanca.id, priority: 1 }),
+    task('Rever o orçamento da transportadora', { when_date: iso(today), folder_id: mudanca.id, notes: 'Comparar com a segunda proposta.' }),
+    task('Responder ao email da Ana', { when_date: iso(new Date(today.getFullYear(), today.getMonth(), today.getDate(), 15)), has_when_time: true }),
+    task('Ir ao ginásio', { when_date: iso(today), recurrence: { kind: 'weekdays' } }),
+    task('Ler um capítulo', { when_date: iso(today), when_bucket: 'evening' }),
+    task('Enviar faturas de novembro', { deadline: iso(addDays(today, -2)), folder_id: trabalho.id }),
+    task('Wireframes da página inicial', { when_date: iso(addDays(today, 1)), folder_id: site.id, heading_id: design.id, deadline: iso(addDays(today, 5)) }),
+    task('Escolher tipografia', { when_date: iso(addDays(today, 3)), folder_id: site.id, heading_id: design.id }),
+    task('Escrever textos da secção Sobre', { folder_id: site.id, heading_id: conteudo.id }),
+    task('Pedir fotografias à equipa', { folder_id: site.id, heading_id: conteudo.id }),
+    task('Reunião com o cliente', { when_date: iso(new Date(addDays(today, 2).setHours(10))), has_when_time: true, folder_id: site.id }),
     task('Pedir orçamentos de caixas', { folder_id: mudanca.id, is_completed: true, completed_at: stamp }),
-    task('Ver voos para Açores', { folder_id: ferias.id, due_date: iso(addDays(today, 6)) }),
-    task('Comprar lâmpadas', {}),
+    task('Ver voos para os Açores', { folder_id: ferias.id, when_date: iso(addDays(today, 6)) }),
+    task('Aprender a fazer pão', { when_bucket: 'someday' }),
+    task('Comprar lâmpadas'),
+    task('Marcar dentista'),
   ];
-  const parent = tasks[1];
-  tasks.push(task('Pedir NIF da empresa', { parent_id: parent.id, is_completed: true }), task('Confirmar data', { parent_id: parent.id }));
+  const checklist_items: ChecklistItem[] = [
+    { id: id(), task_id: tasks[1].id, title: 'Pedir NIF da empresa', is_done: true, sort_order: 0, created_at: stamp, updated_at: stamp },
+    { id: id(), task_id: tasks[1].id, title: 'Confirmar data', is_done: false, sort_order: 1, created_at: stamp, updated_at: stamp },
+  ];
 
   const note = (title: string, body: string, folderId: string | null, ago: number): Note => ({
     id: id(), title, body, deadline: null, owner: '', folder_id: folderId,
@@ -64,5 +78,5 @@ export function demoData(): { folders: Folder[]; tasks: Task[]; notes: Note[] } 
     note('Bolo de laranja', 'Receita da avó, a que nunca falha.', receitas.id, 60 * 26),
     note('Ideias soltas', 'Aprender a fazer pão. Ler mais ensaios.', null, 60 * 72),
   ];
-  return { folders: [casa, trabalho, mudanca, site, ferias, receitas], tasks, notes };
+  return { folders: [casa, trabalho, mudanca, site, ferias, receitas], tasks, notes, headings, checklist_items };
 }

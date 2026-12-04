@@ -3,10 +3,11 @@ import { Platform, ScrollView, StyleSheet, View, type TextStyle } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DatePicker } from '@/components/DatePicker';
-import { useOpenTask } from '@/components/Shell';
-import { QuickAdd, TaskRow } from '@/components/tasks';
+import { TaskSection } from '@/components/TaskList';
+import { QuickAdd } from '@/components/tasks';
 import { formatDue, relativeAge } from '@/lib/dates';
-import { byDue, byOrder, live, useStore } from '@/lib/store';
+import { byListOrder } from '@/lib/lists';
+import { byOrder, live, useStore } from '@/lib/store';
 import { ParaCategory, type Note } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { layout, space } from '@/theme/tokens';
@@ -36,12 +37,11 @@ function NoteEditor({ note }: { note: Note }) {
   const c = useColors();
   const wide = useIsWide();
   const insets = useSafeAreaInsets();
-  const openTask = useOpenTask();
   const store = useStore();
   const trash = useTrash();
 
   const update = (patch: Partial<Note>) => store.updateNote(note.id, patch);
-  const noteTasks = store.tasks.filter((t) => t.note_id === note.id && !t.deleted_at && !t.parent_id).sort(byDue);
+  const noteTasks = store.tasks.filter((t) => t.note_id === note.id && !t.deleted_at).sort(byListOrder);
   const folders = live(store.folders).filter((f) => f.category !== ParaCategory.Archive).sort(byOrder);
   const folder = folders.find((f) => f.id === note.folder_id);
   const inset = wide ? layout.pageInsetWide : layout.pageInsetPhone;
@@ -101,8 +101,9 @@ function NoteEditor({ note }: { note: Note }) {
         />
 
         <SectionHeader title="Tarefas" />
-        {noteTasks.map((t) => <TaskRow key={t.id} task={t} showFolder={false} onOpen={(x) => openTask(x.id)} />)}
-        <QuickAdd noteId={note.id} folderId={note.folder_id} />
+        <TaskSection tasks={noteTasks} context="note">
+          <QuickAdd defaults={{ note_id: note.id, folder_id: note.folder_id }} />
+        </TaskSection>
       </View>
 
     </ScrollView>
