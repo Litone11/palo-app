@@ -1,115 +1,212 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
-import { useWindowDimensions, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { TaskSection } from '@/components/TaskList';
-import { formatDue, monthLong, relativeAge } from '@/lib/dates';
-import { folderTasks, progress } from '@/lib/folders';
-import { byListOrder, isOverdue, isToday, isUpcoming } from '@/lib/lists';
-import { byOrder, live, noteExcerpt, noteTitle, useStore } from '@/lib/store';
-import { ParaCategory } from '@/lib/types';
+import { TaskSection, useSticky } from '@/components/TaskList';
+import { Checkbox } from '@/components/tasks';
+import { relativeAge } from '@/lib/dates';
+import { folderNotes, folderTasks, lastActivity } from '@/lib/folders';
+import { haptic } from '@/lib/haptics';
+import { byListOrder, deadlineLabel, isInbox, isOverdue, isSomeday } from '@/lib/lists';
+import { isActiveProject } from '@/lib/projects';
+import { byOrder, live, useStore } from '@/lib/store';
+import { ParaCategory, type Folder } from '@/lib/types';
 import { space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Empty, Icon, IconButton, ListRow, Page, ProgressPie, SectionHeader, Text, TitleIcon } from '@/ui';
+import { Button, Icon, ListRow, Page, ProgressPie, Text, TitleIcon, useToast } from '@/ui';
 
-const weekdays = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const LAST_REVIEW = 'palo.review.last';
+/** Um projeto sem mexer há mais do que isto está parado. */
+const STALE_DAYS = 14;
+const DAY = 86_400_000;
 
-function greeting(d: Date) {
-  const h = d.getHours();
-  return h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
-}
+type StepId = 'inbox' | 'deadlines' | 'next' | 'stale' | 'areas' | 'someday';
 
 /**
- * A revisão P.A.R.A.: de vez em quando, olhar para tudo de uma vez — o dia,
- * os projetos em curso e as notas recentes. Não é onde se aterra.
+ * A revisão semanal, passo a passo: esvaziar a Entrada, ver os prazos, dar a
+ * cada projeto uma próxima ação, acordar ou largar os parados, passar pelas
+ * áreas e decidir o que sai de "Algum dia". Os passos que se resolvem sozinhos
+ * (a Entrada vazia, nada atrasado) ficam feitos sem se tocar neles.
  */
 export default function Review() {
   const c = useColors();
-  // Duas colunas só quando cabem as duas com folga, depois da sidebar.
-  const twoColumns = useWindowDimensions().width >= 1180;
-  const { tasks, folders, notes, addNote } = useStore();
+  const toast = useToast();
+  const { tasks, folders, notes } = useStore();
   const now = new Date();
+  const [checked, setChecked] = useState<Set<StepId>>(new Set());
+  // null: o primeiro passo por fazer fica aberto; 'none': fechou-se tudo.
+  const [open, setOpen] = useState<StepId | 'none' | null>(null);
+  const [last, setLast] = useState<string | null>(null);
 
-  const today = tasks.filter((t) => isToday(t, now)).sort(byListOrder);
-  const overdue = tasks.filter((t) => isOverdue(t, now)).length;
-  const upcoming = tasks
-    .filter((t) => isUpcoming(t, now))
-    .sort((a, b) => a.when_date!.localeCompare(b.when_date!))
-    .slice(0, 6);
-  const projects = live(folders).filter((f) => f.category === ParaCategory.Projects && !f.completed_at).sort(byOrder);
-  const recentNotes = live(notes).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 5);
-  const doneToday = tasks.filter((t) => t.completed_at && new Date(t.completed_at).toDateString() === now.toDateString()).length;
+  useEffect(() => {
+    AsyncStorage.getItem(LAST_REVIEW).then(setLast).catch(() => {});
+  }, []);
 
-  // O resumo do dia numa linha, em vez de quatro cartões com números.
-  const summary = [
-    `${weekdays[now.getDay()]}, ${now.getDate()} de ${monthLong[now.getMonth()]}`,
-    today.length ? `${today.length} para hoje` : null,
-    overdue ? `${overdue} atrasada${overdue > 1 ? 's' : ''}` : null,
-    doneToday ? `${doneToday} feita${doneToday > 1 ? 's' : ''}` : null,
-  ].filter(Boolean).join('  ·  ');
+  const inbox = useSticky(tasks.filter(isInbox)).sort(byListOrder);
+  const overdue = useSticky(tasks.filter((t) => isOverdue(t, now))).sort((a, b) => (a.deadline ?? '').localeCompare(b.deadline ?? ''));
+  const someday = useSticky(tasks.filter(isSomeday)).sort(byListOrder);
 
-  const main = (
-    <View>
-      <TaskSection title="Hoje" first trailing={<Icon name="star" size={16} tint={c.today} />} tasks={today} context="anytime" />
-      {today.length === 0 && <Empty icon="star-outline" />}
-      {upcoming.length > 0 && <TaskSection title="A seguir" tasks={upcoming} context="upcoming" />}
-    </View>
+  const liveFolders = live(folders);
+  const projects = liveFolders.filter((f) => f.category === ParaCategory.Projects && isActiveProject(f) && !f.is_archived).sort(byOrder);
+  const areas = liveFolders.filter((f) => f.category === ParaCategory.Areas && !f.is_archived).sort(byOrder);
+  const openIn = (f: Folder) => folderTasks(f, folders, tasks).filter((t) => !t.is_completed);
+  const dueSoon = projects.filter((p) => p.deadline && (new Date(p.deadline).getTime() - now.getTime()) / DAY < 7);
+  const noNext = projects.filter((p) => openIn(p).length === 0);
+  const stale = projects
+    .map((p) => ({ p, idle: Math.floor((now.getTime() - new Date(lastActivity(p, folderTasks(p, folders, tasks), folderNotes(p, folders, notes))).getTime()) / DAY) }))
+    .filter((s) => s.idle >= STALE_DAYS);
+
+  const folderRow = (f: Folder, detail?: string) => (
+    <ListRow
+      key={f.id}
+      leading={<View style={[styles.dot, { backgroundColor: f.color_hex }]} />}
+      title={f.name || 'Sem nome'}
+      detail={detail}
+      trailing={<Icon name="chevron-forward" size={15} color="textQuaternary" />}
+      onPress={() => router.navigate(`/folder/${f.id}`)}
+    />
   );
 
-  const side = (
-    <View>
-      <SectionHeader
-        title="Projetos"
-        style={{ marginTop: twoColumns ? 0 : space[8] }}
-        trailing={<IconButton icon="add" label="Novo projeto" size={17} color="textTertiary" onPress={() => router.navigate('/folder/new?category=0')} />}
-      />
-      {projects.length === 0 && <Text variant="meta" color="textTertiary" style={{ paddingVertical: space[3], paddingHorizontal: space[2] }}>Ainda sem projetos.</Text>}
-      {projects.slice(0, 8).map((p) => {
-        const own = folderTasks(p, folders, tasks);
-        const pr = progress(own);
-        const next = own.filter((t) => !t.is_completed && !t.deleted_at).sort(byListOrder)[0];
-        return (
-          <ListRow
-            key={p.id}
-            leading={<ProgressPie value={pr.ratio} color={p.color_hex} size={16} />}
-            title={p.name || 'Novo projeto'}
-            detail={next ? next.title : pr.total ? 'Tudo feito' : undefined}
-            trailing={p.deadline ? <Text variant="meta" color="textTertiary" style={tabular}>{formatDue(p.deadline, false)}</Text> : undefined}
-            onPress={() => router.navigate(`/folder/${p.id}`)}
-          />
-        );
-      })}
+  // Cada passo: o que há para ver, e se se resolve sozinho quando fica vazio.
+  const steps: { id: StepId; title: string; hint: string; count: number; auto?: boolean; body: ReactNode }[] = [
+    {
+      id: 'inbox',
+      title: 'Esvaziar a Entrada',
+      hint: 'Dá a cada coisa um sítio ou um dia.',
+      count: inbox.length,
+      auto: true,
+      body: <TaskSection tasks={inbox} context="inbox" />,
+    },
+    {
+      id: 'deadlines',
+      title: 'Ver os prazos',
+      hint: 'O que já passou, e os projetos que acabam esta semana.',
+      count: overdue.length + dueSoon.length,
+      auto: true,
+      body: (
+        <>
+          {overdue.length > 0 && <TaskSection tasks={overdue} context="anytime" />}
+          {dueSoon.map((p) => folderRow(p, `Prazo: ${deadlineLabel(p.deadline!, now).toLowerCase()}`))}
+        </>
+      ),
+    },
+    {
+      id: 'next',
+      title: 'Uma próxima ação por projeto',
+      hint: 'Um projeto sem tarefas abertas não avança.',
+      count: noNext.length,
+      auto: true,
+      body: noNext.map((p) => folderRow(p, 'Sem tarefas por fazer')),
+    },
+    {
+      id: 'stale',
+      title: 'Acordar os projetos parados',
+      hint: `Sem mexer há mais de ${STALE_DAYS} dias. Continuar, ou concluir?`,
+      count: stale.length,
+      auto: true,
+      body: stale.map(({ p, idle }) => folderRow(p, `Parado há ${idle} dias`)),
+    },
+    {
+      id: 'areas',
+      title: 'Passar pelas áreas',
+      hint: 'Falta alguma coisa em alguma delas?',
+      count: areas.length,
+      body: areas.map((a) => {
+        const own = projects.filter((p) => p.parent_area_id === a.id).length;
+        const todo = openIn(a).length;
+        const detail = [own && `${own} projeto${own > 1 ? 's' : ''}`, todo && `${todo} por fazer`].filter(Boolean).join('  ·  ');
+        return folderRow(a, detail || 'Vazia');
+      }),
+    },
+    {
+      id: 'someday',
+      title: 'Rever "Algum dia"',
+      hint: 'Alguma coisa já é para agora? Alguma já não é para nunca?',
+      count: someday.length,
+      body: <TaskSection tasks={someday} context="someday" />,
+    },
+  ];
 
-      <SectionHeader
-        title="Notas recentes"
-        trailing={<IconButton icon="create-outline" label="Nova nota" size={17} color="textTertiary" onPress={() => router.navigate(`/note/${addNote().id}`)} />}
-      />
-      {recentNotes.length === 0 && <Text variant="meta" color="textTertiary" style={{ paddingVertical: space[3], paddingHorizontal: space[2] }}>Ainda sem notas.</Text>}
-      {recentNotes.map((n) => (
-        <ListRow
-          key={n.id}
-          leading={<Icon name="document-text-outline" size={17} color="textTertiary" />}
-          title={noteTitle(n)}
-          detail={noteExcerpt(n) || undefined}
-          trailing={<Text variant="meta" color="textTertiary">{relativeAge(n.updated_at)}</Text>}
-          onPress={() => router.navigate(`/note/${n.id}`)}
-        />
-      ))}
-    </View>
-  );
+  const isDone = (s: (typeof steps)[number]) => checked.has(s.id) || (!!s.auto && s.count === 0);
+  const done = steps.filter(isDone).length;
+  const current = open === null ? (steps.find((s) => !isDone(s))?.id ?? null) : open === 'none' ? null : open;
+
+  const toggle = (id: StepId) => {
+    const next = new Set(checked);
+    if (next.has(id)) next.delete(id);
+    else {
+      next.add(id);
+      // Ao marcar o passo aberto, passa-se ao seguinte por fazer.
+      if (current === id) setOpen(null);
+    }
+    setChecked(next);
+  };
+
+  const finish = () => {
+    const at = new Date().toISOString();
+    AsyncStorage.setItem(LAST_REVIEW, at).catch(() => {});
+    setLast(at);
+    setChecked(new Set());
+    setOpen(null);
+    haptic('drop');
+    toast('Revisão feita. Até para a semana.');
+  };
 
   return (
-    <Page title="Revisão" icon={<TitleIcon name="grid" tint={c.accent} />} subtitle={`${greeting(now)}  ·  ${summary}`} width={twoColumns ? 1040 : undefined}>
-      {twoColumns ? (
-        <View style={{ flexDirection: 'row', gap: space[12], alignItems: 'flex-start' }}>
-          <View style={{ flex: 3 }}>{main}</View>
-          <View style={{ flex: 2 }}>{side}</View>
-        </View>
-      ) : (
-        <>
-          {main}
-          {side}
-        </>
-      )}
+    <Page
+      title="Revisão"
+      icon={<TitleIcon name="grid" tint={c.accent} />}
+      subtitle={last ? `Última revisão ${relativeAge(last)}` : 'Uma vez por semana, para pôr tudo em ordem.'}
+      actions={<ProgressPie value={done / steps.length} color={c.accent} size={20} />}>
+      {steps.map((s, i) => {
+        const finished = isDone(s);
+        const expanded = current === s.id;
+        return (
+          <View key={s.id} style={[styles.step, i > 0 && { borderTopColor: c.separator, borderTopWidth: StyleSheet.hairlineWidth }]}>
+            <View style={styles.head}>
+              <Checkbox checked={finished} size={20} onPress={() => toggle(s.id)} />
+              <Pressable
+                style={styles.headText}
+                onPress={() => setOpen(expanded ? 'none' : s.id)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded }}>
+                <View style={{ flex: 1 }}>
+                  <Text variant="headline" color={finished ? 'textTertiary' : 'text'}>{s.title}</Text>
+                  {expanded && <Text variant="meta" color="textSecondary">{s.hint}</Text>}
+                </View>
+                {s.count > 0 && <Text variant="meta" color="textTertiary" style={tabular}>{s.count}</Text>}
+                <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={15} color="textQuaternary" />
+              </Pressable>
+            </View>
+            {expanded && (
+              <Animated.View entering={FadeIn.duration(180)} style={styles.body}>
+                {s.count === 0 ? <Text variant="meta" color="textTertiary" style={styles.nothing}>{s.auto ? 'Nada aqui. Este passo está feito.' : 'Nada para rever.'}</Text> : s.body}
+                {!s.auto && !finished && (
+                  <View style={styles.seen}>
+                    <Button title="Visto" onPress={() => toggle(s.id)} />
+                  </View>
+                )}
+              </Animated.View>
+            )}
+          </View>
+        );
+      })}
+      <View style={styles.finish}>
+        <Button kind={done === steps.length ? 'primary' : 'secondary'} title={done === steps.length ? 'Concluir a revisão' : `Concluir a revisão · ${done} de ${steps.length}`} onPress={finish} />
+      </View>
     </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  step: { paddingVertical: space[2] },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 44 },
+  headText: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[1] },
+  body: { paddingLeft: 20 + space[3], paddingBottom: space[2], gap: space[1] },
+  nothing: { paddingVertical: space[2] },
+  seen: { alignItems: 'flex-start', marginTop: space[2] },
+  dot: { width: 8, height: 8, borderRadius: 4, marginHorizontal: 4 },
+  finish: { marginTop: space[8], alignItems: 'flex-start' },
+});

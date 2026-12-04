@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAuth } from './auth';
 import { nextOccurrence } from './dates';
 import { demoData } from './demo';
+import { parseLine } from './markdown';
 import { supabase } from './supabase';
 import { ParaCategory, ProjectStatus, type AnyTable, type ChecklistItem, type Folder, type Heading, type Note, type TableName, type Task } from './types';
 
@@ -312,8 +313,10 @@ export const byOrder = (a: Folder, b: Folder) => a.sort_order - b.sort_order || 
 
 export const noteTitle = (note: Note) => note.title.trim() || 'Nota sem título';
 
+/** A primeira linha de texto que não é título, sem a sintaxe de markdown. */
 export const noteExcerpt = (note: Note) =>
   note.body
     .split('\n')
-    .map((l) => l.trim())
-    .find((l) => l && !l.startsWith('#')) ?? '';
+    .map((l) => parseLine(l.trim()))
+    .find((b) => b.kind[0] !== 'h' && b.text.trim())
+    ?.text.trim() ?? '';

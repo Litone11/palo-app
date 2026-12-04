@@ -5,13 +5,13 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { relativeAge } from '@/lib/dates';
 import { byOrder, live, noteExcerpt, noteTitle, useStore } from '@/lib/store';
 import { ParaCategory } from '@/lib/types';
-import { space } from '@/theme/tokens';
+import { space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Empty, Field, Icon, IconButton, Page, Pill, Separator, Text, TitleIcon, Touchable } from '@/ui';
+import { Empty, Field, Icon, IconButton, Page, Pill, Text, TitleIcon, Touchable } from '@/ui';
 
 type Filter = 'all' | 'loose' | 'resources' | string;
 
-/** Todas as notas numa coluna: título, primeira linha, quando se mexeu. */
+/** Todas as notas numa coluna: título, primeira linha, quando se mexeu. A pasta só aparece quando a lista as mistura. */
 export default function Notes() {
   const c = useColors();
   const { notes, folders, tasks, addNote } = useStore();
@@ -42,38 +42,29 @@ export default function Notes() {
           <Pill key={f.id} label={f.name} tint={f.color_hex} active={filter === f.id} onPress={() => setFilter(f.id)} />
         ))}
       </ScrollView>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], marginBottom: space[3] }}>
+      <View style={styles.search}>
         <Icon name="search" size={15} color="textTertiary" />
         <Field bare value={query} onChangeText={setQuery} placeholder="Procurar nas notas" style={{ flex: 1 }} />
       </View>
-      <Separator />
 
       {shown.map((n) => {
-        const folder = folders.find((f) => f.id === n.folder_id);
+        const folder = filter === 'all' || filter === 'loose' || filter === 'resources' ? folders.find((f) => f.id === n.folder_id) : undefined;
         const open = tasks.filter((t) => t.note_id === n.id && !t.deleted_at && !t.is_completed).length;
         const excerpt = noteExcerpt(n);
         return (
-          <View key={n.id}>
-            <Touchable onPress={() => router.navigate(`/note/${n.id}`)} style={styles.note}>
-              <View style={styles.noteHead}>
-                <Text variant="rowStrong" numberOfLines={1} style={{ flex: 1 }}>{noteTitle(n)}</Text>
-                <Text variant="meta" color="textTertiary">{relativeAge(n.updated_at)}</Text>
-              </View>
-              {excerpt ? <Text variant="meta" color="textSecondary" numberOfLines={2}>{excerpt}</Text> : null}
-              {(folder || open > 0) && (
-                <View style={styles.noteMeta}>
-                  {folder && (
-                    <View style={styles.metaItem}>
-                      <View style={[styles.dot, { backgroundColor: folder.color_hex }]} />
-                      <Text variant="meta" color="textTertiary" numberOfLines={1}>{folder.name}</Text>
-                    </View>
-                  )}
-                  {open > 0 && <Text variant="meta" color="accentText">{open} por fazer</Text>}
-                </View>
-              )}
-            </Touchable>
-            <Separator inset={space[2]} />
-          </View>
+          <Touchable key={n.id} onPress={() => router.navigate(`/note/${n.id}`)} style={styles.note}>
+            <View style={styles.line}>
+              <Text variant="rowStrong" numberOfLines={1} style={{ flex: 1 }}>{noteTitle(n)}</Text>
+              <Text variant="meta" color="textTertiary" style={tabular}>{relativeAge(n.updated_at)}</Text>
+            </View>
+            <View style={styles.line}>
+              <Text variant="meta" color="textSecondary" numberOfLines={1} style={{ flex: 1 }}>
+                {folder && <Text variant="meta" color="textTertiary">{folder.name}{excerpt ? '  ·  ' : ''}</Text>}
+                {excerpt || (folder ? '' : ' ')}
+              </Text>
+              {open > 0 && <Text variant="meta" color="accentText" style={tabular}>{open} por fazer</Text>}
+            </View>
+          </Touchable>
         );
       })}
       {shown.length === 0 && <Empty icon={q ? 'search-outline' : 'document-text-outline'} />}
@@ -82,9 +73,8 @@ export default function Notes() {
 }
 
 const styles = StyleSheet.create({
-  note: { paddingVertical: space[3], paddingHorizontal: space[2], gap: 3, marginVertical: 2 },
-  noteHead: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  noteMeta: { flexDirection: 'row', alignItems: 'center', gap: space[3], marginTop: 3 },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: 200 },
-  dot: { width: 7, height: 7, borderRadius: 4 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginBottom: space[4] },
+  // Sem linhas nem cartões: cada nota é título e primeira linha, separadas pelo espaço.
+  note: { paddingVertical: space[3], paddingHorizontal: space[2], marginHorizontal: -space[2], gap: 2 },
+  line: { flexDirection: 'row', alignItems: 'baseline', gap: space[3] },
 });

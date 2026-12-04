@@ -81,7 +81,7 @@ export function demoData(): Data {
   });
   const notes = [
     note('Briefing do site', '# Objetivo\nUm site simples que mostre o portefólio e leve a contactos.\n\n- Três páginas\n- Formulário de contacto', site.id, 40),
-    note('Checklist da mudança', 'Coisas a não esquecer no dia da mudança.\n\n- Contadores\n- Chaves da caixa do correio', mudanca.id, 180),
+    note('Checklist da mudança', 'Coisas a não esquecer no dia da mudança.\n\n## No dia\n- [ ] Ler os contadores\n- [x] Chaves da caixa do correio\n\n> Pedir ajuda ao Rui com a carrinha.', mudanca.id, 180),
     note('Bolo de laranja', 'Receita da avó, a que nunca falha.', receitas.id, 60 * 26),
     note('Ideias soltas', 'Aprender a fazer pão. Ler mais ensaios.', null, 60 * 72),
   ];

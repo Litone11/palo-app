@@ -1,12 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useRef } from 'react';
 import { Platform, ScrollView, StyleSheet, View, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DatePicker } from '@/components/DatePicker';
+import { NoteBody, type NoteBodyHandle } from '@/components/NoteBody';
 import { TaskSection } from '@/components/TaskList';
 import { QuickAdd } from '@/components/tasks';
 import { formatDue, relativeAge } from '@/lib/dates';
 import { byListOrder } from '@/lib/lists';
+import { linkedTaskIds } from '@/lib/markdown';
 import { byOrder, live, useStore } from '@/lib/store';
 import { ParaCategory, type Note } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
@@ -40,8 +43,11 @@ function NoteEditor({ note }: { note: Note }) {
   const store = useStore();
   const trash = useTrash();
 
+  const body = useRef<NoteBodyHandle>(null);
   const update = (patch: Partial<Note>) => store.updateNote(note.id, patch);
-  const noteTasks = store.tasks.filter((t) => t.note_id === note.id && !t.deleted_at).sort(byListOrder);
+  // As tarefas escritas no texto já aparecem lá; em baixo ficam as outras.
+  const inBody = new Set(linkedTaskIds(note.body));
+  const noteTasks = store.tasks.filter((t) => t.note_id === note.id && !t.deleted_at && !inBody.has(t.id)).sort(byListOrder);
   const folders = live(store.folders).filter((f) => f.category !== ParaCategory.Archive).sort(byOrder);
   const folder = folders.find((f) => f.id === note.folder_id);
   const inset = wide ? layout.pageInsetWide : layout.pageInsetPhone;
@@ -88,17 +94,23 @@ function NoteEditor({ note }: { note: Note }) {
           </View>
         </View>
 
-        <Field bare variant="largeTitle" value={note.title} onChangeText={(title) => update({ title })} placeholder="Sem título" multiline autoFocus={!note.title && !note.body} style={{ marginTop: space[4] }} />
         <Field
           bare
-          variant="body"
-          value={note.body}
-          onChangeText={(body) => update({ body })}
-          placeholder="Escreve aqui…"
+          variant="largeTitle"
+          value={note.title}
+          onChangeText={(title) => {
+            // Enter no título passa para o texto.
+            if (!title.includes('\n')) return update({ title });
+            update({ title: title.replace(/\n/g, '') });
+            body.current?.focusStart();
+          }}
+          placeholder="Sem título"
           multiline
           scrollEnabled={false}
-          style={[{ marginTop: space[3], minHeight: 240, color: c.text, textAlignVertical: 'top' }, Platform.OS === 'web' && ({ fieldSizing: 'content' } as TextStyle)]}
+          autoFocus={!note.title && !note.body}
+          style={[{ marginTop: space[4], marginBottom: space[3] }, Platform.OS === 'web' && ({ fieldSizing: 'content' } as TextStyle)]}
         />
+        <NoteBody ref={body} note={note} />
 
         <SectionHeader title="Tarefas" />
         <TaskSection tasks={noteTasks} context="note">

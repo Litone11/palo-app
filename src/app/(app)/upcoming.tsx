@@ -1,5 +1,6 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
+import { MonthView } from '@/components/MonthView';
 import { useCapture } from '@/components/Shell';
 import { groupBy, TaskSection, useSticky } from '@/components/TaskList';
 import { QuickAdd } from '@/components/tasks';
@@ -7,7 +8,7 @@ import { addDays, daysFrom, monthLong, startOfDay } from '@/lib/dates';
 import { byListOrder, isUpcoming, listName, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
 import { useColors } from '@/theme/theme';
-import { Empty, IconButton, Page, TitleIcon, useIsWide } from '@/ui';
+import { Empty, Page, Segmented, TitleIcon, useIsWide } from '@/ui';
 
 const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -25,8 +26,30 @@ function bucket(iso: string, now: Date): string {
   return d.getFullYear() === now.getFullYear() ? label : `${label} ${d.getFullYear()}`;
 }
 
+/** Os próximos dias em lista, ou o mês inteiro. A escolha fica no endereço, e voltar atrás mantém-na. */
 export default function Upcoming() {
   const c = useColors();
+  const wide = useIsWide();
+  const { view } = useLocalSearchParams<{ view?: string }>();
+  const month = view === 'month';
+  return (
+    <Page
+      title={listName.upcoming}
+      icon={<TitleIcon name="calendar" tint={c.danger} />}
+      width={month && wide ? 1040 : undefined}
+      actions={
+        <Segmented
+          value={month ? 'month' : 'list'}
+          options={[{ value: 'list', label: 'Lista' }, { value: 'month', label: 'Mês' }]}
+          onChange={(v) => router.setParams({ view: v === 'month' ? 'month' : undefined })}
+        />
+      }>
+      {month ? <MonthView /> : <UpcomingList />}
+    </Page>
+  );
+}
+
+function UpcomingList() {
   const wide = useIsWide();
   const { tasks } = useStore();
   const now = new Date();
@@ -39,15 +62,12 @@ export default function Upcoming() {
   const groups = groupBy(shown, (t) => (t.when_date ? bucket(t.when_date, now) : 'Sem data'));
 
   return (
-    <Page
-      title={listName.upcoming}
-      icon={<TitleIcon name="calendar" tint={c.danger} />}
-      actions={<IconButton icon="calendar-number-outline" label="Ver o mês" onPress={() => router.navigate('/calendar')} />}>
+    <>
       {groups.map(([title, items], i) => (
         <TaskSection key={title} title={title} tasks={items} context="upcoming" first={i === 0} />
       ))}
       {wide && <QuickAdd defaults={when.on(addDays(startOfDay(now), 1))} placeholder="Nova tarefa para amanhã" />}
       {shown.length === 0 && <Empty icon="calendar-outline" />}
-    </Page>
+    </>
   );
 }
