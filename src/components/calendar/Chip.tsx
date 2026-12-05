@@ -93,8 +93,10 @@ export function Ring({ entry, light }: { entry: Entry; light?: boolean }) {
   const store = useStore();
   const task = entry.task;
   if (!task) return null;
-  // Por marcar: o contorno cinzento, ou o azul da prioridade. Feita: o verde.
-  const tone = task.priority < 4 ? c[(['p1', 'p2', 'p3'] as const)[task.priority - 1]] : c.control;
+  // Por marcar: a cor da área, quando a tarefa tem uma; a prioridade não se
+  // sobrepõe a ela. Sem área: o azul da prioridade, ou o contorno cinzento.
+  // Feita: o verde.
+  const tone = entry.color ?? (task.priority < 4 ? c[(['p1', 'p2', 'p3'] as const)[task.priority - 1]] : c.control);
   return (
     <Pressable
       hitSlop={6}
