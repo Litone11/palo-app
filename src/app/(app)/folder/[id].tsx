@@ -27,7 +27,7 @@ const singular: Record<ParaCategory, string> = {
 };
 
 /**
- * A página de uma pasta. Área, projeto e recurso partilham-na: um projeto tem
+ * A página de uma pasta. Área e projeto partilham-na: um projeto tem
  * estado e prazo, uma área lista os projetos que tem dentro.
  */
 export default function FolderScreen() {
@@ -134,7 +134,7 @@ function FolderPage({ folder }: { folder: Folder }) {
               </Menu>
               <Separator />
               <Menu>
-                {[ParaCategory.Projects, ParaCategory.Areas, ParaCategory.Resources].map((cat) => (
+                {[ParaCategory.Projects, ParaCategory.Areas].map((cat) => (
                   <MenuItem key={cat} label={`Tornar ${singular[cat].toLowerCase()}`} checked={folder.category === cat} onPress={() => { update({ category: cat, ...(cat !== ParaCategory.Projects ? { parent_area_id: null } : {}) }); close(); }} />
                 ))}
               </Menu>

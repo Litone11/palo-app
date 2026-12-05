@@ -36,14 +36,6 @@ export default function Home() {
           {projects.map((p) => <ProjectLink key={p.id} folder={p} active={false} large />)}
         </View>
       ))}
-      {tree.resources.length > 0 && (
-        <View style={{ marginTop: space[5] }}>
-          <Text variant="label" color="textTertiary" style={{ paddingHorizontal: space[2], marginBottom: space[1] }}>Recursos</Text>
-          {tree.resources.map((r) => (
-            <ListRow key={r.id} leading={<Icon name="bookmark-outline" size={18} tint={r.color_hex} />} title={r.name || 'Sem nome'} onPress={() => router.navigate(`/folder/${r.id}`)} />
-          ))}
-        </View>
-      )}
 
       <View style={{ marginTop: space[8] }}>
         <LinkRow icon="add-circle-outline" label="Nova lista" href="/folder/new?category=0" />

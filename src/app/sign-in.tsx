@@ -50,7 +50,7 @@ export default function SignIn() {
         <Image source={require('../../assets/images/icon.png')} style={styles.logo} />
         <Text variant="largeTitle" style={{ textAlign: 'center' }}>{mode === 'signIn' ? 'Bem-vindo de volta' : 'Criar conta'}</Text>
         <Text variant="row" color="textSecondary" style={{ textAlign: 'center', marginTop: space[2], marginBottom: space[8] }}>
-          Tarefas e notas, arrumadas por projetos, áreas e recursos.
+          Tarefas e notas, arrumadas por projetos e áreas.
         </Text>
         <View style={{ gap: space[2] }}>
           <Field value={email} onChangeText={setEmail} placeholder="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" inputMode="email" />

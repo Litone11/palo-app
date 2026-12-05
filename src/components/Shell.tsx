@@ -106,7 +106,6 @@ export function useFolderTree() {
   return {
     loose: projects.filter((p) => !p.parent_area_id || !areas.some((a) => a.id === p.parent_area_id)),
     areas: areas.map((a) => ({ area: a, projects: projects.filter((p) => p.parent_area_id === a.id) })),
-    resources: all.filter((f) => f.category === ParaCategory.Resources),
   };
 }
 
@@ -146,17 +145,6 @@ export function Sidebar() {
             {projects.map((p) => <ProjectLink key={p.id} folder={p} active={path === `/folder/${p.id}`} />)}
           </View>
         ))}
-        {tree.resources.length > 0 && (
-          <View style={{ marginTop: space[4] }}>
-            <Text variant="label" color="textTertiary" style={{ paddingHorizontal: space[2], marginBottom: space[1] }}>Recursos</Text>
-            {tree.resources.map((r) => (
-              <Touchable key={r.id} onPress={() => router.navigate(`/folder/${r.id}`)} selected={path === `/folder/${r.id}`} style={styles.link}>
-                <Icon name="bookmark-outline" size={16} tint={r.color_hex} />
-                <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{r.name || 'Sem nome'}</Text>
-              </Touchable>
-            ))}
-          </View>
-        )}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -185,7 +173,6 @@ export function NewListButton() {
         <Menu>
           <MenuItem icon="ellipse-outline" label="Novo projeto" detail="Tem fim à vista" onPress={() => { close(); router.navigate('/folder/new?category=0'); }} />
           <MenuItem icon="cube-outline" label="Nova área" detail="Contínua" onPress={() => { close(); router.navigate('/folder/new?category=1'); }} />
-          <MenuItem icon="bookmark-outline" label="Novo recurso" detail="Consulta" onPress={() => { close(); router.navigate('/folder/new?category=2'); }} />
         </Menu>
       )}
     </Anchored>

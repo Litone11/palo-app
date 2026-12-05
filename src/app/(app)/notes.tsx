@@ -9,7 +9,7 @@ import { space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Empty, Field, Icon, IconButton, Page, Pill, Text, TitleIcon, Touchable } from '@/ui';
 
-type Filter = 'all' | 'loose' | 'resources' | string;
+type Filter = 'all' | 'loose' | string;
 
 /** Todas as notas numa coluna: título, primeira linha, quando se mexeu. A pasta só aparece quando a lista as mistura. */
 export default function Notes() {
@@ -18,17 +18,15 @@ export default function Notes() {
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const liveFolders = live(folders).sort(byOrder);
-  const resourceIds = new Set(liveFolders.filter((f) => f.category === ParaCategory.Resources).map((f) => f.id));
 
   let shown = live(notes).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   if (filter === 'loose') shown = shown.filter((n) => !n.folder_id);
-  else if (filter === 'resources') shown = shown.filter((n) => n.folder_id && resourceIds.has(n.folder_id));
   else if (filter !== 'all') shown = shown.filter((n) => n.folder_id === filter);
   const q = query.trim().toLowerCase();
   if (q) shown = shown.filter((n) => n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q));
 
   const create = () => {
-    const folderId = filter !== 'all' && filter !== 'loose' && filter !== 'resources' ? filter : null;
+    const folderId = filter !== 'all' && filter !== 'loose' ? filter : null;
     router.navigate(`/note/${addNote({ folder_id: folderId }).id}`);
   };
 
@@ -37,8 +35,7 @@ export default function Notes() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 2 }} style={{ marginBottom: space[4], marginHorizontal: -space[2] }}>
         <Pill label="Todas" active={filter === 'all'} onPress={() => setFilter('all')} />
         <Pill label="Soltas" active={filter === 'loose'} onPress={() => setFilter('loose')} />
-        <Pill label="Recursos" active={filter === 'resources'} onPress={() => setFilter('resources')} />
-        {liveFolders.filter((f) => f.category !== ParaCategory.Resources && f.category !== ParaCategory.Archive).map((f) => (
+        {liveFolders.filter((f) => (f.category === ParaCategory.Projects || f.category === ParaCategory.Areas) && !f.completed_at).map((f) => (
           <Pill key={f.id} label={f.name} tint={f.color_hex} active={filter === f.id} onPress={() => setFilter(f.id)} />
         ))}
       </ScrollView>
@@ -48,7 +45,7 @@ export default function Notes() {
       </View>
 
       {shown.map((n) => {
-        const folder = filter === 'all' || filter === 'loose' || filter === 'resources' ? folders.find((f) => f.id === n.folder_id) : undefined;
+        const folder = filter === 'all' || filter === 'loose' ? folders.find((f) => f.id === n.folder_id) : undefined;
         const open = tasks.filter((t) => t.note_id === n.id && !t.deleted_at && !t.is_completed).length;
         const excerpt = noteExcerpt(n);
         return (

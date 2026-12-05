@@ -1,4 +1,8 @@
-/** As quatro gavetas do método PARA, pela ordem da urgência. */
+/**
+ * As gavetas do método PARA. A app usa só projetos e áreas: o material de
+ * consulta vive nas notas. `Resources` fica no tipo porque é um valor que a
+ * base de dados conhece, mas nada o mostra nem o cria.
+ */
 export enum ParaCategory {
   Projects = 0,
   Areas = 1,

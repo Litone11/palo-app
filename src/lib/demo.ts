@@ -41,7 +41,6 @@ export function demoData(): Data {
   });
   const passaporte = folder('Renovar o passaporte', ParaCategory.Projects, '#8A6FB8', { completed_at: iso(addDays(now, -1)) });
   const ferias = folder('Férias de verão', ParaCategory.Projects, '#C0657A');
-  const receitas = folder('Receitas', ParaCategory.Resources, '#7C7F88');
 
   const headings: Heading[] = [
     { id: id(), folder_id: site.id, title: 'Design', sort_order: 0, created_at: stamp, updated_at: stamp },
@@ -104,8 +103,8 @@ export function demoData(): Data {
   const notes = [
     note('Briefing do site', '# Objetivo\nUm site simples que mostre o portefólio e leve a contactos.\n\n- Três páginas\n- Formulário de contacto', site.id, 40),
     note('Checklist da mudança', 'Coisas a não esquecer no dia da mudança.\n\n## No dia\n- [ ] Ler os contadores\n- [x] Chaves da caixa do correio\n\n> Pedir ajuda ao Rui com a carrinha.', mudanca.id, 180),
-    note('Bolo de laranja', 'Receita da avó, a que nunca falha.', receitas.id, 60 * 26),
+    note('Bolo de laranja', 'Receita da avó, a que nunca falha.', null, 60 * 26),
     note('Ideias soltas', 'Aprender a fazer pão. Ler mais ensaios.', null, 60 * 72),
   ];
-  return { folders: [casa, trabalho, mudanca, site, ferias, passaporte, receitas], tasks, notes, headings, checklist_items };
+  return { folders: [casa, trabalho, mudanca, site, ferias, passaporte], tasks, notes, headings, checklist_items };
 }

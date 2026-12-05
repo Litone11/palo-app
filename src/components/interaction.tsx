@@ -281,10 +281,10 @@ export function SearchPalette() {
     ? []
     : [
         ...live(store.folders)
-          .filter((f) => has(f.name))
+          .filter((f) => f.category !== ParaCategory.Resources && has(f.name))
           .map((f): Result => ({
             key: f.id,
-            icon: f.category === ParaCategory.Areas ? 'cube-outline' : f.category === ParaCategory.Resources ? 'bookmark-outline' : 'ellipse-outline',
+            icon: f.category === ParaCategory.Areas ? 'cube-outline' : 'ellipse-outline',
             tint: f.color_hex,
             title: f.name || 'Sem nome',
             detail: f.completed_at ? 'Concluído' : undefined,
