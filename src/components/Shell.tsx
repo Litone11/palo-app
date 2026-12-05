@@ -1,7 +1,6 @@
 import { router, usePathname } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
-import Svg, { Circle, Rect } from 'react-native-svg';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,7 +12,7 @@ import { ParaCategory, type Folder } from '@/lib/types';
 import { elevation, layout, radius, space, tabular } from '@/theme/tokens';
 import { timing } from '@/theme/motion';
 import { useColors } from '@/theme/theme';
-import { Anchored, Icon, Menu, MenuItem, ProgressPie, Text, Touchable, type IconName } from '@/ui';
+import { Anchored, Icon, Menu, MenuItem, ProgressPie, Text, Touchable, Wordmark, type IconName } from '@/ui';
 
 import { FrameProvider, useFrame, type DropTarget } from './editing';
 import { KeyboardShortcuts, SearchPalette, SelectionBar, TaskMenuHost } from './interaction';
@@ -109,18 +108,11 @@ export function useFolderTree() {
   };
 }
 
-/** A marca do PALO: um quadrado com um "i" recortado, a cor do texto. */
+/** A marca do PALO: o logótipo "palo", com a pata no lugar do "a", na cor do texto. */
 function Brand() {
-  const c = useColors();
-  const cut = c.dark ? c.titlebar : c.bg;
   return (
     <View style={styles.brand} accessibilityRole="header" accessibilityLabel="PALO">
-      <Svg width={16} height={16} viewBox="0 0 16 16">
-        <Rect width={16} height={16} rx={4} fill={c.text} />
-        <Circle cx={8} cy={5.2} r={1.6} fill={cut} />
-        <Rect x={6.5} y={8.2} width={3} height={4.2} rx={1} fill={cut} />
-      </Svg>
-      <Text variant="crumb" style={{ fontSize: 13, letterSpacing: -0.3 }}>PALO</Text>
+      <Wordmark height={21} />
     </View>
   );
 }

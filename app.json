@@ -15,7 +15,7 @@
     "android": {
       "package": "com.litone.palo.app",
       "adaptiveIcon": {
-        "backgroundColor": "#F4F1EC",
+        "backgroundColor": "#111111",
         "foregroundImage": "./assets/images/adaptive-icon.png"
       }
     },

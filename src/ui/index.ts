@@ -1,6 +1,7 @@
 export { Button, Empty, Field, IconButton, Menu, MenuItem, Pill, Row, Segmented, Separator, Spacer } from './controls';
 export { useAppFonts } from './fonts';
 export { Icon, type IconName } from './Icon';
+export { Wordmark } from './Logo';
 export { ListRow, Page, SectionHeader, TitleIcon, useIsWide } from './layout';
 export { Anchored, Popover } from './Popover';
 export { ProgressBar, ProgressPie } from './Progress';
