@@ -4,7 +4,7 @@ import { Platform, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { space } from '@/theme/tokens';
-import { useColors, useTheme, type Appearance } from '@/theme/theme';
+import { useTheme, type Appearance } from '@/theme/theme';
 import { Button, Page, SectionHeader, Segmented, Text, TitleIcon } from '@/ui';
 
 const shortcuts: [string, string][] = [
@@ -16,12 +16,11 @@ const shortcuts: [string, string][] = [
 ];
 
 export default function Settings() {
-  const c = useColors();
   const { session } = useAuth();
   const { appearance, setAppearance } = useTheme();
 
   return (
-    <Page title="Definições" icon={<TitleIcon name="settings" tint={c.textSecondary} />}>
+    <Page title="Definições" icon={<TitleIcon name="settings-outline" />}>
       <SectionHeader title="Aparência" style={{ marginTop: 0 }} />
       <View style={{ paddingVertical: space[3] }}>
         <Segmented<Appearance>

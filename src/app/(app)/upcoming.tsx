@@ -7,7 +7,6 @@ import { QuickAdd } from '@/components/tasks';
 import { addDays, daysFrom, monthLong, startOfDay } from '@/lib/dates';
 import { byListOrder, isUpcoming, listName, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
-import { useColors } from '@/theme/theme';
 import { Empty, Page, Segmented, TitleIcon, useIsWide } from '@/ui';
 
 const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -28,14 +27,13 @@ function bucket(iso: string, now: Date): string {
 
 /** Os próximos dias em lista, ou o mês inteiro. A escolha fica no endereço, e voltar atrás mantém-na. */
 export default function Upcoming() {
-  const c = useColors();
   const wide = useIsWide();
   const { view } = useLocalSearchParams<{ view?: string }>();
   const month = view === 'month';
   return (
     <Page
       title={listName.upcoming}
-      icon={<TitleIcon name="calendar" tint={c.danger} />}
+      icon={<TitleIcon name="calendar-outline" />}
       width={month && wide ? 1040 : undefined}
       actions={
         <Segmented

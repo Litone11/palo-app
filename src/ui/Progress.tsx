@@ -7,7 +7,9 @@ import { useColors } from '@/theme/theme';
  * O círculo de progresso de um projeto: um anel com a fatia feita preenchida.
  * Diz "quanto falta" sem números, ao lado de um nome na sidebar.
  */
-export function ProgressPie({ value, color, size = 14 }: { value: number; color: string; size?: number }) {
+export function ProgressPie({ value, color, size = 14 }: { value: number; color?: string; size?: number }) {
+  const c = useColors();
+  const ink = color ?? c.textSecondary;
   const r = size / 2;
   const inner = r - 2.5;
   const v = Math.max(0, Math.min(1, value));
@@ -17,11 +19,11 @@ export function ProgressPie({ value, color, size = 14 }: { value: number; color:
   const large = angle > Math.PI ? 1 : 0;
   return (
     <Svg width={size} height={size}>
-      <Circle cx={r} cy={r} r={r - 0.75} stroke={color} strokeWidth={1.5} fill="none" />
+      <Circle cx={r} cy={r} r={r - 0.75} stroke={ink} strokeWidth={1.5} fill="none" />
       {v >= 1 ? (
-        <Circle cx={r} cy={r} r={inner} fill={color} />
+        <Circle cx={r} cy={r} r={inner} fill={ink} />
       ) : v > 0 ? (
-        <Path d={`M ${r} ${r} L ${r} ${r - inner} A ${inner} ${inner} 0 ${large} 1 ${x} ${y} Z`} fill={color} />
+        <Path d={`M ${r} ${r} L ${r} ${r - inner} A ${inner} ${inner} 0 ${large} 1 ${x} ${y} Z`} fill={ink} />
       ) : null}
     </Svg>
   );

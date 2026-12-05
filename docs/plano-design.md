@@ -27,9 +27,10 @@ Tem de ser igualmente boa no iPhone, no iPad, no Mac, no Windows e na web.
 
 1. **O conteúdo é a interface.** As listas assentam diretamente no fundo, sem
    cartões. A separação vem do espaço e da tipografia, não de linhas.
-2. **Uma só cor de acento.** O azul da paleta serve só para o que é
-   interativo e para o estado atual. As cores das pastas aparecem apenas em
-   pequenos indicadores de progresso.
+2. **Sem cor, quase.** O acento é grafite: quase preto no tema claro, quase
+   branco no escuro. Os fundos e os cinzentos são neutros, sem tom azulado.
+   Os ícones são todos em contorno e do mesmo cinzento, e distinguem-se pela
+   forma. A única cor é o vermelho dos prazos ultrapassados.
 3. **A hierarquia vem da tipografia.** São três tamanhos que se notam: título
    da página, cabeçalho de secção e linha. O cinzento serve só para o que é
    secundário.
@@ -54,9 +55,8 @@ Tem de ser igualmente boa no iPhone, no iPad, no Mac, no Windows e na web.
 - **Espaçamento.** Grelha de 4 pt. Linhas de tarefa com 44 pt (alvo de toque).
   Margens de página de 20 pt no telemóvel e de 48 pt no computador. Largura
   máxima de leitura de 720 pt nas listas.
-- **Cor.** A paleta atual, com menos degraus de cinzento: fundo, superfície
-  elevada, 3 tons de texto, 1 linha, o acento, e vermelho só para prazos
-  ultrapassados.
+- **Cor.** Cinzentos neutros: fundo, superfície elevada, 3 tons de texto,
+  1 linha, o acento grafite, e vermelho só para prazos ultrapassados.
 - **Elevação.** Sombras só no que flutua: popovers, o botão + e a tarefa
   aberta. O resto é plano.
 - **Movimento.** Molas do Reanimated em três presets: rápido (botões), padrão

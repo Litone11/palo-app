@@ -4,6 +4,7 @@ import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'rea
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { folderIcon } from '@/lib/folders';
 import { inList, listPath, type SystemList } from '@/lib/lists';
 import { byOrder, live, noteTitle, useStore } from '@/lib/store';
 import { useTaskActions } from '@/lib/taskActions';
@@ -169,8 +170,8 @@ export function TaskMenuHost() {
       {page === 'when' ? (
         <>
           <Menu>
-            <MenuItem icon="star" label="Hoje" onPress={doneAll(() => actions.setWhen(ids, 'today'))} />
-            <MenuItem icon="moon" label="Esta noite" onPress={doneAll(() => actions.setWhen(ids, 'evening'))} />
+            <MenuItem icon="star-outline" label="Hoje" onPress={doneAll(() => actions.setWhen(ids, 'today'))} />
+            <MenuItem icon="moon-outline" label="Esta noite" onPress={doneAll(() => actions.setWhen(ids, 'evening'))} />
             <MenuItem icon="sunny-outline" label="Amanhã" onPress={doneAll(() => actions.setWhen(ids, 'tomorrow'))} />
           </Menu>
           <Separator />
@@ -188,7 +189,7 @@ export function TaskMenuHost() {
           <Menu>
             <MenuItem icon="file-tray-outline" label="Entrada (sem pasta)" onPress={doneAll(() => actions.move(ids, null))} />
             {folders.map((f) => (
-              <MenuItem key={f.id} tint={f.color_hex} label={f.name || 'Sem nome'} onPress={doneAll(() => actions.move(ids, f.id))} />
+              <MenuItem key={f.id} icon={folderIcon(f)} label={f.name || 'Sem nome'} onPress={doneAll(() => actions.move(ids, f.id))} />
             ))}
           </Menu>
         </ScrollView>
@@ -259,7 +260,7 @@ export function SelectionBar() {
   );
 }
 
-type Result = { key: string; icon: IconName; tint?: string; title: string; detail?: string; go: () => void };
+type Result = { key: string; icon: IconName; title: string; detail?: string; go: () => void };
 
 /** ⌘K: procurar em tarefas, pastas e notas, e ir lá com Enter. */
 export function SearchPalette() {
@@ -285,7 +286,6 @@ export function SearchPalette() {
           .map((f): Result => ({
             key: f.id,
             icon: f.category === ParaCategory.Areas ? 'cube-outline' : 'ellipse-outline',
-            tint: f.color_hex,
             title: f.name || 'Sem nome',
             detail: f.completed_at ? 'Concluído' : undefined,
             go: () => router.navigate(`/folder/${f.id}`),
@@ -346,7 +346,7 @@ export function SearchPalette() {
       <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space[2] }}>
         {results.map((r, i) => (
           <Touchable key={r.key} selected={i === active} onPress={() => pick(r)} style={styles.result}>
-            <Icon name={r.icon} size={16} color="textTertiary" tint={r.tint} />
+            <Icon name={r.icon} size={16} color="textTertiary" />
             <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{r.title}</Text>
             {r.detail ? <Text variant="meta" color="textTertiary" numberOfLines={1}>{r.detail}</Text> : null}
           </Touchable>

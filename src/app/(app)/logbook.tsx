@@ -5,7 +5,6 @@ import { daysFrom, formatShortDate } from '@/lib/dates';
 import { isLogbook, listName } from '@/lib/lists';
 import { live, useStore } from '@/lib/store';
 import type { Folder, Task } from '@/lib/types';
-import { useColors } from '@/theme/theme';
 import { Empty, Icon, ListRow, Page, SectionHeader, TitleIcon } from '@/ui';
 
 function day(iso: string) {
@@ -20,7 +19,6 @@ type Entry = { kind: 'task'; at: string; task: Task } | { kind: 'project'; at: s
  * aparece no dia em que acabou, por cima das tarefas desse dia.
  */
 export default function Logbook() {
-  const c = useColors();
   const { tasks, folders } = useStore();
   const entries: Entry[] = [
     ...live(folders).filter((f) => f.completed_at).map((folder): Entry => ({ kind: 'project', at: folder.completed_at!, folder })),
@@ -29,7 +27,7 @@ export default function Logbook() {
   const groups = groupBy(entries, (e) => (e.at ? day(e.at) : 'Sem data'));
 
   return (
-    <Page title={listName.logbook} icon={<TitleIcon name="checkmark-done-circle" tint={c.success} />}>
+    <Page title={listName.logbook} icon={<TitleIcon name="checkmark-done-circle-outline" />}>
       {groups.map(([title, items], i) => (
         <SectionGroup key={title} title={title} first={i === 0} items={items} />
       ))}
@@ -47,7 +45,7 @@ function SectionGroup({ title, items, first }: { title: string; items: Entry[]; 
       {projects.map((f) => (
         <ListRow
           key={f.id}
-          leading={<Icon name="checkmark-circle" size={18} tint={f.color_hex} />}
+          leading={<Icon name="checkmark-circle-outline" size={18} color="textTertiary" />}
           title={f.name || 'Projeto sem nome'}
           detail="Projeto concluído"
           onPress={() => router.navigate(`/folder/${f.id}`)}

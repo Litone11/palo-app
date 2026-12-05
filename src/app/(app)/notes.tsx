@@ -6,14 +6,12 @@ import { relativeAge } from '@/lib/dates';
 import { byOrder, live, noteExcerpt, noteTitle, useStore } from '@/lib/store';
 import { ParaCategory } from '@/lib/types';
 import { space, tabular } from '@/theme/tokens';
-import { useColors } from '@/theme/theme';
 import { Empty, Field, Icon, IconButton, Page, Pill, Text, TitleIcon, Touchable } from '@/ui';
 
 type Filter = 'all' | 'loose' | string;
 
 /** Todas as notas numa coluna: título, primeira linha, quando se mexeu. A pasta só aparece quando a lista as mistura. */
 export default function Notes() {
-  const c = useColors();
   const { notes, folders, tasks, addNote } = useStore();
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
@@ -31,12 +29,12 @@ export default function Notes() {
   };
 
   return (
-    <Page title="Notas" icon={<TitleIcon name="document-text" tint={c.evening} />} actions={<IconButton icon="create-outline" label="Nova nota" onPress={create} />}>
+    <Page title="Notas" icon={<TitleIcon name="document-text-outline" />} actions={<IconButton icon="create-outline" label="Nova nota" onPress={create} />}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 2 }} style={{ marginBottom: space[4], marginHorizontal: -space[2] }}>
         <Pill label="Todas" active={filter === 'all'} onPress={() => setFilter('all')} />
         <Pill label="Soltas" active={filter === 'loose'} onPress={() => setFilter('loose')} />
         {liveFolders.filter((f) => (f.category === ParaCategory.Projects || f.category === ParaCategory.Areas) && !f.completed_at).map((f) => (
-          <Pill key={f.id} label={f.name} tint={f.color_hex} active={filter === f.id} onPress={() => setFilter(f.id)} />
+          <Pill key={f.id} label={f.name} active={filter === f.id} onPress={() => setFilter(f.id)} />
         ))}
       </ScrollView>
       <View style={styles.search}>

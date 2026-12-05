@@ -97,11 +97,10 @@ export function Field({ bare, variant = 'row', style, ...props }: TextInputProps
 const noOutline = { outlineStyle: 'none' } as unknown;
 
 /** Um botão com texto e ícone que parece metadado até se passar por cima: "Quando", "Prazo", "Pasta". */
-export function Pill({ icon, label, onPress, active, color = 'textSecondary', tint }: { icon?: IconName; label: string; onPress: (e: GestureResponderEvent) => void; active?: boolean; color?: ColorName; tint?: string }) {
+export function Pill({ icon, label, onPress, active, color = 'textSecondary' }: { icon?: IconName; label: string; onPress: (e: GestureResponderEvent) => void; active?: boolean; color?: ColorName }) {
   const c = useColors();
   return (
     <Touchable onPress={onPress} selected={active} rounded={radius.sm} style={styles.pill} accessibilityRole="button" accessibilityLabel={label || undefined} accessibilityState={{ selected: !!active }}>
-      {tint && <View style={[styles.tint, { backgroundColor: tint }]} />}
       {icon && <Icon name={icon} size={14} color={active ? 'accentText' : color} />}
       {label ? <Text variant="meta" color={active ? 'accentText' : color} style={!active && { color: c[color] }}>{label}</Text> : null}
     </Touchable>
@@ -158,17 +157,16 @@ const styles = StyleSheet.create({
   field: { borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, minHeight: layout.rowHeight - 4 },
   bare: { padding: 0, backgroundColor: 'transparent', borderWidth: 0 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, height: 28 },
-  tint: { width: 8, height: 8, borderRadius: 4 },
   segmented: { flexDirection: 'row', borderRadius: radius.md, padding: 2, alignSelf: 'flex-start' },
   segment: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.sm },
   empty: { alignItems: 'center', justifyContent: 'center', paddingVertical: 72, gap: space[3] },
 });
 
 /** Uma opção dentro de um popover ou menu. */
-export function MenuItem({ icon, label, detail, checked, onPress, tint, destructive }: { icon?: IconName; label: string; detail?: string; checked?: boolean; onPress: () => void; tint?: string; destructive?: boolean }) {
+export function MenuItem({ icon, label, detail, checked, onPress, destructive }: { icon?: IconName; label: string; detail?: string; checked?: boolean; onPress: () => void; destructive?: boolean }) {
   return (
     <Touchable onPress={onPress} rounded={radius.sm} style={menuStyles.item} accessibilityRole="menuitem" accessibilityLabel={detail ? `${label}, ${detail}` : label} accessibilityState={{ checked: !!checked }}>
-      {tint ? <View style={[menuStyles.swatch, { backgroundColor: tint }]} /> : icon ? <Icon name={icon} size={16} color={destructive ? 'danger' : 'textSecondary'} /> : null}
+      {icon ? <Icon name={icon} size={16} color={destructive ? 'danger' : 'textSecondary'} /> : null}
       <Text variant="row" color={destructive ? 'danger' : 'text'} style={{ flex: 1 }} numberOfLines={1}>{label}</Text>
       {detail ? <Text variant="meta" color="textTertiary">{detail}</Text> : null}
       {checked ? <Icon name="checkmark" size={16} color="accentText" /> : null}

@@ -7,6 +7,7 @@ import { DatePicker } from '@/components/DatePicker';
 import { NoteBody, type NoteBodyHandle } from '@/components/NoteBody';
 import { TaskSection } from '@/components/TaskList';
 import { QuickAdd } from '@/components/tasks';
+import { folderIcon } from '@/lib/folders';
 import { formatDue, relativeAge } from '@/lib/dates';
 import { byListOrder } from '@/lib/lists';
 import { linkedTaskIds } from '@/lib/markdown';
@@ -62,12 +63,12 @@ function NoteEditor({ note }: { note: Note }) {
         </View>
 
         <View style={styles.meta}>
-          <Anchored width={260} trigger={(open) => <Pill icon={folder ? undefined : 'folder-outline'} tint={folder?.color_hex} label={folder?.name ?? 'Sem pasta'} onPress={open} />}>
+          <Anchored width={260} trigger={(open) => <Pill icon="folder-outline" label={folder?.name ?? 'Sem pasta'} onPress={open} />}>
             {(close) => (
               <Menu>
                 <MenuItem icon="file-tray-outline" label="Sem pasta" checked={!note.folder_id} onPress={() => { update({ folder_id: null }); close(); }} />
                 {folders.map((f) => (
-                  <MenuItem key={f.id} tint={f.color_hex} label={f.name || 'Sem nome'} checked={note.folder_id === f.id} onPress={() => { update({ folder_id: f.id }); close(); }} />
+                  <MenuItem key={f.id} icon={folderIcon(f)} label={f.name || 'Sem nome'} checked={note.folder_id === f.id} onPress={() => { update({ folder_id: f.id }); close(); }} />
                 ))}
               </Menu>
             )}

@@ -3,14 +3,12 @@ import { useEffect } from 'react';
 import { relativeAge } from '@/lib/dates';
 import { noteTitle, useStore } from '@/lib/store';
 import type { TableName } from '@/lib/types';
-import { useColors } from '@/theme/theme';
 import { Empty, Icon, IconButton, ListRow, Page, Row, TitleIcon, type IconName } from '@/ui';
 
 const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
 
 /** O que se apagou nos últimos trinta dias, e ainda volta. */
 export default function Trash() {
-  const c = useColors();
   const store = useStore();
   const items: { table: TableName; id: string; label: string; icon: IconName; deleted: string }[] = [
     ...store.tasks.filter((t) => t.deleted_at).map((t) => ({ table: 'tasks' as const, id: t.id, label: t.title || 'Sem título', icon: 'ellipse-outline' as const, deleted: t.deleted_at! })),
@@ -26,7 +24,7 @@ export default function Trash() {
   }, [items, purge]);
 
   return (
-    <Page title="Lixo" icon={<TitleIcon name="trash" tint={c.textSecondary} />} subtitle="Fica 30 dias e depois sai de vez">
+    <Page title="Lixo" icon={<TitleIcon name="trash-outline" />} subtitle="Fica 30 dias e depois sai de vez">
       {items.map((item) => (
         <ListRow
           key={item.id}

@@ -7,7 +7,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { TaskSection, useSticky } from '@/components/TaskList';
 import { Checkbox } from '@/components/tasks';
 import { relativeAge } from '@/lib/dates';
-import { folderNotes, folderTasks, lastActivity } from '@/lib/folders';
+import { folderIcon, folderNotes, folderTasks, lastActivity } from '@/lib/folders';
 import { haptic } from '@/lib/haptics';
 import { byListOrder, deadlineLabel, isInbox, isOverdue, isSomeday } from '@/lib/lists';
 import { isActiveProject } from '@/lib/projects';
@@ -61,7 +61,7 @@ export default function Review() {
   const folderRow = (f: Folder, detail?: string) => (
     <ListRow
       key={f.id}
-      leading={<View style={[styles.dot, { backgroundColor: f.color_hex }]} />}
+      leading={<Icon name={folderIcon(f)} size={16} color="textTertiary" />}
       title={f.name || 'Sem nome'}
       detail={detail}
       trailing={<Icon name="chevron-forward" size={15} color="textQuaternary" />}
@@ -157,9 +157,9 @@ export default function Review() {
   return (
     <Page
       title="Revisão"
-      icon={<TitleIcon name="grid" tint={c.accent} />}
+      icon={<TitleIcon name="grid-outline" />}
       subtitle={last ? `Última revisão ${relativeAge(last)}` : 'Uma vez por semana, para pôr tudo em ordem.'}
-      actions={<ProgressPie value={done / steps.length} color={c.accent} size={20} />}>
+      actions={<ProgressPie value={done / steps.length} size={20} />}>
       {steps.map((s, i) => {
         const finished = isDone(s);
         const expanded = current === s.id;
@@ -207,6 +207,5 @@ const styles = StyleSheet.create({
   body: { paddingLeft: 20 + space[3], paddingBottom: space[2], gap: space[1] },
   nothing: { paddingVertical: space[2] },
   seen: { alignItems: 'flex-start', marginTop: space[2] },
-  dot: { width: 8, height: 8, borderRadius: 4, marginHorizontal: 4 },
   finish: { marginTop: space[8], alignItems: 'flex-start' },
 });

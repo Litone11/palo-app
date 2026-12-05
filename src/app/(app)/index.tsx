@@ -30,7 +30,7 @@ export default function Home() {
       {tree.areas.map(({ area, projects }) => (
         <View key={area.id} style={{ marginTop: space[5] }}>
           <Touchable onPress={() => router.navigate(`/folder/${area.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 46, paddingHorizontal: space[2] }}>
-            <Icon name="cube-outline" size={20} tint={area.color_hex} />
+            <Icon name="cube-outline" size={20} color="textSecondary" />
             <Text variant="rowStrong" style={{ flex: 1, fontSize: 17 }} numberOfLines={1}>{area.name || 'Sem nome'}</Text>
           </Touchable>
           {projects.map((p) => <ProjectLink key={p.id} folder={p} active={false} large />)}

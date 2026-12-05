@@ -8,38 +8,41 @@ import { Platform, type TextStyle } from 'react-native';
 // ── Cor ───────────────────────────────────────────────────────────────────────
 // Poucos degraus de propósito: o conteúdo assenta no fundo, a sidebar é um
 // tom abaixo, e só o que flutua (popovers, folhas, a tarefa aberta) sobe.
+// Cinzentos puros, sem tom azulado; a única cor da app é o vermelho dos
+// prazos ultrapassados (e o âmbar da prioridade 2).
 const ramps = {
-  bg: ['#FFFFFF', '#161618'],
-  sidebar: ['#F5F5F7', '#111113'],
-  raised: ['#FFFFFF', '#212124'],
-  well: ['#F1F1F4', '#26262A'],
+  bg: ['#FFFFFF', '#161616'],
+  sidebar: ['#F6F6F6', '#111111'],
+  raised: ['#FFFFFF', '#212121'],
+  well: ['#F2F2F2', '#272727'],
   hover: ['#0000000A', '#FFFFFF0D'],
   pressed: ['#00000012', '#FFFFFF17'],
-  selected: ['#3F5BC81A', '#5D74E22E'],
+  selected: ['#0000000F', '#FFFFFF14'],
   separator: ['#0000000F', '#FFFFFF12'],
   border: ['#00000017', '#FFFFFF1A'],
 
-  text: ['#18181B', '#F4F4F5'],
+  text: ['#1A1A1A', '#F5F5F5'],
   // Secundário e terciário passam o AA (4,5:1) no fundo e na sidebar; o
   // quaternário é só para o que é decorativo e para os placeholders.
-  textSecondary: ['#5A5A62', '#A0A0A9'],
-  textTertiary: ['#75757D', '#85858E'],
-  textQuaternary: ['#A6A6AE', '#5E5E67'],
+  textSecondary: ['#575757', '#A3A3A3'],
+  textTertiary: ['#6E6E6E', '#8A8A8A'],
+  textQuaternary: ['#A8A8A8', '#5E5E5E'],
   /** O contorno de um controlo vazio (o círculo da tarefa): 3:1, o mínimo para se ver o que é clicável. */
-  control: ['#8E8E96', '#6E6E78'],
+  control: ['#8F8F8F', '#707070'],
 
-  accent: ['#3F5BC8', '#566CE0'],
-  accentText: ['#3550B8', '#9DAEF8'],
-  accentSoft: ['#3F5BC81F', '#566CE038'],
-  onAccent: ['#FFFFFF', '#FFFFFF'],
+  // O acento é grafite: quase preto no claro, quase branco no escuro. O que
+  // está por cima dele (o visto, o +) inverte com o tema.
+  accent: ['#262626', '#E8E8E8'],
+  accentText: ['#1A1A1A', '#F5F5F5'],
+  accentSoft: ['#0000000D', '#FFFFFF14'],
+  onAccent: ['#FFFFFF', '#161616'],
   danger: ['#C43D36', '#EE7A71'],
   dangerSoft: ['#C43D361A', '#EE7A7126'],
   /** Vermelho cheio por baixo de texto branco (o contador de atrasadas, o dia de hoje): 4,5:1 nos dois temas. */
   dangerFill: ['#C43D36', '#C9433C'],
+  onDanger: ['#FFFFFF', '#FFFFFF'],
   warning: ['#9A6A10', '#DDA54C'],
   success: ['#287D54', '#5DBE8E'],
-  today: ['#E2A93B', '#F0BE5A'],
-  evening: ['#6F86D6', '#9DAEF8'],
 
   scrim: ['#00000033', '#00000080'],
   shadow: ['#000000', '#000000'],

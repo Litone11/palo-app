@@ -64,34 +64,32 @@ export function AddButton() {
 
 // ── Navegação ───────────────────────────────────────────────────────────────
 
-type Nav = { href: string; label: string; icon: IconName; tint: string; match: (p: string) => boolean; count?: number; alert?: number; drop?: DropTarget };
+type Nav = { href: string; label: string; icon: IconName; match: (p: string) => boolean; count?: number; alert?: number; drop?: DropTarget };
 
-/** As listas, pela ordem e com as cores que as distinguem de relance. */
+/** As listas, pela ordem. Ícones em contorno e todos do mesmo cinzento: distinguem-se pela forma. */
 export function useNavGroups(): Nav[][] {
-  const c = useColors();
   const { tasks } = useStore();
   const now = new Date();
-  const list = (key: SystemList, icon: IconName, tint: string, extra: Partial<Nav> = {}): Nav => ({
+  const list = (key: SystemList, icon: IconName, extra: Partial<Nav> = {}): Nav => ({
     href: listPath[key],
     label: listName[key],
     icon,
-    tint,
     match: (p) => p === listPath[key],
     ...extra,
   });
   const today = tasks.filter((t) => isToday(t, now));
   return [
-    [list('inbox', 'file-tray', c.accent, { count: tasks.filter(isInbox).length, drop: 'inbox' })],
+    [list('inbox', 'file-tray-outline', { count: tasks.filter(isInbox).length, drop: 'inbox' })],
     [
-      list('today', 'star', c.today, { drop: 'today', count: today.length, alert: today.filter((t) => isOverdue(t, now) || (t.deadline && new Date(t.deadline) <= now)).length }),
-      list('upcoming', 'calendar', c.danger, { match: (p) => p === '/upcoming' || p === '/calendar' }),
-      list('anytime', 'layers', c.success),
-      list('someday', 'archive', c.warning, { drop: 'someday' }),
+      list('today', 'star-outline', { drop: 'today', count: today.length, alert: today.filter((t) => isOverdue(t, now) || (t.deadline && new Date(t.deadline) <= now)).length }),
+      list('upcoming', 'calendar-outline', { match: (p) => p === '/upcoming' || p === '/calendar' }),
+      list('anytime', 'layers-outline'),
+      list('someday', 'archive-outline', { drop: 'someday' }),
     ],
-    [list('logbook', 'checkmark-done-circle', c.success)],
+    [list('logbook', 'checkmark-done-circle-outline')],
     [
-      { href: '/notes', label: 'Notas', icon: 'document-text', tint: c.evening, match: (p) => p.startsWith('/notes') || p.startsWith('/note/') },
-      { href: '/review', label: 'Revisão', icon: 'grid', tint: c.accent, match: (p) => p === '/review' },
+      { href: '/notes', label: 'Notas', icon: 'document-text-outline', match: (p) => p.startsWith('/notes') || p.startsWith('/note/') },
+      { href: '/review', label: 'Revisão', icon: 'grid-outline', match: (p) => p === '/review' },
     ],
   ];
 }
@@ -139,7 +137,7 @@ export function Sidebar() {
               selected={path === `/folder/${area.id}` || dropHover === `folder:${area.id}`}
               style={[styles.link, dropHover === `folder:${area.id}` && { backgroundColor: c.accentSoft }]}
               {...webData({ drop: `folder:${area.id}` })}>
-              <Icon name="cube-outline" size={17} tint={area.color_hex} />
+              <Icon name="cube-outline" size={17} color="textSecondary" />
               <Text variant="rowStrong" numberOfLines={1} style={{ flex: 1 }}>{area.name || 'Sem nome'}</Text>
             </Touchable>
             {projects.map((p) => <ProjectLink key={p.id} folder={p} active={path === `/folder/${p.id}`} />)}
@@ -193,11 +191,11 @@ export function NavLink({ nav, active, large }: { nav: Nav; active: boolean; lar
       accessibilityState={{ selected: active }}
       accessibilityLabel={[nav.label, nav.alert ? `${nav.alert} com prazo ultrapassado` : null, nav.count ? `${nav.count}` : null].filter(Boolean).join(', ')}
       {...(nav.drop ? webData({ drop: nav.drop }) : {})}>
-      <Icon name={nav.icon} size={large ? 20 : 17} tint={nav.tint} />
+      <Icon name={nav.icon} size={large ? 20 : 17} color={active ? 'text' : 'textSecondary'} />
       <Text variant="row" style={[{ flex: 1 }, large && { fontSize: 17 }]}>{nav.label}</Text>
       {nav.alert ? (
         <View style={[styles.badge, { backgroundColor: c.dangerFill }]}>
-          <Text variant="meta" color="onAccent" style={[tabular, { fontSize: 11, fontWeight: '600' }]}>{nav.alert}</Text>
+          <Text variant="meta" color="onDanger" style={[tabular, { fontSize: 11, fontWeight: '600' }]}>{nav.alert}</Text>
         </View>
       ) : null}
       {nav.count ? <Text variant="meta" color="textTertiary" style={tabular}>{nav.count}</Text> : null}
@@ -222,7 +220,7 @@ export function ProjectLink({ folder, active, large }: { folder: Folder; active:
       accessibilityLabel={`${folder.name || 'Novo projeto'}, ${Math.round(p.ratio * 100)}% feito${open ? `, ${open} por fazer` : ''}`}
       {...webData({ drop: `folder:${folder.id}` })}>
       <View style={{ width: large ? 20 : 17, alignItems: 'center' }}>
-        <ProgressPie value={p.ratio} color={folder.color_hex} size={large ? 16 : 14} />
+        <ProgressPie value={p.ratio} color={active ? c.text : undefined} size={large ? 16 : 14} />
       </View>
       <Text variant="row" numberOfLines={1} style={[{ flex: 1 }, large && { fontSize: 17 }]}>{folder.name || 'Novo projeto'}</Text>
       {open > 0 ? <Text variant="meta" color="textTertiary" style={tabular}>{open}</Text> : null}

@@ -92,11 +92,11 @@ export function Page({
   );
 }
 
-/** O ícone de uma lista do sistema, à esquerda do título: colorido, sem caixa. */
-export function TitleIcon({ name, tint }: { name: IconName; tint: string }) {
+/** O ícone de uma lista, à esquerda do título: em contorno e cinzento, como os da sidebar. */
+export function TitleIcon({ name }: { name: IconName }) {
   return (
     <View style={{ width: 28, alignItems: 'center' }}>
-      <Icon name={name} size={26} tint={tint} />
+      <Icon name={name} size={24} color="textSecondary" />
     </View>
   );
 }

@@ -7,8 +7,7 @@ import type { ColorName } from './Text';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
-/** `tint` é para cores que não são da paleta — a cor de uma pasta. */
-export function Icon({ name, size = 18, color = 'textSecondary', tint }: { name: IconName; size?: number; color?: ColorName; tint?: string }) {
+export function Icon({ name, size = 18, color = 'textSecondary' }: { name: IconName; size?: number; color?: ColorName }) {
   const c = useColors();
-  return <Ionicons name={name} size={size} color={tint ?? c[color]} />;
+  return <Ionicons name={name} size={size} color={c[color]} />;
 }

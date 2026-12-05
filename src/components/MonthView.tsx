@@ -32,8 +32,8 @@ export function MonthView() {
   const dated = tasks.filter((t) => !t.deleted_at && t.when_date);
   const onDay = (d: Date) => dated.filter((t) => sameDay(new Date(t.when_date!), d));
   const deadlines = (d: Date) => [
-    ...live(notes).filter((n) => n.deadline && sameDay(new Date(n.deadline), d)).map((n) => ({ id: n.id, label: noteTitle(n), href: `/note/${n.id}`, color: c.evening })),
-    ...live(folders).filter((f) => f.deadline && sameDay(new Date(f.deadline), d)).map((f) => ({ id: f.id, label: f.name, href: `/folder/${f.id}`, color: f.color_hex })),
+    ...live(notes).filter((n) => n.deadline && sameDay(new Date(n.deadline), d)).map((n) => ({ id: n.id, label: noteTitle(n), href: `/note/${n.id}`, color: c.textTertiary })),
+    ...live(folders).filter((f) => f.deadline && sameDay(new Date(f.deadline), d)).map((f) => ({ id: f.id, label: f.name, href: `/folder/${f.id}`, color: c.textTertiary })),
   ];
   const shift = (n: number) => {
     const d = new Date(cursor.year, cursor.month + n, 1);
@@ -70,7 +70,7 @@ export function MonthView() {
           const isSel = sameDay(d, selected);
           const entries = [
             ...extra.map((e) => ({ key: e.id, label: e.label, color: e.color, done: false })),
-            ...items.map((t) => ({ key: t.id, label: t.title, color: folders.find((f) => f.id === t.folder_id)?.color_hex ?? c.accent, done: t.is_completed })),
+            ...items.map((t) => ({ key: t.id, label: t.title, color: t.is_completed ? c.textQuaternary : c.textSecondary, done: t.is_completed })),
           ];
           return (
             <Pressable
@@ -82,7 +82,7 @@ export function MonthView() {
               style={[styles.cell, { height: wide ? 108 : 54, borderTopColor: c.separator }]}>
               {({ hovered }: { pressed: boolean; hovered?: boolean }) => (
                 <View style={[styles.cellInner, isSel ? { backgroundColor: c.selected } : hovered ? { backgroundColor: c.hover } : null]}>
-                  <View style={[styles.num, isToday && { backgroundColor: c.dangerFill }]}>
+                  <View style={[styles.num, isToday && { backgroundColor: c.accent }]}>
                     <Text variant="meta" color={isToday ? 'onAccent' : outside ? 'textQuaternary' : 'textSecondary'} maxFontSizeMultiplier={1.3} style={[tabular, isToday && { fontWeight: '600' }]}>{d.getDate()}</Text>
                   </View>
                   {wide ? (
@@ -109,7 +109,7 @@ export function MonthView() {
 
       <SectionHeader title={formatDue(selected.toISOString(), false)} />
       {selectedDeadlines.map((e) => (
-        <ListRow key={e.id} leading={<Icon name="flag" size={16} tint={e.color} />} title={`Prazo · ${e.label}`} onPress={() => router.navigate(e.href as never)} />
+        <ListRow key={e.id} leading={<Icon name="flag-outline" size={16} color="textSecondary" />} title={`Prazo · ${e.label}`} onPress={() => router.navigate(e.href as never)} />
       ))}
       <TaskSection tasks={selectedTasks} context="upcoming">
         {wide && <QuickAdd key={selected.toISOString()} defaults={when.on(selected)} />}

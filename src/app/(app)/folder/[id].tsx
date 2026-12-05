@@ -90,20 +90,20 @@ function FolderPage({ folder }: { folder: Folder }) {
   const p = progress(all);
 
   const icon = isArea ? (
-    <View style={styles.titleIcon}><Icon name="cube-outline" size={24} tint={folder.color_hex} /></View>
+    <View style={styles.titleIcon}><Icon name="cube-outline" size={24} color="textSecondary" /></View>
   ) : completed ? (
     // Concluir faz o círculo dar lugar a um visto, a crescer.
     <Animated.View entering={celebrate ? ZoomIn.springify().damping(spring.snappy.damping).stiffness(spring.snappy.stiffness).mass(spring.snappy.mass) : undefined} style={styles.titleIcon}>
-      <Icon name="checkmark-circle" size={26} tint={folder.color_hex} />
+      <Icon name="checkmark-circle" size={26} color="textSecondary" />
     </Animated.View>
   ) : isProject ? (
     <Touchable onPress={() => completeProject(folder)} rounded={14} accessibilityLabel="Concluir projeto" style={styles.titleIcon}>
-      <ProgressPie value={p.ratio} color={folder.color_hex} size={22} />
+      <ProgressPie value={p.ratio} size={22} />
     </Touchable>
   ) : archived ? (
-    <View style={styles.titleIcon}><ProgressPie value={p.ratio} color={folder.color_hex} size={22} /></View>
+    <View style={styles.titleIcon}><ProgressPie value={p.ratio} size={22} /></View>
   ) : (
-    <View style={styles.titleIcon}><Icon name="bookmark-outline" size={22} tint={folder.color_hex} /></View>
+    <View style={styles.titleIcon}><Icon name="folder-outline" size={22} color="textSecondary" /></View>
   );
 
   return (
@@ -120,19 +120,6 @@ function FolderPage({ folder }: { folder: Folder }) {
         <Anchored width={260} trigger={(open) => <IconButton icon="ellipsis-horizontal" label="Mais" onPress={open} />}>
           {(close) => (
             <>
-              <Menu>
-                <Text variant="label" color="textTertiary" style={{ paddingHorizontal: 10, paddingTop: 6, paddingBottom: 4 }}>Cor</Text>
-                <View style={styles.colors}>
-                  {folderColors.map((hex) => (
-                    <Touchable key={hex} onPress={() => update({ color_hex: hex })} accessibilityLabel={`Cor ${hex}`} rounded={16} style={styles.swatchHit}>
-                      <View style={[styles.swatch, { backgroundColor: hex }]}>
-                        {folder.color_hex === hex && <Icon name="checkmark" size={13} color="onAccent" />}
-                      </View>
-                    </Touchable>
-                  ))}
-                </View>
-              </Menu>
-              <Separator />
               <Menu>
                 {[ParaCategory.Projects, ParaCategory.Areas].map((cat) => (
                   <MenuItem key={cat} label={`Tornar ${singular[cat].toLowerCase()}`} checked={folder.category === cat} onPress={() => { update({ category: cat, ...(cat !== ParaCategory.Projects ? { parent_area_id: null } : {}) }); close(); }} />
@@ -191,12 +178,12 @@ function FolderPage({ folder }: { folder: Folder }) {
           </Anchored>
         )}
         {isProject && areas.length > 0 && (
-          <Anchored width={260} trigger={(open) => <Pill icon={area ? undefined : 'cube-outline'} tint={area?.color_hex} label={area?.name ?? 'Área'} onPress={open} />}>
+          <Anchored width={260} trigger={(open) => <Pill icon="cube-outline" label={area?.name ?? 'Área'} onPress={open} />}>
             {(close) => (
               <Menu>
                 <MenuItem icon="remove-circle-outline" label="Nenhuma" checked={!folder.parent_area_id} onPress={() => { update({ parent_area_id: null }); close(); }} />
                 {areas.map((a) => (
-                  <MenuItem key={a.id} tint={a.color_hex} label={a.name || 'Sem nome'} checked={folder.parent_area_id === a.id} onPress={() => { update({ parent_area_id: a.id }); close(); }} />
+                  <MenuItem key={a.id} icon="cube-outline" label={a.name || 'Sem nome'} checked={folder.parent_area_id === a.id} onPress={() => { update({ parent_area_id: a.id }); close(); }} />
                 ))}
               </Menu>
             )}
@@ -228,7 +215,7 @@ function FolderPage({ folder }: { folder: Folder }) {
             return (
               <ListRow
                 key={ch.id}
-                leading={<ProgressPie value={cp.ratio} color={ch.color_hex} size={16} />}
+                leading={<ProgressPie value={cp.ratio} size={16} />}
                 title={ch.name || 'Novo projeto'}
                 detail={statusName[ch.status]}
                 trailing={
@@ -328,7 +315,4 @@ const styles = StyleSheet.create({
   footerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[1], marginTop: space[4], marginLeft: -space[2] },
   titleIcon: { width: 28, alignItems: 'center' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2, marginLeft: 36 - space[2] },
-  colors: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 4, paddingBottom: 4 },
-  swatchHit: { padding: 5 },
-  swatch: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
 });

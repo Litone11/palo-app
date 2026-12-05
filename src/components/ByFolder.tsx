@@ -4,7 +4,6 @@ import { QuickAdd } from './tasks';
 import { byListOrder, isAnytime, isSomeday, listName } from '@/lib/lists';
 import { byOrder, useStore } from '@/lib/store';
 import type { Task } from '@/lib/types';
-import { useColors } from '@/theme/theme';
 import { Empty, Page, TitleIcon, useIsWide } from '@/ui';
 
 /**
@@ -12,7 +11,6 @@ import { Empty, Page, TitleIcon, useIsWide } from '@/ui';
  * ordem da sidebar. "Qualquer altura" e "Algum dia" são a mesma página.
  */
 export function ByFolder({ list }: { list: 'anytime' | 'someday' }) {
-  const c = useColors();
   const wide = useIsWide();
   const { tasks, folders } = useStore();
   const now = new Date();
@@ -26,7 +24,7 @@ export function ByFolder({ list }: { list: 'anytime' | 'someday' }) {
   return (
     <Page
       title={listName[list]}
-      icon={<TitleIcon name={list === 'anytime' ? 'layers' : 'archive'} tint={list === 'anytime' ? c.success : c.warning} />}>
+      icon={<TitleIcon name={list === 'anytime' ? 'layers-outline' : 'archive-outline'} />}>
       {groups.map(([folderId, items], i) => (
         <TaskSection
           key={folderId || 'loose'}

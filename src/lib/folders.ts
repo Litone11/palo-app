@@ -1,4 +1,4 @@
-import type { Folder, Note, Task } from './types';
+import { ParaCategory, type Folder, type Note, type Task } from './types';
 
 /** As tarefas de uma pasta e dos projetos lá dentro, sem lixo. */
 export function folderTasks(folder: Folder, folders: Folder[], tasks: Task[]): Task[] {
@@ -21,3 +21,6 @@ export function progress(tasks: Task[]): { done: number; total: number; ratio: n
 export function lastActivity(folder: Folder, tasks: Task[], notes: Note[]): string {
   return [folder.updated_at, ...tasks.map((t) => t.updated_at), ...notes.map((n) => n.updated_at)].sort().at(-1)!;
 }
+
+/** O ícone de uma pasta nos menus: uma área é um cubo, o resto uma pasta. */
+export const folderIcon = (f: Folder): 'cube-outline' | 'folder-outline' => (f.category === ParaCategory.Areas ? 'cube-outline' : 'folder-outline');

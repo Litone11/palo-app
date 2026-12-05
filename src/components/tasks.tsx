@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 
+import { folderIcon } from '@/lib/folders';
 import { formatDue, sameDay, startOfDay } from '@/lib/dates';
 import { deadlineLabel, isOverdue, isToday, when } from '@/lib/lists';
 import { haptic } from '@/lib/haptics';
@@ -105,7 +106,6 @@ export const TaskRow = memo(function TaskRow({
   stepsTotal: number;
   handlers: RowHandlers;
 }) {
-  const c = useColors();
   const today = isToday(task);
   // Em "Qualquer altura" e nas pastas, uma estrela diz "isto é para hoje".
   const showStar = today && (context === 'anytime' || context === 'folder' || context === 'note');
@@ -148,7 +148,7 @@ export const TaskRow = memo(function TaskRow({
       onAccessibilityAction={(e) => handlers.action(task, e.nativeEvent.actionName)}>
       <Checkbox checked={task.is_completed} priority={task.priority} onPress={() => handlers.toggle(task)} label={task.title || 'Nova tarefa'} />
       <View style={styles.rowBody}>
-        {showStar && <Icon name={task.when_bucket === 'evening' ? 'moon' : 'star'} size={13} tint={task.when_bucket === 'evening' ? c.evening : c.today} />}
+        {showStar && <Icon name={task.when_bucket === 'evening' ? 'moon-outline' : 'star-outline'} size={13} color="textTertiary" />}
         <Text
           variant="row"
           color={task.is_completed ? 'textTertiary' : 'text'}
@@ -161,7 +161,7 @@ export const TaskRow = memo(function TaskRow({
           {stepsTotal > 0 && (
             <Text variant="meta" color="textTertiary" style={tabular}>{stepsDone}/{stepsTotal}</Text>
           )}
-          {task.recurrence && <Icon name="repeat" size={13} color="textTertiary" />}
+          {task.recurrence && <Icon name="repeat-outline" size={13} color="textTertiary" />}
           {folder ? <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1 }}>{folder}</Text> : null}
           {showWhen && (
             <Text variant="meta" color="textTertiary" numberOfLines={1} style={[tabular, { flexShrink: 0 }]}>{formatDue(task.when_date!, task.has_when_time)}</Text>
@@ -171,7 +171,7 @@ export const TaskRow = memo(function TaskRow({
           )}
           {task.deadline && !task.is_completed && (
             <View style={styles.deadline}>
-              <Icon name="flag" size={12} color={urgent ? 'danger' : 'textTertiary'} />
+              <Icon name="flag-outline" size={12} color={urgent ? 'danger' : 'textTertiary'} />
               <Text variant="meta" color={urgent ? 'danger' : 'textTertiary'} numberOfLines={1} style={tabular}>
                 {deadlineLabel(task.deadline)}
               </Text>
@@ -421,8 +421,8 @@ function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onClose: (
             return (
               <>
                 <Menu>
-                  <MenuItem icon="star" label="Hoje" onPress={() => set(when.today())} />
-                  <MenuItem icon="moon" label="Esta noite" onPress={() => set(when.evening())} />
+                  <MenuItem icon="star-outline" label="Hoje" onPress={() => set(when.today())} />
+                  <MenuItem icon="moon-outline" label="Esta noite" onPress={() => set(when.evening())} />
                   <MenuItem icon="sunny-outline" label="Amanhã" onPress={() => set(when.tomorrow())} />
                 </Menu>
                 <Separator />
@@ -481,7 +481,7 @@ function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onClose: (
           )}
         </Anchored>
 
-        <Anchored width={240} trigger={(open) => <Pill icon="repeat" label={task.recurrence ? recurrenceName(task.recurrence) : 'Repetir'} active={!!task.recurrence} onPress={open} />}>
+        <Anchored width={240} trigger={(open) => <Pill icon="repeat-outline" label={task.recurrence ? recurrenceName(task.recurrence) : 'Repetir'} active={!!task.recurrence} onPress={open} />}>
           {(close) => (
             <Menu>
               {repeatOptions(whenDate ?? today).map((r) => (
@@ -499,14 +499,14 @@ function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onClose: (
           )}
         </Anchored>
 
-        <Anchored width={260} trigger={(open) => <Pill icon={folder ? undefined : 'folder-outline'} tint={folder?.color_hex} label={folder ? (heading ? `${folder.name} › ${heading.title || 'Secção'}` : folder.name) : 'Pasta'} active={!!folder} onPress={open} />}>
+        <Anchored width={260} trigger={(open) => <Pill icon="folder-outline" label={folder ? (heading ? `${folder.name} › ${heading.title || 'Secção'}` : folder.name) : 'Pasta'} active={!!folder} onPress={open} />}>
           {(close) => (
             <ScrollView style={{ maxHeight: 360 }}>
               <Menu>
                 <MenuItem icon="file-tray-outline" label="Entrada (sem pasta)" checked={!task.folder_id} onPress={() => { update({ folder_id: null, heading_id: null }); close(); }} />
                 {folders.map((f) => (
                   <View key={f.id}>
-                    <MenuItem tint={f.color_hex} label={f.name || 'Sem nome'} checked={task.folder_id === f.id && !task.heading_id} onPress={() => { update({ folder_id: f.id, heading_id: null }); close(); }} />
+                    <MenuItem icon={folderIcon(f)} label={f.name || 'Sem nome'} checked={task.folder_id === f.id && !task.heading_id} onPress={() => { update({ folder_id: f.id, heading_id: null }); close(); }} />
                     {store.headings
                       .filter((h) => h.folder_id === f.id)
                       .sort((a, b) => a.sort_order - b.sort_order)
@@ -526,7 +526,7 @@ function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onClose: (
           {(close) => (
             <Menu>
               {([1, 2, 3, 4] as Priority[]).map((p) => (
-                <MenuItem key={p} icon="flag" label={p === 4 ? 'Sem prioridade' : `Prioridade ${p}`} checked={task.priority === p} onPress={() => { update({ priority: p }); close(); }} />
+                <MenuItem key={p} icon="flag-outline" label={p === 4 ? 'Sem prioridade' : `Prioridade ${p}`} checked={task.priority === p} onPress={() => { update({ priority: p }); close(); }} />
               ))}
             </Menu>
           )}
