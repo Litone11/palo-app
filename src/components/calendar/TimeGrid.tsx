@@ -91,6 +91,12 @@ export function TimeGrid({ days, scrollRef }: { days: Date[]; scrollRef: { curre
   }, []);
 
   const tapSlot = (d: Date, minutes: number | null, e: GestureResponderEvent) => {
+    // Nas horas, um clique chega: o "+ 10:30" que o rato mostra cria ali a tarefa.
+    if (minutes !== null) {
+      select(d);
+      measure(e.currentTarget).then((r) => create(d, minutes, r));
+      return;
+    }
     const key = `${dayKey(d)}:${minutes}`;
     const at = e.timeStamp;
     const double = lastTap.current?.key === key && at - lastTap.current.at < DOUBLE_MS;
@@ -217,7 +223,7 @@ export function TimeGrid({ days, scrollRef }: { days: Date[]; scrollRef: { curre
               const isToday = sameDay(d, today);
               return (
                 <View key={d.toISOString()} style={[styles.column, { borderColor: c.separator }, isToday && !single && { backgroundColor: c.hover }]}>
-                  {/* Cada meia hora é um alvo: o rato mostra-a, dois cliques criam lá. */}
+                  {/* Cada meia hora é um alvo: o rato mostra-a, um clique cria lá. */}
                   {Array.from({ length: 48 }, (_, s) => (
                     <Pressable key={s} onPress={(e) => tapSlot(d, s * 30, e)} style={styles.slot} accessible={false}>
                       {(state) =>

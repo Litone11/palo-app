@@ -9,7 +9,6 @@ import { QuickAdd } from '@/components/tasks';
 import { addDays, daysFrom, monthLong, startOfDay } from '@/lib/dates';
 import { byListOrder, isUpcoming, listName, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
-import { space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Empty, Page, Segmented, TitleIcon, useIsWide } from '@/ui';
 
@@ -100,7 +99,7 @@ function UpcomingList() {
 function CalendarPage({ view, onView }: { view: CalendarView; onView: (v: string) => void }) {
   const c = useColors();
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingHorizontal: space[8], paddingTop: space[8], paddingBottom: space[5] }}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Calendar view={view} onView={onView} />
     </View>
   );

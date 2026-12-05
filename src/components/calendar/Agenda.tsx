@@ -92,7 +92,7 @@ export function Agenda({ month, onMonth, onPick }: { month: Date; onMonth: (n: n
         <View style={styles.empty}>
           <Icon name="sunny-outline" size={20} color="textQuaternary" />
           <Text variant="meta" color="textTertiary">Nada marcado.</Text>
-          <Text variant="meta" color="textQuaternary" style={{ textAlign: 'center' }}>Dois cliques no calendário criam uma tarefa nesse dia e hora.</Text>
+          <Text variant="meta" color="textQuaternary" style={{ textAlign: 'center' }}>Carrega em Nova tarefa, num espaço das horas ou no + de um dia.</Text>
         </View>
       ) : (
         <View style={{ gap: 1 }}>
@@ -138,7 +138,7 @@ function AgendaRow({ entry }: { entry: Entry }) {
 
 const styles = StyleSheet.create({
   panel: { width: 300, borderLeftWidth: StyleSheet.hairlineWidth, flexGrow: 0 },
-  content: { paddingLeft: space[6], paddingRight: space[2], paddingBottom: space[6] },
+  content: { paddingHorizontal: space[5], paddingTop: space[6], paddingBottom: space[6] },
   miniHead: { flexDirection: 'row', alignItems: 'center', marginBottom: space[1] },
   mini: { flexDirection: 'row', flexWrap: 'wrap' },
   miniCell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 1 },

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View, type ViewInstance } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import Animated, { FadeIn, FadeInLeft, FadeInRight, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { useCapture } from '@/components/editing';
@@ -130,6 +130,21 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
     },
     [store],
   );
+  // O botão Nova tarefa e a tecla N: uma tarefa no dia escolhido, aberta junto ao botão.
+  const addButton = useRef<ViewInstance>(null);
+  const addOnSelected = useCallback(() => {
+    measure(addButton.current).then((r) => create(selected, null, r));
+  }, [create, selected]);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'n' || typing() || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      addOnSelected();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [addOnSelected]);
 
   const dragStart = useCallback((entry: Entry, x: number, y: number, rect: Rect) => {
     grab.current = { dx: x - rect.x, dy: y - rect.y };
@@ -186,7 +201,7 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
   const closePop = () => {
     if (pop?.kind === 'task' && pop.fresh) {
       const task = store.tasks.find((t) => t.id === pop.id);
-      // Dois cliques e nada escrito: a tarefa não chega a existir.
+      // Criada e nada escrito: a tarefa não chega a existir.
       if (task && !task.title.trim() && !task.notes.trim()) store.purge('tasks', task.id);
     }
     setPop(null);
@@ -230,6 +245,8 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
   return (
     <CalendarContext.Provider value={context}>
       <View ref={root} style={styles.root} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {/* A grelha vai de margem a margem: da barra lateral ao painel. */}
+        <View style={styles.main}>
         <View style={styles.toolbar}>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Animated.View key={`${titleMonth}${titleYear}`} entering={FadeIn.duration(180)}>
@@ -252,9 +269,17 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
             </Touchable>
             <IconButton icon="chevron-forward" size={16} label="Seguinte" onPress={() => shift(1)} />
           </View>
+          <Pressable
+            ref={addButton}
+            onPress={addOnSelected}
+            accessibilityRole="button"
+            accessibilityLabel="Nova tarefa no dia escolhido"
+            style={(state) => [styles.add, { backgroundColor: c.accent, opacity: (state as { pressed: boolean }).pressed ? 0.75 : (state as { hovered?: boolean }).hovered ? 0.88 : 1 }]}>
+            <Icon name="add" size={16} color="onAccent" />
+            <Text variant="control" color="onAccent">Nova tarefa</Text>
+          </Pressable>
         </View>
 
-        <View style={styles.body}>
           <Animated.View key={`${view}:${period}`} entering={entering} style={styles.grid}>
             {view === 'month' ? (
               <MonthGrid year={anchor.getFullYear()} month={anchor.getMonth()} />
@@ -262,6 +287,7 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
               <TimeGrid days={view === 'week' ? week : [anchor]} scrollRef={weekScroll} />
             )}
           </Animated.View>
+        </View>
           {panel && (
             <Agenda
               month={mini}
@@ -269,7 +295,6 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
               onPick={pick}
             />
           )}
-        </View>
 
         {showGhost && drag && (
           <Animated.View
@@ -313,9 +338,10 @@ function DayList({ day }: { day: Date }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: space[3], marginBottom: space[5] },
-  body: { flex: 1, flexDirection: 'row', gap: space[6] },
+  root: { flex: 1, flexDirection: 'row' },
+  main: { flex: 1, minWidth: 0 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[6], paddingTop: space[6], paddingBottom: space[4] },
+  add: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 32, paddingLeft: 8, paddingRight: 12, borderRadius: radius.sm + 2 },
   nav: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.sm + 2, padding: 2 },
   today: { paddingHorizontal: 10, height: 28, justifyContent: 'center' },
   grid: { flex: 1 },
