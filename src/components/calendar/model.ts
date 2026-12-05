@@ -138,3 +138,6 @@ export function layoutTimed(entries: Entry[]): Map<string, { col: number; cols: 
   flush();
   return out;
 }
+
+/** Quantos dias vão de `a` a `b` (negativo se `b` vem antes). */
+export const daysBetween = (a: Date, b: Date) => Math.round((startOfDay(b).getTime() - startOfDay(a).getTime()) / 86_400_000);

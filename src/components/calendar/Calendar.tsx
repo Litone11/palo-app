@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
-import Animated, { FadeIn, FadeInLeft, FadeInRight, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { useCapture } from '@/components/editing';
 import { EditorBody } from '@/components/tasks';
@@ -30,6 +30,13 @@ const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 const monthShort = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const sameTarget = (a: Target | null, b: Target | null) => a === b || (!!a && !!b && sameDay(a.day, b.day) && a.minutes === b.minutes);
 
+/** O que fica à vista numa vista: a segunda da semana, o dia 1 do mês, ou o dia. */
+function anchorFor(view: CalendarView, d: Date) {
+  if (view === 'week') return weekOf(d)[0];
+  if (view === 'month') return new Date(d.getFullYear(), d.getMonth(), 1);
+  return startOfDay(d);
+}
+
 /** A semana do ano (ISO 8601), como nos calendários europeus. */
 function isoWeek(d: Date) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -50,10 +57,9 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
   const store = useStore();
   const trash = useTrash();
   const today = startOfDay(new Date());
-  const [anchor, setAnchor] = useState(today);
+  // O que está à vista: o primeiro dia (semana e dia) ou o dia 1 do mês.
+  const [anchor, setAnchor] = useState(() => anchorFor(view, today));
   const [selected, setSelected] = useState(today);
-  // Para que lado desliza a mudança de mês ou semana (0: sem animação).
-  const [dir, setDir] = useState(0);
   const [pop, setPop] = useState<Pop | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [shownView, setShownView] = useState(view);
@@ -70,22 +76,22 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
   const ghostY = useSharedValue(0);
   useCapture(when.on(selected));
 
-  // Ao trocar de vista, a semana (ou o dia) abre no dia escolhido.
+  // Ao trocar de vista, a semana, o dia ou o mês abrem no dia escolhido.
   if (view !== shownView) {
     setShownView(view);
-    setAnchor(selected);
-    setDir(0);
+    setAnchor(anchorFor(view, selected));
   }
-  // O mês pequeno acompanha o calendário quando este muda de mês.
-  const anchorMonth = `${anchor.getFullYear()}-${anchor.getMonth()}`;
+  // O mês pequeno acompanha o calendário quando este muda de mês (na semana,
+  // o mês do meio dela: a de 30 nov a 6 dez é de dezembro).
+  const focus = view === 'week' ? addDays(anchor, 3) : anchor;
+  const anchorMonth = `${focus.getFullYear()}-${focus.getMonth()}`;
   if (anchorMonth !== miniFor) {
     setMiniFor(anchorMonth);
-    setMini(new Date(anchor.getFullYear(), anchor.getMonth(), 1));
+    setMini(new Date(focus.getFullYear(), focus.getMonth(), 1));
   }
 
   const shift = useCallback(
     (n: number) => {
-      setDir(n);
       setAnchor((a) => (view === 'month' ? new Date(a.getFullYear(), a.getMonth() + n, 1) : addDays(a, (view === 'week' ? 7 : 1) * n)));
       // Na vista de um dia, o dia escolhido é o que se vê.
       if (view === 'day') setSelected((s) => addDays(s, n));
@@ -94,10 +100,17 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
   );
   const goToday = useCallback(() => {
     const t = startOfDay(new Date());
-    setDir(Math.sign(t.getTime() - anchor.getTime()));
-    setAnchor(t);
+    setAnchor(anchorFor(view, t));
     setSelected(t);
-  }, [anchor]);
+  }, [view]);
+  // O scroll diz o que passou a estar à vista; no dia, é também o escolhido.
+  const onVisible = useCallback(
+    (d: Date) => {
+      setAnchor(d);
+      if (view === 'day') setSelected(d);
+    },
+    [view],
+  );
 
   // ← e → andam, T volta a hoje. Não quando se escreve ou há um popover aberto.
   useEffect(() => {
@@ -216,7 +229,7 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
   // Na grelha das horas, quem mostra onde cai é a pré-visualização encaixada.
   const showGhost = !!drag && !(view === 'week' && drag.target?.minutes != null);
 
-  const week = weekOf(anchor);
+  const week = Array.from({ length: 7 }, (_, i) => addDays(anchor, i));
   // O título: o mês (ou os dois meses de uma semana que os atravessa) e o ano.
   const titleMonth =
     view === 'week' && week[0].getMonth() !== week[6].getMonth()
@@ -234,16 +247,11 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
       : view === 'week'
         ? `Semana ${isoWeek(week[0])}  ·  ${week[0].getDate()} ${monthShort[week[0].getMonth()]} – ${week[6].getDate()} ${monthShort[week[6].getMonth()]}`
         : `${capital(formatDue(anchor.toISOString(), false))}${sameDay(anchor, today) ? '' : `  ·  ${anchor.getDate()} de ${monthLong[anchor.getMonth()]}`}`;
-  const period = view === 'month' ? `m${anchor.getFullYear()}-${anchor.getMonth()}` : view === 'week' ? `w${week[0].toDateString()}` : `d${anchor.toDateString()}`;
-  const entering = dir > 0 ? FadeInRight.duration(220) : dir < 0 ? FadeInLeft.duration(220) : FadeIn.duration(160);
   const panel = width >= 1000;
   const inView = (d: Date) => (view === 'month' ? d.getMonth() === anchor.getMonth() && d.getFullYear() === anchor.getFullYear() : view === 'week' ? week.some((w) => sameDay(w, d)) : sameDay(d, anchor));
   const pick = (d: Date) => {
     setSelected(d);
-    if (!inView(d)) {
-      setDir(Math.sign(d.getTime() - anchor.getTime()));
-      setAnchor(d);
-    }
+    if (!inView(d)) setAnchor(anchorFor(view, d));
   };
 
   return (
@@ -287,11 +295,11 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
           </Pressable>
         </View>
 
-          <Animated.View key={`${view}:${period}`} entering={entering} style={styles.grid}>
+          <Animated.View key={view} entering={FadeIn.duration(160)} style={styles.grid}>
             {view === 'month' ? (
-              <MonthGrid year={anchor.getFullYear()} month={anchor.getMonth()} />
+              <MonthGrid anchor={anchor} onVisible={setAnchor} />
             ) : (
-              <TimeGrid days={view === 'week' ? week : [anchor]} scrollRef={weekScroll} />
+              <TimeGrid anchor={anchor} count={view === 'week' ? 7 : 1} scrollRef={weekScroll} onVisible={onVisible} />
             )}
           </Animated.View>
         </View>
