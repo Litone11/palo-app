@@ -24,7 +24,7 @@ import { TimeGrid } from './TimeGrid';
 
 export type CalendarView = 'day' | 'week' | 'month';
 
-type Pop = { kind: 'task'; id: string; anchor: Rect; fresh: boolean } | { kind: 'day'; day: Date; anchor: Rect };
+type Pop = { kind: 'task'; id: string; anchor: Rect; fresh: boolean; below?: boolean } | { kind: 'day'; day: Date; anchor: Rect };
 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 const monthShort = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -124,8 +124,8 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
   }, []);
   const openDay = useCallback((day: Date, rect: Rect) => setPop({ kind: 'day', day, anchor: rect }), []);
   const create = useCallback(
-    (day: Date, minutes: number | null, rect: Rect) => {
-      const task = store.addTask(whenAt(day, minutes));
+    (day: Date, minutes: number | null, rect: Rect, duration?: number) => {
+      const task = store.addTask({ ...whenAt(day, minutes), duration: minutes !== null ? (duration ?? null) : null });
       setPop({ kind: 'task', id: task.id, anchor: rect, fresh: true });
     },
     [store],
@@ -133,7 +133,11 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
   // O botão Nova tarefa e a tecla N: uma tarefa no dia escolhido, aberta junto ao botão.
   const addButton = useRef<ViewInstance>(null);
   const addOnSelected = useCallback(() => {
-    measure(addButton.current).then((r) => create(selected, null, r));
+    measure(addButton.current).then((r) => {
+      create(selected, null, r);
+      // Do botão, abre por baixo dele; nas tarefas, ao lado.
+      setPop((p) => p && p.kind === 'task' ? { ...p, below: true } : p);
+    });
   }, [create, selected]);
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -311,14 +315,14 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
         )}
       </View>
 
-      <Popover anchor={pop?.kind === 'task' && popTask ? pop.anchor : null} onClose={closePop} width={340}>
+      <Popover anchor={pop?.kind === 'task' && popTask ? pop.anchor : null} onClose={closePop} width={360} beside={!(pop?.kind === 'task' && pop.below)}>
         {popTask && (
           <View style={styles.editor}>
-            <EditorBody task={popTask} onClose={closePop} onTrash={() => { trash('tasks', popTask.id); setPop(null); }} />
+            <EditorBody schedule task={popTask} onClose={closePop} onTrash={() => { trash('tasks', popTask.id); setPop(null); }} />
           </View>
         )}
       </Popover>
-      <Popover anchor={pop?.kind === 'day' ? pop.anchor : null} onClose={closePop} width={280}>
+      <Popover anchor={pop?.kind === 'day' ? pop.anchor : null} onClose={closePop} width={280} beside>
         {pop?.kind === 'day' && <DayList day={pop.day} />}
       </Popover>
     </CalendarContext.Provider>

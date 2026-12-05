@@ -57,6 +57,8 @@ export type Task = {
   when_date: string | null;
   has_when_time: boolean;
   when_bucket: WhenBucket | null;
+  /** Quanto tempo leva, em minutos, nas tarefas com hora. Sem valor, meia hora. */
+  duration: number | null;
   /** Até quando tem de estar feita. Independente do "quando". */
   deadline: string | null;
   priority: Priority;

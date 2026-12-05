@@ -21,7 +21,8 @@ type Calendar = {
   openKey: string | null;
   openEntry: (entry: Entry, anchor: Rect) => void;
   openDay: (day: Date, anchor: Rect) => void;
-  create: (day: Date, minutes: number | null, anchor: Rect) => void;
+  /** Uma tarefa nova nesse dia (e hora, com a duração), aberta junto ao `anchor`. */
+  create: (day: Date, minutes: number | null, anchor: Rect, duration?: number) => void;
   drag: Drag | null;
   dragStart: (entry: Entry, x: number, y: number, rect: Rect) => void;
   dragMove: (x: number, y: number) => void;

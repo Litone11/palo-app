@@ -11,28 +11,37 @@ import { Icon, Text } from '@/ui';
 import { measure, rectNow, useCalendar, type Rect } from './context';
 import { clock, type Entry } from './model';
 
+/** Quantos píxeis do fundo de uma tarefa com hora a esticam em vez de a mover. */
+export const RESIZE_EDGE = 7;
+
 /**
  * Tocar abre, arrastar muda de dia (ou de hora). Só as tarefas se arrastam:
- * os prazos de notas e projetos levam à nota ou ao projeto.
+ * os prazos de notas e projetos levam à nota ou ao projeto. Com `onResize`,
+ * agarrar pelo fundo estica a tarefa: recebe quanto o rato desceu, e `done`
+ * ao largar.
  */
-export function useEntryGesture(entry: Entry) {
+export function useEntryGesture(entry: Entry, onResize?: (dy: number, done: boolean) => void) {
   const cal = useCalendar();
   const ref = useRef<ViewInstance>(null);
   const dragged = useRef(false);
   // O gesto lê sempre a versão mais recente: se os callbacks mudassem a meio de
   // um arrasto (o contexto muda a cada dia por onde passa), o gesto perdia-se.
-  const latest = useRef({ cal, entry });
+  const latest = useRef({ cal, entry, onResize });
   useLayoutEffect(() => {
-    latest.current = { cal, entry };
+    latest.current = { cal, entry, onResize };
   });
   // Onde se carregou: na web o gesto pode arrancar já longe, com o deslocamento a zero.
   const start = useRef({ x: 0, y: 0 });
+  const resizing = useRef(false);
   const [handlers] = useState(() => ({
     onBegin: (e: { absoluteX: number; absoluteY: number }) => {
       start.current = { x: e.absoluteX, y: e.absoluteY };
+      const r = latest.current.onResize ? rectNow(ref.current) : null;
+      resizing.current = !!r && e.absoluteY >= r.y + r.height - RESIZE_EDGE;
     },
     onActivate: (e: { absoluteX: number; absoluteY: number }) => {
       dragged.current = true;
+      if (resizing.current) return;
       const { cal: c, entry: en } = latest.current;
       const x = e.absoluteX;
       const y = e.absoluteY;
@@ -44,10 +53,15 @@ export function useEntryGesture(entry: Entry) {
       if (now) c.dragStart(en, x, y, moved(now));
       else measure(ref.current).then((rect) => dragged.current && c.dragStart(en, x, y, moved(rect)));
     },
-    onUpdate: (e: { absoluteX: number; absoluteY: number }) => latest.current.cal.dragMove(e.absoluteX, e.absoluteY),
-    onFinalize: () => {
+    onUpdate: (e: { absoluteX: number; absoluteY: number }) => {
+      if (resizing.current) latest.current.onResize?.(e.absoluteY - start.current.y, false);
+      else latest.current.cal.dragMove(e.absoluteX, e.absoluteY);
+    },
+    onFinalize: (e: { absoluteY: number }) => {
       if (!dragged.current) return;
-      latest.current.cal.dragEnd();
+      if (resizing.current) latest.current.onResize?.(e.absoluteY - start.current.y, true);
+      else latest.current.cal.dragEnd();
+      resizing.current = false;
       // O clique que vem com o largar não abre nada.
       setTimeout(() => {
         dragged.current = false;

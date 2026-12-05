@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 
@@ -17,6 +17,7 @@ import { useColors } from '@/theme/theme';
 import { Anchored, Field, Icon, IconButton, Menu, MenuItem, Pill, Separator, Sheet, Text, Touchable, useIsWide } from '@/ui';
 
 import { DatePicker } from './DatePicker';
+import { TimeField } from './TimeField';
 import { useFrame } from './editing';
 
 /**
@@ -344,7 +345,33 @@ function TaskCard({ task }: { task: Task }) {
   );
 }
 
-export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean }) {
+/**
+ * Quando, ao minuto, numa linha: o dia (que abre o "Quando") e a hora de
+ * início e de fim, que dá a duração. Aparece no editor do calendário.
+ */
+function Schedule({ task, update, dateButton }: { task: Task; update: (patch: Partial<Task>) => void; dateButton: ReactNode }) {
+  const d = new Date(task.when_date!);
+  const at = (m: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(m / 60), m % 60).toISOString();
+  const start = task.has_when_time ? d.getHours() * 60 + d.getMinutes() : null;
+  const span = task.duration ?? 30;
+  return (
+    <View style={styles.schedule}>
+      {dateButton}
+      {start === null ? (
+        <Pill icon="time-outline" label="Pôr hora" onPress={() => update({ when_date: at(9 * 60), has_when_time: true })} />
+      ) : (
+        <>
+          {/* Mudar o início leva a tarefa inteira; o fim muda a duração. */}
+          <TimeField label="Início" value={start} onChange={(m) => update({ when_date: at(m), has_when_time: true, duration: Math.min(span, 24 * 60 - m) })} />
+          <Text variant="meta" color="textTertiary">–</Text>
+          <TimeField label="Fim" value={Math.min(24 * 60, start + span)} from={start} onChange={(m) => update({ duration: m - start })} />
+        </>
+      )}
+    </View>
+  );
+}
+
+export function EditorBody({ task, onClose, onTrash, inline, schedule }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean; schedule?: boolean }) {
   const c = useColors();
   const store = useStore();
   const { linger } = useFrame();
@@ -359,6 +386,81 @@ export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onC
   const heading = headings.find((h) => h.id === task.heading_id);
   const steps = store.checklist_items.filter((s) => s.task_id === task.id).sort((a, b) => a.sort_order - b.sort_order);
   const label = whenLabel(task);
+  // No calendário, o dia e as horas ficam numa linha só, por cima dos outros.
+  const scheduled = !!schedule && !!task.when_date && !task.when_bucket;
+
+  // O "Quando": o botão muda (no calendário é só o dia), o menu é o mesmo.
+  const whenMenu = (trigger: (open: (e: GestureResponderEvent) => void) => ReactNode) => (
+    <Anchored width={300} trigger={trigger}>
+      {(close) => {
+        const set = (patch: Partial<Task>) => {
+          close();
+          update(patch);
+        };
+        return (
+          <>
+            <Menu>
+              <MenuItem icon="star-outline" label="Hoje" onPress={() => set(when.today())} />
+              <MenuItem icon="moon-outline" label="Esta noite" onPress={() => set(when.evening())} />
+              <MenuItem icon="sunny-outline" label="Amanhã" onPress={() => set(when.tomorrow())} />
+            </Menu>
+            <Separator />
+            <View style={{ padding: space[3] }}>
+              <DatePicker
+                value={whenDate}
+                onChange={(d) => {
+                  const keepTime = whenDate && task.has_when_time;
+                  set(keepTime ? { when_date: new Date(d.getFullYear(), d.getMonth(), d.getDate(), whenDate.getHours(), whenDate.getMinutes()).toISOString(), when_bucket: null } : when.on(d));
+                }}
+              />
+            </View>
+            {whenDate && scheduled && (
+              <>
+                <Separator />
+                <Menu>
+                  <MenuItem
+                    icon="sunny-outline"
+                    label="Dia todo, sem hora"
+                    checked={!task.has_when_time}
+                    onPress={() =>
+                      set(task.has_when_time ? { when_date: startOfDay(whenDate).toISOString(), has_when_time: false } : { when_date: new Date(whenDate.getFullYear(), whenDate.getMonth(), whenDate.getDate(), 9).toISOString(), has_when_time: true })
+                    }
+                  />
+                </Menu>
+              </>
+            )}
+            {whenDate && !scheduled && (
+              <>
+                <Separator />
+                <View style={[styles.pills, { padding: space[2], paddingLeft: space[3], gap: space[2] }]}>
+                  <Icon name="time-outline" size={15} color="textTertiary" />
+                  {task.has_when_time ? (
+                    <TimeField
+                      label="Hora"
+                      value={whenDate.getHours() * 60 + whenDate.getMinutes()}
+                      onChange={(m) => update({ when_date: new Date(whenDate.getFullYear(), whenDate.getMonth(), whenDate.getDate(), Math.floor(m / 60), m % 60).toISOString(), has_when_time: true })}
+                    />
+                  ) : (
+                    <Text variant="meta" color="textSecondary">Sem hora</Text>
+                  )}
+                  <View style={{ flex: 1 }} />
+                  <Pill
+                    label={task.has_when_time ? 'Tirar hora' : 'Pôr hora'}
+                    onPress={() => update(task.has_when_time ? { when_date: startOfDay(whenDate).toISOString(), has_when_time: false } : { when_date: new Date(whenDate.getFullYear(), whenDate.getMonth(), whenDate.getDate(), 9).toISOString(), has_when_time: true })}
+                  />
+                </View>
+              </>
+            )}
+            <Separator />
+            <Menu>
+              <MenuItem icon="archive-outline" label="Algum dia" checked={task.when_bucket === 'someday'} onPress={() => set(when.someday())} />
+              {label && <MenuItem icon="close-circle-outline" label="Tirar data" onPress={() => set(when.clear())} />}
+            </Menu>
+          </>
+        );
+      }}
+    </Anchored>
+  );
 
   const body = (
     <>
@@ -379,16 +481,21 @@ export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onC
 
       <Field bare value={task.notes} onChangeText={(notes) => update({ notes })} placeholder="Notas" multiline style={{ marginLeft: 30, minHeight: 44, color: c.textSecondary }} />
 
-      <View style={{ marginLeft: 22 }}>
+      {/* Os passos alinham com o título; o visto e o + ficam por baixo do visto da tarefa. */}
+      <View>
         {steps.map((s) => (
           <View key={s.id} style={styles.step}>
-            <Checkbox size={15} checked={s.is_done} onPress={() => store.updateChecklistItem(s.id, { is_done: !s.is_done })} />
+            <View style={styles.gutterIcon}>
+              <Checkbox size={15} checked={s.is_done} onPress={() => store.updateChecklistItem(s.id, { is_done: !s.is_done })} />
+            </View>
             <Field bare value={s.title} onChangeText={(title) => store.updateChecklistItem(s.id, { title })} style={[{ flex: 1 }, s.is_done && { color: c.textTertiary }]} />
             <IconButton icon="close" label="Tirar passo" size={14} color="textTertiary" onPress={() => store.deleteChecklistItem(s.id)} />
           </View>
         ))}
         <View style={styles.step}>
-          <Icon name="add" size={15} color="textTertiary" />
+          <View style={styles.gutterIcon}>
+            <Icon name="add" size={15} color="textTertiary" />
+          </View>
           <Field
             bare
             value={step}
@@ -405,63 +512,19 @@ export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onC
         </View>
       </View>
 
+      {scheduled && (
+        <>
+          <Separator />
+          <Schedule task={task} update={update} dateButton={whenMenu((open) => <Pill icon="calendar-outline" label={formatDue(task.when_date!, false)} active onPress={open} />)} />
+        </>
+      )}
+
       <Separator />
 
       <View style={styles.pills}>
-        <Anchored
-          width={300}
-          trigger={(open) => (
-            <Pill icon={task.when_bucket === 'someday' ? 'archive-outline' : task.when_bucket === 'evening' ? 'moon-outline' : 'calendar-outline'} label={label ?? 'Quando'} active={!!label} onPress={open} />
-          )}>
-          {(close) => {
-            const set = (patch: Partial<Task>) => {
-              close();
-              update(patch);
-            };
-            return (
-              <>
-                <Menu>
-                  <MenuItem icon="star-outline" label="Hoje" onPress={() => set(when.today())} />
-                  <MenuItem icon="moon-outline" label="Esta noite" onPress={() => set(when.evening())} />
-                  <MenuItem icon="sunny-outline" label="Amanhã" onPress={() => set(when.tomorrow())} />
-                </Menu>
-                <Separator />
-                <View style={{ padding: space[3] }}>
-                  <DatePicker
-                    value={whenDate}
-                    onChange={(d) => {
-                      const keepTime = whenDate && task.has_when_time;
-                      set(keepTime ? { when_date: new Date(d.getFullYear(), d.getMonth(), d.getDate(), whenDate.getHours(), whenDate.getMinutes()).toISOString(), when_bucket: null } : when.on(d));
-                    }}
-                  />
-                </View>
-                {whenDate && (
-                  <>
-                    <Separator />
-                    <View style={[styles.pills, { padding: space[2] }]}>
-                      {[null, 9, 13, 18].map((h) => (
-                        <Pill
-                          key={String(h)}
-                          label={h === null ? 'Sem hora' : `${h}:00`}
-                          active={h === null ? !task.has_when_time : task.has_when_time && whenDate.getHours() === h && whenDate.getMinutes() === 0}
-                          onPress={() => {
-                            const d = h === null ? startOfDay(whenDate) : new Date(whenDate.getFullYear(), whenDate.getMonth(), whenDate.getDate(), h);
-                            update({ when_date: d.toISOString(), has_when_time: h !== null });
-                          }}
-                        />
-                      ))}
-                    </View>
-                  </>
-                )}
-                <Separator />
-                <Menu>
-                  <MenuItem icon="archive-outline" label="Algum dia" checked={task.when_bucket === 'someday'} onPress={() => set(when.someday())} />
-                  {label && <MenuItem icon="close-circle-outline" label="Tirar data" onPress={() => set(when.clear())} />}
-                </Menu>
-              </>
-            );
-          }}
-        </Anchored>
+        {!scheduled && whenMenu((open) => (
+          <Pill icon={task.when_bucket === 'someday' ? 'archive-outline' : task.when_bucket === 'evening' ? 'moon-outline' : 'calendar-outline'} label={label ?? 'Quando'} active={!!label} onPress={open} />
+        ))}
 
         <Anchored width={300} trigger={(open) => <Pill icon="flag-outline" label={task.deadline ? deadlineLabel(task.deadline) : 'Prazo'} active={!!task.deadline} onPress={open} />}>
           {(close) => (
@@ -532,8 +595,9 @@ export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onC
           )}
         </Anchored>
 
-        <View style={{ flex: 1 }} />
-        <IconButton icon="trash-outline" label="Apagar" color="textTertiary" onPress={onTrash} />
+        <View style={{ marginLeft: 'auto' }}>
+          <IconButton icon="trash-outline" label="Apagar" color="textTertiary" onPress={onTrash} />
+        </View>
       </View>
     </>
   );
@@ -561,7 +625,9 @@ const styles = StyleSheet.create({
   editor: { padding: space[5], gap: space[3] },
   card: { marginVertical: space[3], marginHorizontal: -space[2], borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   editorHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3] },
-  step: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 32, paddingLeft: 8 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 32 },
+  gutterIcon: { width: 18, alignItems: 'center' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2 },
+  schedule: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 44 },
 });
 

@@ -49,14 +49,14 @@ export function demoData(): Data {
   const [design, conteudo] = headings;
 
   const task = (title: string, extra: Partial<Task> = {}): Task => ({
-    id: id(), title, notes: '', when_date: null, has_when_time: false, when_bucket: null, deadline: null, priority: 4,
+    id: id(), title, notes: '', when_date: null, has_when_time: false, when_bucket: null, duration: null, deadline: null, priority: 4,
     is_completed: false, completed_at: null, sort_order: 0, recurrence: null, folder_id: null, heading_id: null, note_id: null,
     created_at: stamp, updated_at: stamp, deleted_at: null, ...extra,
   });
   const tasks: Task[] = [
     task('Ligar ao senhorio sobre a caução', { when_date: iso(today), folder_id: mudanca.id, priority: 1 }),
     task('Rever o orçamento da transportadora', { when_date: iso(today), folder_id: mudanca.id, notes: 'Comparar com a segunda proposta.' }),
-    task('Responder ao email da Ana', { when_date: iso(new Date(today.getFullYear(), today.getMonth(), today.getDate(), 15)), has_when_time: true }),
+    task('Responder ao email da Ana', { when_date: iso(new Date(today.getFullYear(), today.getMonth(), today.getDate(), 15)), has_when_time: true, duration: 45 }),
     task('Ir ao ginásio', { when_date: iso(today), recurrence: { kind: 'weekdays' } }),
     task('Ler um capítulo', { when_date: iso(today), when_bucket: 'evening' }),
     task('Enviar faturas de novembro', { deadline: iso(addDays(today, -2)), folder_id: trabalho.id }),
@@ -64,7 +64,7 @@ export function demoData(): Data {
     task('Escolher tipografia', { when_date: iso(addDays(today, 3)), folder_id: site.id, heading_id: design.id }),
     task('Escrever textos da secção Sobre', { folder_id: site.id, heading_id: conteudo.id }),
     task('Pedir fotografias à equipa', { folder_id: site.id, heading_id: conteudo.id }),
-    task('Reunião com o cliente', { when_date: iso(new Date(addDays(today, 2).setHours(10))), has_when_time: true, folder_id: site.id }),
+    task('Reunião com o cliente', { when_date: iso(new Date(addDays(today, 2).setHours(10))), has_when_time: true, duration: 90, folder_id: site.id }),
     task('Pedir orçamentos de caixas', { folder_id: mudanca.id, is_completed: true, completed_at: stamp }),
     task('Ver voos para os Açores', { folder_id: ferias.id, when_date: iso(addDays(today, 6)) }),
     task('Aprender a fazer pão', { when_bucket: 'someday' }),

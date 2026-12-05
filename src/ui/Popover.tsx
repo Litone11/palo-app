@@ -56,8 +56,10 @@ const EXIT_MS = 120;
 /**
  * Um painel pequeno que nasce do botão que o abriu: escolher "Quando", uma
  * pasta, uma cor. No telemóvel não há onde o pendurar, e vira uma folha.
+ * Com `beside`, abre ao lado (à direita, ou à esquerda se não couber), como
+ * os eventos num calendário: assim não tapa o que está por cima e por baixo.
  */
-export function Popover({ anchor, onClose, children, width = 280 }: { anchor: Rect | null; onClose: () => void; children: ReactNode; width?: number }) {
+export function Popover({ anchor, onClose, children, width = 280, beside }: { anchor: Rect | null; onClose: () => void; children: ReactNode; width?: number; beside?: boolean }) {
   const c = useColors();
   const window = useWindowDimensions();
   const wide = window.width >= layout.wideBreakpoint;
@@ -88,18 +90,24 @@ export function Popover({ anchor, onClose, children, width = 280 }: { anchor: Re
   const margin = space[2];
   const below = shown ? shown.y + shown.height + 6 : 0;
   const above = !!shown && measured && below + height > window.height - margin;
-  // Desliza sempre a partir do botão, esteja por baixo ou por cima dele.
-  const from = above ? 4 : -4;
+  const toRight = !!shown && shown.x + shown.width + 8 + width <= window.width - margin;
+  // Desliza sempre a partir do botão, esteja onde estiver.
+  const fromX = beside ? (toRight ? -6 : 6) : 0;
+  const fromY = beside ? 0 : above ? 4 : -4;
   const style = useAnimatedStyle(() => {
     const p = progress.get();
-    return { opacity: p, transform: [{ translateY: (1 - p) * from }, { scale: 0.97 + 0.03 * p }] };
-  }, [from]);
+    return { opacity: p, transform: [{ translateX: (1 - p) * fromX }, { translateY: (1 - p) * fromY }, { scale: 0.97 + 0.03 * p }] };
+  }, [fromX, fromY]);
 
   if (!wide) return <Sheet open={anchor !== null} onClose={onClose}>{children}</Sheet>;
   if (!shown) return null;
 
-  const left = Math.min(Math.max(margin, shown.x), window.width - width - margin);
-  const top = above ? Math.max(margin, shown.y - height - 6) : below;
+  const left = beside
+    ? toRight ? shown.x + shown.width + 8 : Math.max(margin, shown.x - width - 8)
+    : Math.min(Math.max(margin, shown.x), window.width - width - margin);
+  const top = beside
+    ? Math.min(Math.max(margin, shown.y - 12), window.height - height - margin)
+    : above ? Math.max(margin, shown.y - height - 6) : below;
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose}>

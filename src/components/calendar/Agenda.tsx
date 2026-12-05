@@ -10,7 +10,7 @@ import { Icon, IconButton, Text } from '@/ui';
 
 import { Ring } from './Chip';
 import { measure, useCalendar } from './context';
-import { clock, useCalendarDays, type Entry } from './model';
+import { clock, DEFAULT_SPAN, useCalendarDays, type Entry } from './model';
 
 const letters = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 const weekdayLong = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -92,7 +92,7 @@ export function Agenda({ month, onMonth, onPick }: { month: Date; onMonth: (n: n
         <View style={styles.empty}>
           <Icon name="sunny-outline" size={20} color="textQuaternary" />
           <Text variant="meta" color="textTertiary">Nada marcado.</Text>
-          <Text variant="meta" color="textQuaternary" style={{ textAlign: 'center' }}>Carrega em Nova tarefa, num espaço das horas ou no + de um dia.</Text>
+          <Text variant="meta" color="textQuaternary" style={{ textAlign: 'center' }}>Arrasta nas horas da semana ou do dia para marcar uma tarefa com duração.</Text>
         </View>
       ) : (
         <View style={{ gap: 1 }}>
@@ -119,9 +119,17 @@ function AgendaRow({ entry }: { entry: Entry }) {
       accessibilityRole="button"
       accessibilityLabel={entry.title || 'Nova tarefa'}
       style={(state) => [styles.row, smooth, { backgroundColor: active ? c.selected : (state as { hovered?: boolean }).hovered ? c.hover : 'transparent' }]}>
-      <Text variant="meta" color={entry.minutes !== undefined ? 'textSecondary' : 'textQuaternary'} style={[styles.rowTime, tabular]}>
-        {entry.minutes !== undefined ? clock(entry.minutes) : ''}
-      </Text>
+      {/* A hora de início e a de fim; sem hora, é do dia todo. */}
+      <View style={styles.rowTime}>
+        {entry.minutes !== undefined ? (
+          <>
+            <Text variant="meta" color="textSecondary" style={[styles.rowClock, tabular]}>{clock(entry.minutes)}</Text>
+            <Text variant="meta" color="textTertiary" style={[styles.rowClock, tabular]}>{clock(Math.min(24 * 60, entry.minutes + (entry.span ?? DEFAULT_SPAN)))}</Text>
+          </>
+        ) : (
+          <Text variant="meta" color="textTertiary" numberOfLines={1} style={[styles.rowClock, { fontSize: 11 }]}>{entry.kind === 'deadline' ? 'prazo' : 'dia todo'}</Text>
+        )}
+      </View>
       <View style={[styles.rowBar, { backgroundColor: entry.done ? c.separator : entry.overdue ? c.danger : entry.minutes !== undefined ? c.text : c.border }]} />
       <View style={{ paddingTop: 3 }}>
         {entry.kind === 'deadline' ? <Icon name="flag-outline" size={11} color={entry.overdue ? 'danger' : 'textSecondary'} /> : <Ring entry={entry} />}
@@ -150,7 +158,8 @@ const styles = StyleSheet.create({
   dayHead: { gap: 2, marginBottom: space[3] },
   empty: { alignItems: 'center', gap: 6, paddingVertical: space[6], paddingHorizontal: space[4] },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 7, paddingHorizontal: 6, borderRadius: radius.sm, marginHorizontal: -6 },
-  rowTime: { width: 38, fontSize: 12, lineHeight: 18 },
+  rowTime: { width: 48 },
+  rowClock: { fontSize: 12, lineHeight: 18 },
   rowBar: { width: 2, alignSelf: 'stretch', borderRadius: 1 },
   rowTitle: { fontSize: 14, lineHeight: 18 },
   rowMeta: { fontSize: 12, lineHeight: 16 },
