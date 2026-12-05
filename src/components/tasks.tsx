@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 
@@ -22,10 +22,10 @@ import { useFrame } from './editing';
  * O visto: um círculo fino, que a prioridade pinta. Ao marcar, encolhe e
  * volta com uma mola curta, e o visto aparece a crescer.
  */
-export function Checkbox({ checked, priority = 4, onPress, size = 18 }: { checked: boolean; priority?: Priority; onPress: () => void; size?: number }) {
+export function Checkbox({ checked, priority = 4, onPress, size = 18, label }: { checked: boolean; priority?: Priority; onPress: () => void; size?: number; label?: string }) {
   const c = useColors();
   const scale = useSharedValue(1);
-  const ring = priority === 1 ? c.danger : priority === 2 ? c.warning : priority === 3 ? c.accent : c.textQuaternary;
+  const ring = priority === 1 ? c.danger : priority === 2 ? c.warning : priority === 3 ? c.accent : c.control;
   const bounce = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (
     <Pressable
@@ -38,6 +38,7 @@ export function Checkbox({ checked, priority = 4, onPress, size = 18 }: { checke
       }}
       hitSlop={12}
       accessibilityRole="checkbox"
+      accessibilityLabel={label}
       accessibilityState={{ checked }}>
       <Animated.View style={[styles.check, { width: size, height: size, borderRadius: size / 2, borderColor: checked ? c.accent : ring, backgroundColor: checked ? c.accent : 'transparent' }, bounce]}>
         {checked && (
@@ -61,28 +62,87 @@ export type RowContext = 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' 
  * Uma tarefa numa lista. Sem bordas nem caixas: o visto, o título, e à
  * direita só o que ajuda a decidir.
  */
-export function TaskRow({ task, context, selected, onPress }: { task: Task; context: RowContext; selected?: boolean; onPress: (e: GestureResponderEvent) => void }) {
+const spokenDeadline = (label: string) => (/^prazo/i.test(label) ? label.toLowerCase() : `prazo ${label.toLowerCase()}`);
+
+/** O que uma linha faz quando se lhe toca. Um só objeto, estável, partilhado pelas linhas de uma secção. */
+export type RowHandlers = {
+  press: (task: Task, e: GestureResponderEvent) => void;
+  toggle: (task: Task) => void;
+  action: (task: Task, name: string) => void;
+};
+
+/**
+ * Uma tarefa numa lista. Sem bordas nem caixas: o visto, o título, e à
+ * direita só o que ajuda a decidir.
+ *
+ * Não lê a store nem o contexto do ecrã: recebe já calculado o que mostra,
+ * para que uma mudança numa tarefa só volte a desenhar essa linha — uma lista
+ * de 500 tarefas não se pode redesenhar inteira a cada visto.
+ */
+export const TaskRow = memo(function TaskRow({
+  task,
+  context,
+  wide,
+  selected,
+  editing,
+  folderName,
+  stepsDone,
+  stepsTotal,
+  handlers,
+}: {
+  task: Task;
+  context: RowContext;
+  wide: boolean;
+  selected: boolean;
+  editing: boolean;
+  /** O projeto ou área da tarefa, quando não é a própria lista. */
+  folderName?: string;
+  stepsDone: number;
+  stepsTotal: number;
+  handlers: RowHandlers;
+}) {
   const c = useColors();
-  const { toggleTask, folders, checklist_items } = useStore();
-  const { editing, linger } = useFrame();
-  const wide = useIsWide();
-  const folder = context !== 'folder' && wide && task.folder_id ? folders.find((f) => f.id === task.folder_id) : undefined;
-  const steps = checklist_items.filter((s) => s.task_id === task.id);
   const today = isToday(task);
   // Em "Qualquer altura" e nas pastas, uma estrela diz "isto é para hoje".
   const showStar = today && (context === 'anytime' || context === 'folder' || context === 'note');
   const showWhen = !!task.when_date && !today && !task.is_completed && context !== 'upcoming' && context !== 'logbook';
-  const toggle = () => {
-    if (!task.is_completed) linger(task.id);
-    toggleTask(task);
-  };
+  const folder = wide ? folderName : undefined;
+  const urgent = !!task.deadline && (isOverdue(task) || sameDay(new Date(task.deadline), new Date()));
 
   // Nos ecrãs largos a tarefa abre no sítio, como um cartão no meio da lista.
-  if (wide && editing?.id === task.id) return <TaskCard task={task} />;
+  if (wide && editing) return <TaskCard task={task} />;
+
+  // O que se vê, dito por extenso para o leitor de ecrã; os gestos de deslizar
+  // passam a ações que se escolhem com o rotor.
+  const spoken = [
+    task.title || 'Nova tarefa',
+    task.is_completed ? 'concluída' : null,
+    today && !task.is_completed ? (task.when_bucket === 'evening' ? 'esta noite' : 'hoje') : null,
+    showWhen ? formatDue(task.when_date!, task.has_when_time) : null,
+    task.deadline && !task.is_completed ? spokenDeadline(deadlineLabel(task.deadline)) : null,
+    folderName ?? null,
+    stepsTotal ? `${stepsDone} de ${stepsTotal} passos` : null,
+    task.notes ? 'com notas' : null,
+    task.recurrence ? 'repete' : null,
+  ].filter(Boolean).join(', ');
 
   return (
-    <Touchable onPress={onPress} selected={selected} style={styles.row} accessibilityRole="button" accessibilityLabel={task.title}>
-      <Checkbox checked={task.is_completed} priority={task.priority} onPress={toggle} />
+    <Touchable
+      onPress={(e) => handlers.press(task, e)}
+      selected={selected}
+      style={styles.row}
+      accessibilityRole="button"
+      accessibilityLabel={spoken}
+      accessibilityHint="Abre a tarefa"
+      accessibilityState={{ selected }}
+      accessibilityActions={[
+        { name: 'complete', label: task.is_completed ? 'Reabrir' : 'Concluir' },
+        { name: 'when', label: 'Quando…' },
+        { name: 'move', label: 'Mover…' },
+        { name: 'trash', label: 'Apagar' },
+      ]}
+      onAccessibilityAction={(e) => handlers.action(task, e.nativeEvent.actionName)}>
+      <Checkbox checked={task.is_completed} priority={task.priority} onPress={() => handlers.toggle(task)} label={task.title || 'Nova tarefa'} />
       <View style={styles.rowBody}>
         {showStar && <Icon name={task.when_bucket === 'evening' ? 'moon' : 'star'} size={13} tint={task.when_bucket === 'evening' ? c.evening : c.today} />}
         <Text
@@ -94,11 +154,11 @@ export function TaskRow({ task, context, selected, onPress }: { task: Task; cont
         </Text>
         <View style={styles.rowMeta}>
           {task.notes ? <Icon name="document-text-outline" size={13} color="textTertiary" /> : null}
-          {steps.length > 0 && (
-            <Text variant="meta" color="textTertiary" style={tabular}>{steps.filter((s) => s.is_done).length}/{steps.length}</Text>
+          {stepsTotal > 0 && (
+            <Text variant="meta" color="textTertiary" style={tabular}>{stepsDone}/{stepsTotal}</Text>
           )}
           {task.recurrence && <Icon name="repeat" size={13} color="textTertiary" />}
-          {folder && <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1 }}>{folder.name}</Text>}
+          {folder ? <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1 }}>{folder}</Text> : null}
           {showWhen && (
             <Text variant="meta" color="textTertiary" numberOfLines={1} style={[tabular, { flexShrink: 0 }]}>{formatDue(task.when_date!, task.has_when_time)}</Text>
           )}
@@ -107,8 +167,8 @@ export function TaskRow({ task, context, selected, onPress }: { task: Task; cont
           )}
           {task.deadline && !task.is_completed && (
             <View style={styles.deadline}>
-              <Icon name="flag" size={12} color={isOverdue(task) || sameDay(new Date(task.deadline), new Date()) ? 'danger' : 'textTertiary'} />
-              <Text variant="meta" color={isOverdue(task) || sameDay(new Date(task.deadline), new Date()) ? 'danger' : 'textTertiary'} numberOfLines={1} style={tabular}>
+              <Icon name="flag" size={12} color={urgent ? 'danger' : 'textTertiary'} />
+              <Text variant="meta" color={urgent ? 'danger' : 'textTertiary'} numberOfLines={1} style={tabular}>
                 {deadlineLabel(task.deadline)}
               </Text>
             </View>
@@ -117,7 +177,7 @@ export function TaskRow({ task, context, selected, onPress }: { task: Task; cont
       </View>
     </Touchable>
   );
-}
+});
 
 /**
  * "Nova tarefa", escrita em linguagem natural. Os `defaults` dizem onde ela
@@ -154,7 +214,7 @@ export function QuickAdd({ defaults = {}, placeholder }: { defaults?: Partial<Ta
 
   return (
     <View style={styles.row} {...webData({ quickadd: '1' })}>
-      <View style={[styles.addRing, { borderColor: focused ? c.accent : c.textQuaternary }]}>
+      <View style={[styles.addRing, { borderColor: focused ? c.accent : c.control }]}>
         <Icon name="add" size={13} color={focused ? 'accentText' : 'textTertiary'} />
       </View>
       <Field

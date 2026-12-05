@@ -73,11 +73,17 @@ export function MonthView() {
             ...items.map((t) => ({ key: t.id, label: t.title, color: folders.find((f) => f.id === t.folder_id)?.color_hex ?? c.accent, done: t.is_completed })),
           ];
           return (
-            <Pressable key={d.toISOString()} onPress={() => setSelected(d)} style={[styles.cell, { height: wide ? 108 : 54, borderTopColor: c.separator }]}>
+            <Pressable
+              key={d.toISOString()}
+              onPress={() => setSelected(d)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSel }}
+              accessibilityLabel={`${formatDue(d.toISOString(), false)}${entries.length ? `, ${entries.length} ${entries.length === 1 ? 'coisa' : 'coisas'}` : ''}`}
+              style={[styles.cell, { height: wide ? 108 : 54, borderTopColor: c.separator }]}>
               {({ hovered }: { pressed: boolean; hovered?: boolean }) => (
                 <View style={[styles.cellInner, isSel ? { backgroundColor: c.selected } : hovered ? { backgroundColor: c.hover } : null]}>
-                  <View style={[styles.num, isToday && { backgroundColor: c.danger }]}>
-                    <Text variant="meta" color={isToday ? 'onAccent' : outside ? 'textQuaternary' : 'textSecondary'} style={[tabular, isToday && { fontWeight: '600' }]}>{d.getDate()}</Text>
+                  <View style={[styles.num, isToday && { backgroundColor: c.dangerFill }]}>
+                    <Text variant="meta" color={isToday ? 'onAccent' : outside ? 'textQuaternary' : 'textSecondary'} maxFontSizeMultiplier={1.3} style={[tabular, isToday && { fontWeight: '600' }]}>{d.getDate()}</Text>
                   </View>
                   {wide ? (
                     <View style={{ gap: 2, width: '100%' }}>

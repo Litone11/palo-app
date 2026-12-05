@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -30,6 +30,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback<Show>((message, action) => {
     counter.current += 1;
     setToast({ id: counter.current, message, action });
+    AccessibilityInfo.announceForAccessibility(action ? `${message}. ${action.label} disponível.` : message);
   }, []);
 
   // ⌘Z (Ctrl+Z no Windows) faz o mesmo que tocar em "Desfazer", enquanto a
@@ -63,7 +64,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <View pointerEvents="box-none" style={[styles.host, { bottom: insets.bottom + (Platform.OS === 'web' ? space[6] : 88) }]}>
         {toast && (
-          <Animated.View key={toast.id} entering={FadeInDown.springify().damping(24)} exiting={FadeOutDown.duration(160)} style={[styles.toast, { backgroundColor: c.dark ? c.raised : '#1F1F23', ...elevation(3, c) }]}>
+          <Animated.View key={toast.id} entering={FadeInDown.springify().damping(24)} exiting={FadeOutDown.duration(160)} accessibilityLiveRegion="polite" style={[styles.toast, { backgroundColor: c.dark ? c.raised : '#1F1F23', ...elevation(3, c) }]}>
             <Text variant="control" style={{ color: '#F4F4F5' }}>{toast.message}</Text>
             {toast.action && (
               <Pressable
@@ -71,7 +72,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   toast.action!.onPress();
                   setToast(null);
                 }}
-                hitSlop={8}>
+                hitSlop={8}
+                accessibilityRole="button">
                 <Text variant="control" style={{ color: '#9DAEF8' }}>{toast.action.label}</Text>
               </Pressable>
             )}

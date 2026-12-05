@@ -201,12 +201,14 @@ export function NavLink({ nav, active, large }: { nav: Nav; active: boolean; lar
       onPress={() => router.navigate(nav.href as never)}
       selected={active || hovered}
       style={[styles.link, large && styles.linkLarge, hovered && { backgroundColor: c.accentSoft }]}
-      accessibilityLabel={nav.label}
+      accessibilityRole="link"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={[nav.label, nav.alert ? `${nav.alert} com prazo ultrapassado` : null, nav.count ? `${nav.count}` : null].filter(Boolean).join(', ')}
       {...(nav.drop ? webData({ drop: nav.drop }) : {})}>
       <Icon name={nav.icon} size={large ? 20 : 17} tint={nav.tint} />
       <Text variant="row" style={[{ flex: 1 }, large && { fontSize: 17 }]}>{nav.label}</Text>
       {nav.alert ? (
-        <View style={[styles.badge, { backgroundColor: c.danger }]}>
+        <View style={[styles.badge, { backgroundColor: c.dangerFill }]}>
           <Text variant="meta" color="onAccent" style={[tabular, { fontSize: 11, fontWeight: '600' }]}>{nav.alert}</Text>
         </View>
       ) : null}
@@ -227,6 +229,9 @@ export function ProjectLink({ folder, active, large }: { folder: Folder; active:
       onPress={() => router.navigate(`/folder/${folder.id}`)}
       selected={active || hovered}
       style={[styles.link, large && styles.linkLarge, hovered && { backgroundColor: c.accentSoft }]}
+      accessibilityRole="link"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={`${folder.name || 'Novo projeto'}, ${Math.round(p.ratio * 100)}% feito${open ? `, ${open} por fazer` : ''}`}
       {...webData({ drop: `folder:${folder.id}` })}>
       <View style={{ width: large ? 20 : 17, alignItems: 'center' }}>
         <ProgressPie value={p.ratio} color={folder.color_hex} size={large ? 16 : 14} />

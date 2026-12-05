@@ -55,7 +55,7 @@ export function Page({
   const header = (
     <View style={[column, { paddingTop: wide ? space[12] : insets.top + space[4], paddingBottom: space[6] }]}>
       {backTo && (
-        <Touchable onPress={backTo.onPress} rounded={6} style={styles.back} accessibilityRole="button">
+        <Touchable onPress={backTo.onPress} rounded={6} style={styles.back} accessibilityRole="button" accessibilityLabel={`Voltar a ${backTo.label}`}>
           <Icon name="chevron-back" size={20} color="accentText" />
           <Text variant="control" color="accentText">{backTo.label}</Text>
         </Touchable>
@@ -65,7 +65,7 @@ export function Page({
         {editTitle ? (
           <Field bare variant="largeTitle" value={title} onChangeText={editTitle.onChange} placeholder={editTitle.placeholder} autoFocus={editTitle.autoFocus} style={{ flex: 1 }} />
         ) : (
-          <Text variant="largeTitle" numberOfLines={2} style={{ flex: 1 }}>{title}</Text>
+          <Text variant="largeTitle" numberOfLines={2} style={{ flex: 1 }} accessibilityRole="header">{title}</Text>
         )}
         {actions ? <View style={styles.actions}>{actions}</View> : null}
       </View>
@@ -109,7 +109,7 @@ export function SectionHeader({ title, trailing, color = 'text', style }: { titl
   return (
     <View style={[{ marginTop: space[8], marginBottom: space[1] }, style]}>
       <View style={styles.sectionRow}>
-        <Text variant="headline" color={color} style={{ flex: 1 }} numberOfLines={1}>{title}</Text>
+        <Text variant="headline" color={color} style={{ flex: 1 }} numberOfLines={1} accessibilityRole="header">{title}</Text>
         {trailing}
       </View>
       <Separator />

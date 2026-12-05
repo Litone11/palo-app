@@ -169,7 +169,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
               </View>
             ) : b.kind === 'check' ? (
               <View style={[styles.gutter, gutter]}>
-                <Checkbox checked={done} onPress={() => toggle(i)} />
+                <Checkbox checked={done} onPress={() => toggle(i)} label={b.text || 'Tarefa da nota'} />
               </View>
             ) : b.kind === 'quote' ? (
               <View style={[styles.quote, { backgroundColor: c.textQuaternary }]} />

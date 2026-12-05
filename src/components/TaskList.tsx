@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { memo, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, useCompetingGestures, useLongPressGesture, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -14,11 +14,17 @@ import { useColors } from '@/theme/theme';
 import { Icon, SectionHeader, Text, useIsWide } from '@/ui';
 
 import { useFrame, type DropTarget } from './editing';
-import { TaskRow, type RowContext } from './tasks';
+import { TaskRow, type RowContext, type RowHandlers } from './tasks';
 
 // As linhas que mudam de sítio deslizam; as que saem desvanecem-se.
 const move = LinearTransition.springify().damping(spring.standard.damping).stiffness(spring.standard.stiffness).mass(spring.standard.mass);
 const leave = FadeOut.duration(200);
+
+/**
+ * Acima disto as linhas deixam de deslizar quando outra sai: animar a posição
+ * de centenas de linhas custa mais do que o que se ganha em vê-las mexer.
+ */
+const ANIMATE_LIMIT = 60;
 
 
 /** O alvo da sidebar por baixo do ponteiro, durante um arrasto (só na web). */
@@ -65,6 +71,7 @@ export function TaskSection({
   const swallowPress = useRef(false);
   const ids = tasks.map((t) => t.id);
   const canReorder = wide && context !== 'logbook' && context !== 'upcoming';
+  const small = tasks.length <= ANIMATE_LIMIT;
 
   const press = (task: Task, e: GestureResponderEvent) => {
     if (swallowPress.current) {
@@ -134,46 +141,94 @@ export function TaskSection({
     return 0;
   };
 
+  // As linhas recebem um só objeto de ações, que nunca muda; por baixo chama
+  // sempre a versão mais recente das funções desta secção. Assim uma linha só
+  // se redesenha quando muda o que ela mostra.
+  const current: SectionHandlers = {
+    press,
+    toggle: (task) => {
+      if (!task.is_completed) frame.linger(task.id);
+      store.toggleTask(task);
+    },
+    action: (task, name) => {
+      if (name === 'complete') current.toggle(task);
+      else if (name === 'when' || name === 'move') frame.openMenu({ ids: [task.id], at: null, mode: name });
+      else if (name === 'trash') actions.trash([task.id]);
+    },
+    layout: (id, e) => layouts.current.set(id, { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }),
+    dragStart: (id) => {
+      const from = ids.indexOf(id);
+      setDrag({ id, from, target: from, h: layouts.current.get(id)?.h ?? 40 });
+    },
+    dragMove: (id, dy, x, y) => {
+      const target = targetFor(id, dy);
+      if (drag && target !== drag.target) setDrag({ ...drag, target });
+      else if (!drag) setDrag({ id, from: ids.indexOf(id), target, h: layouts.current.get(id)?.h ?? 40 });
+      frame.setDropHover(dropTargetAt(x, y));
+    },
+    dragEnd: (id) => drop(id),
+    longPress: (id) => {
+      swallowPress.current = true;
+      haptic('select');
+      frame.select([...new Set([...frame.selection, id])], { selecting: true });
+    },
+    swipe: (id, dir) => {
+      if (dir === 'left') actions.trash([id]);
+      else {
+        frame.select([id]);
+        frame.openMenu({ ids: [id], at: null, mode: 'when' });
+      }
+    },
+  };
+  const latest = useRef(current);
+  useLayoutEffect(() => {
+    latest.current = current;
+  });
+  const [handlers] = useState<SectionHandlers>(() => ({
+    press: (t, e) => latest.current.press(t, e),
+    toggle: (t) => latest.current.toggle(t),
+    action: (t, n) => latest.current.action(t, n),
+    layout: (id, e) => latest.current.layout(id, e),
+    dragStart: (id) => latest.current.dragStart(id),
+    dragMove: (id, dy, x, y) => latest.current.dragMove(id, dy, x, y),
+    dragEnd: (id) => latest.current.dragEnd(id),
+    longPress: (id) => latest.current.longPress(id),
+    swipe: (id, dir) => latest.current.swipe(id, dir),
+  }));
+
+  // O que cada linha mostra e não está na tarefa: o nome da pasta e os passos.
+  const folderNames = new Map(store.folders.map((f) => [f.id, f.name]));
+  const steps = new Map<string, { done: number; total: number }>();
+  for (const item of store.checklist_items) {
+    const n = steps.get(item.task_id) ?? { done: 0, total: 0 };
+    n.total += 1;
+    if (item.is_done) n.done += 1;
+    steps.set(item.task_id, n);
+  }
+
   return (
-    <Animated.View layout={drag || settling ? undefined : move}>
+    <Animated.View layout={small && !drag && !settling ? move : undefined}>
       {title ? <SectionHeader title={title} trailing={trailing} style={first ? { marginTop: 0 } : undefined} /> : null}
       {tasks.map((t, i) => (
-        <GestureRow
+        <TaskItem
           key={t.id}
           task={t}
-          data={webData({ taskId: t.id, section })}
+          context={context}
+          section={section}
           wide={wide}
           canDrag={canReorder}
+          selected={frame.selection.includes(t.id)}
+          editing={frame.editing?.id === t.id}
           active={drag?.id === t.id}
           offset={shift(i, drag?.h ?? 0)}
           animate={!!drag}
-          layout={drag || settling ? undefined : move}
-          onLayout={(e) => layouts.current.set(t.id, { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height })}
-          onDragStart={() => {
-            const from = ids.indexOf(t.id);
-            setDrag({ id: t.id, from, target: from, h: layouts.current.get(t.id)?.h ?? 40 });
-          }}
-          onDragMove={(dy, x, y) => {
-            const target = targetFor(t.id, dy);
-            if (drag && target !== drag.target) setDrag({ ...drag, target });
-            else if (!drag) setDrag({ id: t.id, from: i, target, h: layouts.current.get(t.id)?.h ?? 40 });
-            frame.setDropHover(dropTargetAt(x, y));
-          }}
-          onDragEnd={() => drop(t.id)}
-          onLongPress={() => {
-            swallowPress.current = true;
-            haptic('select');
-            frame.select([...new Set([...frame.selection, t.id])], { selecting: true });
-          }}
-          onSwipe={(dir) => {
-            if (dir === 'left') actions.trash([t.id]);
-            else {
-              frame.select([t.id]);
-              frame.openMenu({ ids: [t.id], at: null, mode: 'when' });
-            }
-          }}>
-          <TaskRow task={t} context={context} selected={frame.selection.includes(t.id)} onPress={(e) => press(t, e)} />
-        </GestureRow>
+          animateLayout={small && !drag && !settling}
+          leaving={frame.kept.has(t.id)}
+          folderName={context !== 'folder' && t.folder_id ? folderNames.get(t.folder_id) : undefined}
+          stepsDone={steps.get(t.id)?.done ?? 0}
+          stepsTotal={steps.get(t.id)?.total ?? 0}
+          handlers={handlers}
+        />
       ))}
       <View>{children}</View>
     </Animated.View>
@@ -182,44 +237,59 @@ export function TaskSection({
 
 const SWIPE = 72;
 
+type SectionHandlers = RowHandlers & {
+  layout: (id: string, e: LayoutChangeEvent) => void;
+  dragStart: (id: string) => void;
+  dragMove: (id: string, dy: number, x: number, y: number) => void;
+  dragEnd: (id: string) => void;
+  longPress: (id: string) => void;
+  swipe: (id: string, dir: 'left' | 'right') => void;
+};
+
+type ItemProps = {
+  task: Task;
+  context: RowContext;
+  section: string;
+  wide: boolean;
+  canDrag: boolean;
+  selected: boolean;
+  editing: boolean;
+  active: boolean;
+  offset: number;
+  animate: boolean;
+  animateLayout: boolean;
+  /**
+   * A linha vai sair (concluída há pouco, ou aberta e já de fora da lista) e
+   * desvanece-se quando sair. As outras saem sem animação: sair de um ecrã
+   * com 400 linhas a desvanecer cada uma prendia a app dois segundos.
+   */
+  leaving: boolean;
+  folderName?: string;
+  stepsDone: number;
+  stepsTotal: number;
+  handlers: SectionHandlers;
+};
+
+/** Uma linha da lista com os seus gestos. Só se redesenha quando muda alguma destas props. */
+const TaskItem = memo(function TaskItem(props: ItemProps) {
+  const { task, context, wide, selected, editing, folderName, stepsDone, stepsTotal, handlers } = props;
+  return (
+    <GestureRow {...props}>
+      <TaskRow task={task} context={context} wide={wide} selected={selected} editing={editing} folderName={folderName} stepsDone={stepsDone} stepsTotal={stepsTotal} handlers={handlers} />
+    </GestureRow>
+  );
+});
+
+// Na web, as linhas fora do ecrã não se desenham até lá chegarem.
+const offscreen = (Platform.OS === 'web' ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 44px' } : {}) as object;
+
 /**
  * Os gestos de uma linha. No computador, arrastar com o rato reordena (e pode
  * largar-se na sidebar). No telemóvel, deslizar para a direita escolhe
  * "Quando", para a esquerda apaga, e um toque longo começa uma seleção.
  */
-function GestureRow({
-  task,
-  data,
-  wide,
-  canDrag,
-  active,
-  offset,
-  animate,
-  layout,
-  onLayout,
-  onDragStart,
-  onDragMove,
-  onDragEnd,
-  onLongPress,
-  onSwipe,
-  children,
-}: {
-  task: Task;
-  data: object;
-  wide: boolean;
-  canDrag: boolean;
-  active: boolean;
-  offset: number;
-  animate: boolean;
-  layout: typeof move | undefined;
-  onLayout: (e: LayoutChangeEvent) => void;
-  onDragStart: () => void;
-  onDragMove: (dy: number, x: number, y: number) => void;
-  onDragEnd: () => void;
-  onLongPress: () => void;
-  onSwipe: (dir: 'left' | 'right') => void;
-  children: ReactNode;
-}) {
+function GestureRow({ task, section, wide, canDrag, editing, active, offset, animate, animateLayout, leaving, handlers, children }: ItemProps & { children: ReactNode }) {
+  const id = task.id;
   const c = useColors();
   const ty = useSharedValue(0);
   const tx = useSharedValue(0);
@@ -229,14 +299,14 @@ function GestureRow({
     enabled: wide && canDrag,
     minDistance: 6,
     runOnJS: true,
-    onActivate: () => onDragStart(),
+    onActivate: () => handlers.dragStart(id),
     onUpdate: (e) => {
       ty.set(e.translationY);
-      onDragMove(e.translationY, e.absoluteX, e.absoluteY);
+      handlers.dragMove(id, e.translationY, e.absoluteX, e.absoluteY);
     },
     onDeactivate: () => {
       ty.set(0);
-      onDragEnd();
+      handlers.dragEnd(id);
     },
   });
 
@@ -256,12 +326,12 @@ function GestureRow({
       setTimeout(() => setSwipeDir(null), 250);
       if (fired) {
         haptic(e.translationX < 0 ? 'destructive' : 'tap');
-        onSwipe(e.translationX < 0 ? 'left' : 'right');
+        handlers.swipe(id, e.translationX < 0 ? 'left' : 'right');
       }
     },
   });
 
-  const longPress = useLongPressGesture({ enabled: !wide, minDuration: 450, runOnJS: true, onActivate: () => onLongPress() });
+  const longPress = useLongPressGesture({ enabled: !wide, minDuration: 450, runOnJS: true, onActivate: () => handlers.longPress(id) });
   const gesture = useCompetingGestures(wide ? dragPan : swipePan, longPress);
 
   const style = useAnimatedStyle(
@@ -274,7 +344,12 @@ function GestureRow({
   const slide = useAnimatedStyle(() => ({ transform: [{ translateX: tx.get() }] }));
 
   return (
-    <Animated.View layout={layout} exiting={leave} onLayout={onLayout} style={style} {...data}>
+    <Animated.View
+      layout={animateLayout ? move : undefined}
+      exiting={leaving ? leave : undefined}
+      onLayout={(e) => handlers.layout(id, e)}
+      style={[style, !editing && !active && offscreen]}
+      {...webData({ taskId: id, section })}>
       {!wide && swipeDir && (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, styles.swipeBack, { backgroundColor: swipeDir === 'left' ? c.dangerSoft : c.accentSoft, justifyContent: swipeDir === 'left' ? 'flex-end' : 'flex-start' }]}>
           <Icon name={swipeDir === 'left' ? 'trash-outline' : 'calendar-outline'} size={18} color={swipeDir === 'left' ? 'danger' : 'accentText'} />

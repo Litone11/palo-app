@@ -81,6 +81,7 @@ export function Field({ bare, variant = 'row', style, ...props }: TextInputProps
   return (
     <TextInput
       placeholderTextColor={c.textQuaternary}
+      maxFontSizeMultiplier={2}
       {...props}
       style={[
         type[variant],
@@ -99,7 +100,7 @@ const noOutline = { outlineStyle: 'none' } as unknown;
 export function Pill({ icon, label, onPress, active, color = 'textSecondary', tint }: { icon?: IconName; label: string; onPress: (e: GestureResponderEvent) => void; active?: boolean; color?: ColorName; tint?: string }) {
   const c = useColors();
   return (
-    <Touchable onPress={onPress} selected={active} rounded={radius.sm} style={styles.pill}>
+    <Touchable onPress={onPress} selected={active} rounded={radius.sm} style={styles.pill} accessibilityRole="button" accessibilityLabel={label || undefined} accessibilityState={{ selected: !!active }}>
       {tint && <View style={[styles.tint, { backgroundColor: tint }]} />}
       {icon && <Icon name={icon} size={14} color={active ? 'accentText' : color} />}
       {label ? <Text variant="meta" color={active ? 'accentText' : color} style={!active && { color: c[color] }}>{label}</Text> : null}
@@ -115,7 +116,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
       {options.map((o) => {
         const active = o.value === value;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} style={[styles.segment, active && { backgroundColor: c.raised, ...shadowLite(c.dark) }]}>
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: active }} style={[styles.segment, active && { backgroundColor: c.raised, ...shadowLite(c.dark) }]}>
             <Text variant="control" color={active ? 'text' : 'textSecondary'}>{o.label}</Text>
           </Pressable>
         );
@@ -139,7 +140,9 @@ export function Spacer({ size = 4 }: { size?: keyof typeof space }) {
 export function Empty({ icon, label }: { icon: IconName; label?: string }) {
   return (
     <View style={styles.empty}>
-      <Icon name={icon} size={56} color="textQuaternary" />
+      <View style={{ opacity: 0.55 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Icon name={icon} size={56} color="textQuaternary" />
+      </View>
       {label ? <Text variant="meta" color="textTertiary">{label}</Text> : null}
     </View>
   );
@@ -164,7 +167,7 @@ const styles = StyleSheet.create({
 /** Uma opção dentro de um popover ou menu. */
 export function MenuItem({ icon, label, detail, checked, onPress, tint, destructive }: { icon?: IconName; label: string; detail?: string; checked?: boolean; onPress: () => void; tint?: string; destructive?: boolean }) {
   return (
-    <Touchable onPress={onPress} rounded={radius.sm} style={menuStyles.item} accessibilityRole="menuitem">
+    <Touchable onPress={onPress} rounded={radius.sm} style={menuStyles.item} accessibilityRole="menuitem" accessibilityLabel={detail ? `${label}, ${detail}` : label} accessibilityState={{ checked: !!checked }}>
       {tint ? <View style={[menuStyles.swatch, { backgroundColor: tint }]} /> : icon ? <Icon name={icon} size={16} color={destructive ? 'danger' : 'textSecondary'} /> : null}
       <Text variant="row" color={destructive ? 'danger' : 'text'} style={{ flex: 1 }} numberOfLines={1}>{label}</Text>
       {detail ? <Text variant="meta" color="textTertiary">{detail}</Text> : null}

@@ -20,18 +20,24 @@ const ramps = {
   border: ['#00000017', '#FFFFFF1A'],
 
   text: ['#18181B', '#F4F4F5'],
-  textSecondary: ['#6B6B73', '#A0A0A9'],
-  textTertiary: ['#9A9AA2', '#6C6C75'],
-  textQuaternary: ['#C4C4CB', '#47474F'],
+  // Secundário e terciário passam o AA (4,5:1) no fundo e na sidebar; o
+  // quaternário é só para o que é decorativo e para os placeholders.
+  textSecondary: ['#5A5A62', '#A0A0A9'],
+  textTertiary: ['#75757D', '#85858E'],
+  textQuaternary: ['#A6A6AE', '#5E5E67'],
+  /** O contorno de um controlo vazio (o círculo da tarefa): 3:1, o mínimo para se ver o que é clicável. */
+  control: ['#8E8E96', '#6E6E78'],
 
-  accent: ['#3F5BC8', '#6B80E8'],
+  accent: ['#3F5BC8', '#566CE0'],
   accentText: ['#3550B8', '#9DAEF8'],
-  accentSoft: ['#3F5BC81F', '#6B80E833'],
+  accentSoft: ['#3F5BC81F', '#566CE038'],
   onAccent: ['#FFFFFF', '#FFFFFF'],
-  danger: ['#D0453E', '#EE7A71'],
-  dangerSoft: ['#D0453E1A', '#EE7A7126'],
-  warning: ['#B07A16', '#DDA54C'],
-  success: ['#2E8A5E', '#5DBE8E'],
+  danger: ['#C43D36', '#EE7A71'],
+  dangerSoft: ['#C43D361A', '#EE7A7126'],
+  /** Vermelho cheio por baixo de texto branco (o contador de atrasadas, o dia de hoje): 4,5:1 nos dois temas. */
+  dangerFill: ['#C43D36', '#C9433C'],
+  warning: ['#9A6A10', '#DDA54C'],
+  success: ['#287D54', '#5DBE8E'],
   today: ['#E2A93B', '#F0BE5A'],
   evening: ['#6F86D6', '#9DAEF8'],
 
@@ -108,7 +114,7 @@ export const layout = {
   readingWidth: 720,
   sidebarWidth: 252,
   /** A partir daqui há sidebar em vez de navegação em pilha. */
-  wideBreakpoint: 820,
+  wideBreakpoint: 800,
   pageInsetPhone: 20,
   pageInsetWide: 48,
 } as const;
