@@ -91,9 +91,10 @@ function FolderPage({ folder }: { folder: Folder }) {
   const p = progress(all);
   const newTask = () => openTask(store.addTask({ folder_id: folder.id }).id, { discardIfEmpty: true });
 
-  // A área leva um ponto da cor dela; o projeto, o círculo do progresso, que também o conclui.
+  // A área leva um ponto da cor dela, que abre as cores; o projeto, o círculo
+  // do progresso, que também o conclui.
   const icon = isArea ? (
-    <View style={[styles.areaDot, { backgroundColor: folder.color_hex }]} />
+    <AreaColor value={folder.color_hex} onChange={(color_hex) => update({ color_hex })} />
   ) : completed ? (
     // Concluir faz o círculo dar lugar a um visto, a crescer.
     <Animated.View entering={celebrate ? ZoomIn.springify().damping(spring.snappy.damping).stiffness(spring.snappy.stiffness).mass(spring.snappy.mass) : undefined} style={styles.titleIcon}>
@@ -300,6 +301,66 @@ function GhostIcon({ icon, label, onPress }: { icon: IconName; label: string; on
   );
 }
 
+/** Os nomes dos tons, para o leitor de ecrã. */
+const colorNames: Record<string, string> = {
+  '#5B74C4': 'Azul',
+  '#3F8C94': 'Azul-petróleo',
+  '#5E9478': 'Verde',
+  '#B08A3E': 'Ocre',
+  '#C0657A': 'Rosa',
+  '#7C7F88': 'Cinzento',
+};
+
+/**
+ * O ponto da cor da área, ao lado do título: carregar abre os tons das pastas.
+ * A cor segue para as tarefas da área no calendário, para os projetos dela e
+ * para a sidebar.
+ */
+function AreaColor({ value, onChange }: { value: string; onChange: (color: string) => void }) {
+  const c = useColors();
+  return (
+    <Anchored
+      width={252}
+      trigger={(openMenu) => (
+        <Pressable
+          onPress={openMenu}
+          accessibilityRole="button"
+          accessibilityLabel="Mudar a cor da área"
+          hitSlop={6}
+          style={(state) => [styles.areaDotButton, smooth, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.well }]}>
+          <View style={[styles.areaDot, { backgroundColor: value }]} />
+        </Pressable>
+      )}>
+      {(close) => (
+        <View style={styles.colors}>
+          <Text variant="label" color="textQuaternary" style={styles.colorsHead}>Cor da área</Text>
+          <View style={styles.swatches}>
+            {folderColors.map((color) => {
+              const on = color.toLowerCase() === value?.toLowerCase();
+              return (
+                <Pressable
+                  key={color}
+                  onPress={() => {
+                    onChange(color);
+                    close();
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={colorNames[color] ?? color}
+                  style={(state) => [styles.swatch, smooth, { borderColor: on ? color : (state as Hover).hovered ? c.borderHover : 'transparent' }]}>
+                  <View style={[styles.swatchFill, { backgroundColor: color }]}>
+                    {on && <Icon name="checkmark" size={13} color="onAccent" />}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      )}
+    </Anchored>
+  );
+}
+
 /** Uma propriedade do projeto: o nome a apagado, o valor a cheio, e às vezes um ponto de cor. */
 function PropChip({ label, value, dot, onPress }: { label: string; value: string; dot?: string; onPress: (e: GestureResponderEvent) => void }) {
   const c = useColors();
@@ -460,7 +521,14 @@ function HeadingBlock({ heading, tasks }: { heading: Heading; tasks: Task[] }) {
 
 const styles = StyleSheet.create({
   titleIcon: { width: 28, alignItems: 'center' },
-  areaDot: { width: 10, height: 10, borderRadius: 5, marginRight: 3 },
+  areaDot: { width: 10, height: 10, borderRadius: 5 },
+  // O ponto fica no mesmo sítio; o círculo à volta só aparece com o rato.
+  areaDotButton: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginLeft: -6, marginRight: -3 },
+  colors: { padding: 6 },
+  colorsHead: { paddingHorizontal: 6, paddingTop: 4, paddingBottom: 8 },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingHorizontal: 2, paddingBottom: 2 },
+  swatch: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, padding: 3 },
+  swatchFill: { flex: 1, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   ghost: { width: 28, height: 28, borderRadius: radius.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   props: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginLeft: 36, marginTop: -12 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: 10, borderRadius: radius.sm, borderWidth: 1 },
