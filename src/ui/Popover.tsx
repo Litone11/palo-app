@@ -67,27 +67,39 @@ export function Popover({ anchor, onClose, children, width = 280 }: { anchor: Re
   // Fica com a última posição enquanto a saída anima.
   if (anchor && anchor !== shown) setShown(anchor);
 
+  // Só aparece depois de medido: assim nasce logo no sítio certo, por cima ou
+  // por baixo do botão, sem saltar no primeiro frame.
+  const measured = height > 0;
   useEffect(() => {
     if (!wide) return;
     if (anchor) {
-      progress.value = withSpring(1, spring.snappy);
+      if (measured) progress.set(withSpring(1, spring.snappy));
       return;
     }
-    progress.value = withTiming(0, { ...timing.fast, duration: EXIT_MS });
-    const t = setTimeout(() => setShown(null), EXIT_MS);
+    progress.set(withTiming(0, { ...timing.fast, duration: EXIT_MS }));
+    const t = setTimeout(() => {
+      setShown(null);
+      setHeight(0);
+    }, EXIT_MS);
     return () => clearTimeout(t);
-  }, [anchor, wide, progress]);
+  }, [anchor, wide, measured, progress]);
 
-  const style = useAnimatedStyle(() => ({ opacity: progress.value, transform: [{ translateY: (1 - progress.value) * -4 }, { scale: 0.97 + 0.03 * progress.value }] }));
+  // Por baixo do botão, alinhado à esquerda; se não couber, por cima e encostado.
+  const margin = space[2];
+  const below = shown ? shown.y + shown.height + 6 : 0;
+  const above = !!shown && measured && below + height > window.height - margin;
+  // Desliza sempre a partir do botão, esteja por baixo ou por cima dele.
+  const from = above ? 4 : -4;
+  const style = useAnimatedStyle(() => {
+    const p = progress.get();
+    return { opacity: p, transform: [{ translateY: (1 - p) * from }, { scale: 0.97 + 0.03 * p }] };
+  }, [from]);
 
   if (!wide) return <Sheet open={anchor !== null} onClose={onClose}>{children}</Sheet>;
   if (!shown) return null;
 
-  // Por baixo do botão, alinhado à esquerda; se não couber, por cima e encostado.
-  const margin = space[2];
   const left = Math.min(Math.max(margin, shown.x), window.width - width - margin);
-  const below = shown.y + shown.height + 6;
-  const top = height && below + height > window.height - margin ? Math.max(margin, shown.y - height - 6) : below;
+  const top = above ? Math.max(margin, shown.y - height - 6) : below;
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose}>

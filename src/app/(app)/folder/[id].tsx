@@ -14,6 +14,7 @@ import { isActiveProject, useCompleteProject } from '@/lib/projects';
 import { byOrder, live, noteExcerpt, noteTitle, useStore } from '@/lib/store';
 import { ParaCategory, ProjectStatus, folderColors, statusName, type Folder, type Heading, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
+import { spring } from '@/theme/motion';
 import { space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Anchored, Button, Empty, Field, Icon, IconButton, ListRow, Menu, MenuItem, Page, Pill, ProgressPie, SectionHeader, Separator, Text, Touchable, useIsWide } from '@/ui';
@@ -60,7 +61,13 @@ function FolderPage({ folder }: { folder: Folder }) {
   const store = useStore();
   useCapture({ folder_id: folder.id });
   const trash = useTrash();
-  const completeProject = useCompleteProject();
+  const completeFolder = useCompleteProject();
+  // O visto cresce quando se conclui aqui; ao abrir um projeto já concluído, já lá está.
+  const [celebrate, setCelebrate] = useState(false);
+  const completeProject = (f: Folder) => {
+    setCelebrate(true);
+    completeFolder(f);
+  };
   const [showDone, setShowDone] = useState(false);
   const [fresh] = useState(!folder.name);
 
@@ -86,7 +93,7 @@ function FolderPage({ folder }: { folder: Folder }) {
     <View style={styles.titleIcon}><Icon name="cube-outline" size={24} tint={folder.color_hex} /></View>
   ) : completed ? (
     // Concluir faz o círculo dar lugar a um visto, a crescer.
-    <Animated.View entering={ZoomIn.springify().damping(14)} style={styles.titleIcon}>
+    <Animated.View entering={celebrate ? ZoomIn.springify().damping(spring.snappy.damping).stiffness(spring.snappy.stiffness).mass(spring.snappy.mass) : undefined} style={styles.titleIcon}>
       <Icon name="checkmark-circle" size={26} tint={folder.color_hex} />
     </Animated.View>
   ) : isProject ? (

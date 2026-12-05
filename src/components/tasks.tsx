@@ -25,6 +25,9 @@ import { useFrame } from './editing';
 export function Checkbox({ checked, priority = 4, onPress, size = 18, label }: { checked: boolean; priority?: Priority; onPress: () => void; size?: number; label?: string }) {
   const c = useColors();
   const scale = useSharedValue(1);
+  // O visto só cresce quando é tocado aqui: ao abrir uma lista de tarefas feitas
+  // (o Registo) os vistos já lá estão, não aparecem um a um.
+  const [touched, setTouched] = useState(false);
   const ring = priority === 1 ? c.danger : priority === 2 ? c.warning : priority === 3 ? c.accent : c.control;
   const bounce = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (
@@ -34,6 +37,7 @@ export function Checkbox({ checked, priority = 4, onPress, size = 18, label }: {
           scale.set(withSequence(withTiming(0.78, timing.fast), withSpring(1, spring.snappy)));
           haptic('tap');
         }
+        setTouched(true);
         onPress();
       }}
       hitSlop={12}
@@ -42,7 +46,7 @@ export function Checkbox({ checked, priority = 4, onPress, size = 18, label }: {
       accessibilityState={{ checked }}>
       <Animated.View style={[styles.check, { width: size, height: size, borderRadius: size / 2, borderColor: checked ? c.accent : ring, backgroundColor: checked ? c.accent : 'transparent' }, bounce]}>
         {checked && (
-          <Animated.View entering={ZoomIn.springify().damping(spring.snappy.damping).stiffness(spring.snappy.stiffness)}>
+          <Animated.View entering={touched ? ZoomIn.springify().damping(spring.snappy.damping).stiffness(spring.snappy.stiffness).mass(spring.snappy.mass) : undefined}>
             <Icon name="checkmark" size={size - 6} color="onAccent" />
           </Animated.View>
         )}

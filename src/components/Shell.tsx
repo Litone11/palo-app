@@ -10,6 +10,7 @@ import { byOrder, live, useStore } from '@/lib/store';
 import { webData } from '@/lib/web';
 import { ParaCategory, type Folder } from '@/lib/types';
 import { elevation, layout, radius, space, tabular } from '@/theme/tokens';
+import { timing } from '@/theme/motion';
 import { useColors } from '@/theme/theme';
 import { Anchored, Icon, IconButton, Menu, MenuItem, ProgressPie, Text, Touchable, type IconName } from '@/ui';
 
@@ -46,7 +47,7 @@ export function AddButton() {
   // Durante uma seleção, a barra das ações ocupa o fundo; o + sai da frente.
   if (selecting) return null;
   return (
-    <Animated.View entering={FadeIn} exiting={FadeOut} style={[styles.fab, { bottom: insets.bottom + space[5], backgroundColor: c.accent, ...elevation(3, c) }]}>
+    <Animated.View entering={FadeIn.duration(timing.fast.duration)} exiting={FadeOut.duration(120)} style={[styles.fab, { bottom: insets.bottom + space[5], backgroundColor: c.accent, ...elevation(3, c) }]}>
       <Touchable
         rounded={radius.full}
         style={styles.fabHit}

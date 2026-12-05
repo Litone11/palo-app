@@ -4,6 +4,7 @@ import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { elevation, layout, radius, space } from '@/theme/tokens';
+import { spring } from '@/theme/motion';
 import { useColors } from '@/theme/theme';
 
 import { Text } from './Text';
@@ -64,7 +65,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <View pointerEvents="box-none" style={[styles.host, { bottom: insets.bottom + (Platform.OS === 'web' ? space[6] : 88) }]}>
         {toast && (
-          <Animated.View key={toast.id} entering={FadeInDown.springify().damping(24)} exiting={FadeOutDown.duration(160)} accessibilityLiveRegion="polite" style={[styles.toast, { backgroundColor: c.dark ? c.raised : '#1F1F23', ...elevation(3, c) }]}>
+          <Animated.View key={toast.id} entering={FadeInDown.springify().damping(spring.standard.damping).stiffness(spring.standard.stiffness).mass(spring.standard.mass)} exiting={FadeOutDown.duration(160)} accessibilityLiveRegion="polite" style={[styles.toast, { backgroundColor: c.dark ? c.raised : '#1F1F23', ...elevation(3, c) }]}>
             <Text variant="control" style={{ color: '#F4F4F5' }}>{toast.message}</Text>
             {toast.action && (
               <Pressable

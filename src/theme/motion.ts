@@ -10,7 +10,7 @@ export const spring = {
   /** Linhas a entrar, sair e mudar de sítio. */
   standard: { damping: 28, stiffness: 300, mass: 0.9, reduceMotion: ReduceMotion.System },
   /** Folhas e painéis. */
-  gentle: { damping: 30, stiffness: 220, mass: 1, reduceMotion: ReduceMotion.System },
+  gentle: { damping: 34, stiffness: 340, mass: 1, reduceMotion: ReduceMotion.System },
 } satisfies Record<string, WithSpringConfig>;
 
 export const timing = {

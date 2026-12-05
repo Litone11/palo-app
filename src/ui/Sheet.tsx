@@ -17,7 +17,7 @@ const EXIT_MS = 180;
 export function Sheet({ open, onClose, children, width = 520 }: { open: boolean; onClose: () => void; children: ReactNode; width?: number }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const wide = windowWidth >= layout.wideBreakpoint;
   const [mounted, setMounted] = useState(open);
   const progress = useSharedValue(0);
@@ -25,20 +25,21 @@ export function Sheet({ open, onClose, children, width = 520 }: { open: boolean;
 
   useEffect(() => {
     if (open) {
-      progress.value = withSpring(1, spring.gentle);
+      progress.set(withSpring(1, spring.gentle));
       return;
     }
-    progress.value = withTiming(0, { ...timing.fast, duration: EXIT_MS });
+    progress.set(withTiming(0, { ...timing.fast, duration: EXIT_MS }));
     const t = setTimeout(() => setMounted(false), EXIT_MS);
     return () => clearTimeout(t);
   }, [open, progress]);
 
-  const backdrop = useAnimatedStyle(() => ({ opacity: progress.value }));
-  const panel = useAnimatedStyle(() =>
-    wide
-      ? { opacity: progress.value, transform: [{ scale: 0.96 + 0.04 * progress.value }] }
-      : { transform: [{ translateY: (1 - progress.value) * 600 }] },
-  );
+  const backdrop = useAnimatedStyle(() => ({ opacity: progress.get() }));
+  // No telemóvel parte de fora do ecrã inteiro, não de uma distância fixa: uma
+  // folha alta não pode espreitar no primeiro frame.
+  const panel = useAnimatedStyle(() => {
+    const p = progress.get();
+    return wide ? { opacity: p, transform: [{ scale: 0.96 + 0.04 * p }] } : { transform: [{ translateY: (1 - p) * windowHeight }] };
+  });
 
   if (!mounted) return null;
   return (

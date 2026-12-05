@@ -10,6 +10,7 @@ import { useTaskActions } from '@/lib/taskActions';
 import { ParaCategory, type Task } from '@/lib/types';
 import { typing } from '@/lib/web';
 import { elevation, layout, radius, space } from '@/theme/tokens';
+import { spring } from '@/theme/motion';
 import { useColors } from '@/theme/theme';
 import { Field, Icon, IconButton, Menu, MenuItem, Popover, Separator, Sheet, Text, Touchable, useIsWide, type IconName } from '@/ui';
 
@@ -232,7 +233,7 @@ export function SelectionBar() {
   );
   return (
     <View pointerEvents="box-none" style={[styles.barHost, { bottom: insets.bottom + space[5] + (Platform.OS === 'web' ? 0 : 64) }]}>
-      <Animated.View entering={FadeInDown.springify().damping(24)} exiting={FadeOutDown.duration(140)} style={[styles.bar, { backgroundColor: c.raised, borderColor: c.border, ...elevation(3, c) }]}>
+      <Animated.View entering={FadeInDown.springify().damping(spring.standard.damping).stiffness(spring.standard.stiffness).mass(spring.standard.mass)} exiting={FadeOutDown.duration(140)} style={[styles.bar, { backgroundColor: c.raised, borderColor: c.border, ...elevation(3, c) }]}>
         <Text variant="control" style={{ paddingHorizontal: space[2] }}>
           {ids.length === 0 ? 'Escolher tarefas' : ids.length === 1 ? '1 selecionada' : `${ids.length} selecionadas`}
         </Text>
