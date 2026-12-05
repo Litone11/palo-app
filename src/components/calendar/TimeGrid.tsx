@@ -198,7 +198,11 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
                 <Pressable
                   key={d.toISOString()}
                   onPress={() => select(d)}
-                  style={[styles.dayHead, single && styles.dayHeadSingle, { width: colWidth }, isWeekend && { backgroundColor: c.sidebar }]}
+                  style={[styles.dayHead, single && styles.dayHeadSingle, { width: colWidth }, isWeekend && { backgroundColor: c.sidebar },
+                    // O fim de semana é uma caixa só, de cantos de cima redondos.
+                    isWeekend && !single && (d.getDay() === 6 ? { borderTopLeftRadius: radius.md } : { borderTopRightRadius: radius.md }),
+                    isWeekend && single && { borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md },
+                  ]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                   accessibilityLabel={`${weekdayLong[d.getDay()]} ${d.getDate()}`}>

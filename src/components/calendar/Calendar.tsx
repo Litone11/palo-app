@@ -270,13 +270,6 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
           subtitle={subtitle}
           view={view}
           onView={onView}>
-          <View style={[styles.nav, { backgroundColor: c.well }]}>
-            <NavButton icon="chevron-back" label="Anterior" onPress={() => shift(-1)} />
-            <Touchable onPress={goToday} rounded={radius.sm} style={styles.today} accessibilityRole="button" accessibilityLabel="Hoje">
-              <Text variant="control">Hoje</Text>
-            </Touchable>
-            <NavButton icon="chevron-forward" label="Seguinte" onPress={() => shift(1)} />
-          </View>
           <Pressable
             ref={addButton}
             onPress={addOnSelected}
@@ -286,6 +279,13 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
             <Icon name="add" size={16} color="onAccent" />
             <Text variant="control" color="onAccent">Nova tarefa</Text>
           </Pressable>
+          <View style={[styles.nav, { backgroundColor: c.well }]}>
+            <NavButton icon="chevron-back" label="Anterior" onPress={() => shift(-1)} />
+            <Touchable onPress={goToday} rounded={radius.sm} style={styles.today} accessibilityRole="button" accessibilityLabel="Hoje">
+              <Text variant="control">Hoje</Text>
+            </Touchable>
+            <NavButton icon="chevron-forward" label="Seguinte" onPress={() => shift(1)} />
+          </View>
         </CalendarBar>
 
         {/* A grelha vai de margem a margem: da barra lateral ao painel. */}
