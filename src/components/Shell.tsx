@@ -170,7 +170,8 @@ export function Sidebar() {
       <View style={styles.sidebarTop}>
         <Brand />
       </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.nav}>
+      {/* A barra lateral rola, mas sem barra de deslocamento à vista. */}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.nav} showsVerticalScrollIndicator={false}>
         <SideItem
           icon="search"
           label="Procurar"

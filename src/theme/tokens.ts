@@ -34,6 +34,8 @@ const ramps = {
   border: ['#E6E8EC', '#252729'],
   /** O contorno de um cartão com o rato por cima. */
   borderHover: ['#D3D6DC', '#323539'],
+  /** A barra de deslocamento, fina e sem calha (na web). */
+  scrollbar: ['#D3D6DC', '#2A2C2F'],
   /** A linha fina entre duas linhas de uma lista. */
   rowLine: ['#EFF0F3', '#202224'],
   /** O fundo de uma barra de progresso. */

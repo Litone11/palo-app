@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useColorScheme, useWindowDimensions } from 'react-native';
+import { Platform, useColorScheme, useWindowDimensions } from 'react-native';
 
 import { darkColors, layout, lightColors, typeScale, type Colors, type TypeScale } from './tokens';
 
@@ -46,6 +46,21 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       },
     };
   }, [appearance, system, wide]);
+
+  // Na web, as barras de deslocamento finas e discretas da direção do Juice,
+  // em todo o lado. Sem isto, com as barras sempre à vista (um rato ligado ao
+  // Mac), cada lista tinha uma barra larga e escura.
+  const scrollbar = value.colors.scrollbar;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    let tag = document.getElementById('palo-scrollbars');
+    if (!tag) {
+      tag = document.createElement('style');
+      tag.id = 'palo-scrollbars';
+      document.head.appendChild(tag);
+    }
+    tag.textContent = `* { scrollbar-width: thin; scrollbar-color: ${scrollbar} transparent; }`;
+  }, [scrollbar]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
