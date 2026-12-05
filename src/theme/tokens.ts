@@ -94,10 +94,15 @@ const ramps = {
   todayHead: ['#267FD40D', '#3694E70D'],
   todayAllDay: ['#267FD409', '#3694E709'],
   todayTrack: ['#267FD406', '#3694E706'],
+  /** Sábado e domingo: um tom ao lado dos dias úteis, na semana e no mês. */
+  weekend: ['#0F172A08', '#FFFFFF08'],
+  /**
+   * As linhas da grelha do calendário: o mesmo tom do rowLine, mas
+   * transparente, para continuarem a ver-se por cima do fim de semana e de hoje.
+   */
+  gridLine: ['#0F172A11', '#FFFFFF0A'],
   /** Os dias de outro mês, na vista do mês. */
   otherMonth: ['#00000006', '#00000024'],
-  /** O nome dos dias do fim de semana. */
-  weekendText: ['#A3A6AD', '#6B6D71'],
   /** Uma tarefa com hora na grelha. */
   event: ['#267FD414', '#3694E724'],
   eventHover: ['#267FD421', '#3694E736'],

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent, type ScrollViewInstance } from 'react-native';
 
-import { addDays, sameDay, startOfDay } from '@/lib/dates';
+import { addDays, isWeekend, sameDay, startOfDay } from '@/lib/dates';
 import { radius, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Icon, Text } from '@/ui';
@@ -144,8 +144,8 @@ export function MonthGrid({ anchor, onVisible }: { anchor: Date; onVisible: (mon
     <View style={styles.root}>
       <View style={[styles.head, { borderBottomColor: c.border }]}>
         {weekdayNames.map((w, i) => (
-          <View key={w} style={[styles.headCell, i > 0 && { borderLeftWidth: 1, borderLeftColor: c.border }]}>
-            <Text variant="label" color={i >= 5 ? 'weekendText' : 'textQuaternary'} style={styles.weekday}>{w}</Text>
+          <View key={w} style={[styles.headCell, i > 0 && { borderLeftWidth: 1, borderLeftColor: c.border }, i >= 5 && { backgroundColor: c.weekend }]}>
+            <Text variant="label" color="textQuaternary" style={styles.weekday}>{w}</Text>
           </View>
         ))}
       </View>
@@ -180,15 +180,18 @@ export function MonthGrid({ anchor, onVisible }: { anchor: Date; onVisible: (mon
                     style={(state) => [
                       styles.cell,
                       smooth,
-                      { borderColor: c.rowLine },
-                      // Os dias de outro mês um tom abaixo; hoje num azul quase nada.
+                      { borderColor: c.gridLine },
+                      // O fim de semana num tom ao lado, os dias de outro mês um tom
+                      // abaixo, hoje num azul quase nada.
+                      isWeekend(d) && { backgroundColor: c.weekend },
                       outside && { backgroundColor: c.otherMonth },
-                      isToday && { backgroundColor: c.todayHead },
                       (state as { hovered?: boolean }).hovered && !drag && { backgroundColor: c.hover },
                       target && { backgroundColor: c.selected },
                     ]}>
                     {(state) => (
                       <>
+                        {/* Hoje por cima do tom do fim de semana, para um sábado continuar a parecer sábado. */}
+                        {isToday && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.todayHead }]} />}
                         {/* O número no canto, a azul se for hoje; à direita, o que não coube e o +. */}
                         <View style={styles.cellHead}>
                           <Text

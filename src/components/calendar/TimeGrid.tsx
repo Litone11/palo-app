@@ -3,7 +3,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponde
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
-import { addDays, sameDay, startOfDay } from '@/lib/dates';
+import { addDays, isWeekend, sameDay, startOfDay } from '@/lib/dates';
 import { haptic } from '@/lib/haptics';
 import { useStore } from '@/lib/store';
 import { elevation, radius, tabular, withAlpha } from '@/theme/tokens';
@@ -25,8 +25,6 @@ const weekdayShort = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const caps = { textTransform: 'uppercase', letterSpacing: 0.44 } as const;
 const weekdayLong = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const web = Platform.OS === 'web';
-/** Sábado ou domingo. */
-const weekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 // Cada dia é um ponto de encaixe do scroll horizontal.
 const snapStart = web ? ({ scrollSnapAlign: 'start' } as object) : null;
 const smooth = web ? ({ transitionProperty: 'background-color, box-shadow, opacity', transitionDuration: '120ms' } as object) : null;
@@ -197,17 +195,18 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
             {days.map((d) => {
               const isToday = sameDay(d, today);
               const isSelected = sameDay(d, selected) && !single;
-              const isWeekend = weekend(d);
               return (
                 <Pressable
                   key={d.toISOString()}
                   onPress={() => select(d)}
-                  style={[styles.dayHead, single && styles.dayHeadSingle, { width: colWidth, borderRightColor: c.rowLine }, isToday && { backgroundColor: c.todayHead }]}
+                  style={[styles.dayHead, single && styles.dayHeadSingle, { width: colWidth, borderRightColor: c.gridLine }, !single && isWeekend(d) && { backgroundColor: c.weekend }]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                   accessibilityLabel={`${weekdayLong[d.getDay()]} ${d.getDate()}`}>
+                  {/* Hoje por cima do tom do fim de semana, para um sábado continuar a parecer sábado. */}
+                  {isToday && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.todayHead }]} />}
                   {/* O nome à esquerda, o número à direita; hoje num círculo azul. */}
-                  <Text variant="label" color={isToday ? 'accentText' : isWeekend ? 'weekendText' : 'textQuaternary'} style={caps}>
+                  <Text variant="label" color={isToday ? 'accentText' : 'textQuaternary'} style={caps}>
                     {single ? weekdayLong[d.getDay()] : weekdayShort[d.getDay()]}
                   </Text>
                   <View style={[styles.dayNum, isToday ? { backgroundColor: c.accent } : isSelected && { backgroundColor: c.well }]}>
@@ -256,10 +255,11 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
                   onPress={(e) => tapAllDay(d, e)}
                   style={[
                     styles.allDayCell,
-                    { width: colWidth, borderRightColor: c.rowLine },
-                    isToday && !single && { backgroundColor: c.todayAllDay },
+                    { width: colWidth, borderRightColor: c.gridLine },
+                    !single && isWeekend(d) && { backgroundColor: c.weekend },
                     target && { backgroundColor: c.selected },
                   ]}>
+                  {isToday && !single && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.todayAllDay }]} />}
                   {visible.map((e) => <EventChip key={e.key} entry={e} />)}
                   {overflow && (
                     <Pressable onPress={(ev) => measure(ev.currentTarget).then((r) => openDay(d, r))} style={(state) => [styles.more, (state as { hovered?: boolean }).hovered && { backgroundColor: c.hover }]}>
@@ -311,15 +311,18 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
             showsHorizontalScrollIndicator={false}
             onScroll={(e) => onHScroll(e.nativeEvent.contentOffset.x)}>
             <View style={{ width: stripWidth, height: 24 * HOUR + TOP * 2 }}>
-              {/* Hoje num azul quase nada, por baixo das linhas, para a grelha se ver em todo o lado. */}
+              {/* Hoje num azul quase nada e o fim de semana num tom ao lado, por baixo
+                  das linhas, para a grelha se ver em todo o lado. */}
               <View pointerEvents="none" style={styles.tints}>
                 {days.map((d) => (
-                  <View key={d.toISOString()} style={{ width: colWidth, backgroundColor: sameDay(d, today) && !single ? c.todayTrack : 'transparent' }} />
+                  <View key={d.toISOString()} style={{ width: colWidth, backgroundColor: !single && isWeekend(d) ? c.weekend : 'transparent' }}>
+                    {!single && sameDay(d, today) && <View style={{ flex: 1, backgroundColor: c.todayTrack }} />}
+                  </View>
                 ))}
               </View>
               {/* Uma linha por hora, leve; sem meias horas. */}
               {Array.from({ length: 25 }, (_, h) => (
-                <View key={h} pointerEvents="none" style={[styles.hourLine, { top: TOP + h * HOUR, backgroundColor: c.rowLine }]} />
+                <View key={h} pointerEvents="none" style={[styles.hourLine, { top: TOP + h * HOUR, backgroundColor: c.gridLine }]} />
               ))}
               <View style={[styles.columns, { top: TOP }]}>
                 {colWidth > 0 &&
@@ -419,7 +422,7 @@ function DayColumn({ day, width, timed, single, isToday, nowTop, preview }: { da
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={cancel}
-      style={[styles.column, { width, borderRightColor: c.rowLine }, snapStart]}>
+      style={[styles.column, { width, borderRightColor: c.gridLine }, snapStart]}>
       {timed.map((e) => (
         <TimedBlock key={e.key} entry={e} slot={placed.get(e.key)!} wide={single} />
       ))}
