@@ -1,23 +1,23 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { DatePicker } from '@/components/DatePicker';
-import { useCapture } from '@/components/Shell';
+import { useCapture, useOpenTask } from '@/components/Shell';
 import { TaskSection, useSticky } from '@/components/TaskList';
 import { QuickAdd } from '@/components/tasks';
 import { formatDue, formatShortDate, relativeAge } from '@/lib/dates';
 import { folderNotes, folderTasks, lastActivity, progress } from '@/lib/folders';
 import { byListOrder } from '@/lib/lists';
 import { isActiveProject, useCompleteProject } from '@/lib/projects';
-import { byOrder, live, noteExcerpt, noteTitle, useStore } from '@/lib/store';
-import { ParaCategory, ProjectStatus, folderColors, statusName, type Folder, type Heading, type Task } from '@/lib/types';
+import { byOrder, live, noteTitle, useStore } from '@/lib/store';
+import { ParaCategory, ProjectStatus, folderColors, statusName, type Folder, type Heading, type Note, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { spring } from '@/theme/motion';
-import { space, tabular } from '@/theme/tokens';
+import { radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Anchored, Button, Empty, Field, Icon, IconButton, ListRow, Menu, MenuItem, Page, Pill, ProgressPie, SectionHeader, Separator, Text, Touchable, useIsWide } from '@/ui';
+import { Anchored, Button, Empty, Field, Icon, IconButton, Menu, MenuItem, Page, ProgressPie, Separator, Text, Touchable, useIsWide, type IconName } from '@/ui';
 
 const singular: Record<ParaCategory, string> = {
   [ParaCategory.Projects]: 'Projeto',
@@ -59,6 +59,7 @@ function FolderPage({ folder }: { folder: Folder }) {
   const c = useColors();
   const wide = useIsWide();
   const store = useStore();
+  const openTask = useOpenTask();
   useCapture({ folder_id: folder.id });
   const trash = useTrash();
   const completeFolder = useCompleteProject();
@@ -88,13 +89,15 @@ function FolderPage({ folder }: { folder: Folder }) {
   const areas = live(store.folders).filter((f) => f.category === ParaCategory.Areas && f.id !== folder.id);
   const area = areas.find((a) => a.id === folder.parent_area_id);
   const p = progress(all);
+  const newTask = () => openTask(store.addTask({ folder_id: folder.id }).id, { discardIfEmpty: true });
 
+  // A área leva um ponto da cor dela; o projeto, o círculo do progresso, que também o conclui.
   const icon = isArea ? (
-    <View style={styles.titleIcon}><Icon name="cube-outline" size={24} color="textSecondary" /></View>
+    <View style={[styles.areaDot, { backgroundColor: folder.color_hex }]} />
   ) : completed ? (
     // Concluir faz o círculo dar lugar a um visto, a crescer.
     <Animated.View entering={celebrate ? ZoomIn.springify().damping(spring.snappy.damping).stiffness(spring.snappy.stiffness).mass(spring.snappy.mass) : undefined} style={styles.titleIcon}>
-      <Icon name="checkmark-circle" size={26} color="textSecondary" />
+      <Icon name="checkmark-circle" size={26} color="doneCheck" />
     </Animated.View>
   ) : isProject ? (
     <Touchable onPress={() => completeProject(folder)} rounded={14} accessibilityLabel="Concluir projeto" style={styles.titleIcon}>
@@ -105,170 +108,315 @@ function FolderPage({ folder }: { folder: Folder }) {
   ) : (
     <View style={styles.titleIcon}><Icon name="folder-outline" size={22} color="textSecondary" /></View>
   );
+  const other = isArea ? ParaCategory.Projects : ParaCategory.Areas;
 
   return (
     <Page
       title={folder.name}
+      width={isArea ? 820 : 760}
+      indent={isArea ? 21 : 36}
       editTitle={{ onChange: (name) => update({ name }), placeholder: `Novo ${singular[folder.category].toLowerCase()}`, autoFocus: fresh }}
       icon={icon}
-      crumbIcon={isArea ? <Icon name="cube-outline" size={14} color="accentText" /> : <ProgressPie value={p.ratio} size={14} color={c.accentText} />}
       subtitle={
         completed
           ? `Projeto concluído a ${formatShortDate(folder.completed_at!)}`
           : `${singular[folder.category]}${p.total ? `  ·  ${p.done} de ${p.total} feitas` : ''}  ·  mexido ${relativeAge(lastActivity(folder, all, notes))}`
       }
       actions={
-        <Anchored width={260} trigger={(open) => <IconButton icon="ellipsis-horizontal" label="Mais" onPress={open} />}>
-          {(close) => (
-            <>
-              <Menu>
-                {[ParaCategory.Projects, ParaCategory.Areas].map((cat) => (
-                  <MenuItem key={cat} label={`Tornar ${singular[cat].toLowerCase()}`} checked={folder.category === cat} onPress={() => { update({ category: cat, ...(cat !== ParaCategory.Projects ? { parent_area_id: null } : {}) }); close(); }} />
-                ))}
-              </Menu>
-              <Separator />
-              {isProject && (
-                <>
-                  <Menu>
-                    {completed ? (
+        <>
+          <Anchored width={220} trigger={(openMenu) => <GhostIcon icon="ellipsis-horizontal" label="Mais" onPress={openMenu} />}>
+            {(close) => (
+              <>
+                <Menu>
+                  <MenuItem icon={other === ParaCategory.Areas ? 'cube-outline' : 'ellipse-outline'} label={`Tornar ${singular[other].toLowerCase()}`} onPress={() => { update({ category: other, ...(other !== ParaCategory.Projects ? { parent_area_id: null } : {}) }); close(); }} />
+                  {isProject &&
+                    (completed ? (
                       <MenuItem icon="arrow-undo-outline" label="Reabrir projeto" onPress={() => { update({ completed_at: null }); close(); }} />
                     ) : (
                       <MenuItem icon="checkmark-circle-outline" label="Concluir projeto" onPress={() => { close(); completeProject(folder); }} />
-                    )}
-                  </Menu>
-                  <Separator />
-                </>
-              )}
-              <Menu>
-                {!archived && <MenuItem icon="archive-outline" label="Arquivar" onPress={() => { update({ category: ParaCategory.Archive, is_archived: true }); close(); }} />}
-                <MenuItem icon="trash-outline" label="Apagar" destructive onPress={() => { close(); trash('folders', folder.id); router.navigate('/'); }} />
-              </Menu>
-            </>
-          )}
-        </Anchored>
-      }>
-      <View style={styles.pills}>
-        {isProject && (
-          <Anchored width={220} trigger={(open) => <Pill icon="ellipse-outline" label={statusName[folder.status]} onPress={open} />}>
-            {(close) => (
-              <Menu>
-                {[ProjectStatus.NotStarted, ProjectStatus.InProgress, ProjectStatus.Review].map((st) => (
-                  <MenuItem key={st} label={statusName[st]} checked={folder.status === st} onPress={() => { update({ status: st }); close(); }} />
-                ))}
-              </Menu>
-            )}
-          </Anchored>
-        )}
-        {isProject && (
-          <Anchored width={300} trigger={(open) => <Pill icon="flag-outline" label={folder.deadline ? `Prazo ${formatDue(folder.deadline, false)}` : 'Prazo'} color={folder.deadline ? 'text' : 'textSecondary'} onPress={open} />}>
-            {(close) => (
-              <>
-                <View style={{ padding: space[3] }}>
-                  <DatePicker value={folder.deadline ? new Date(folder.deadline) : null} onChange={(d) => { update({ deadline: d.toISOString() }); close(); }} />
-                </View>
-                {folder.deadline && (
-                  <>
-                    <Separator />
-                    <Menu>
-                      <MenuItem icon="close-circle-outline" label="Tirar prazo" onPress={() => { update({ deadline: null }); close(); }} />
-                    </Menu>
-                  </>
-                )}
+                    ))}
+                  {!archived && <MenuItem icon="archive-outline" label="Arquivar" onPress={() => { update({ category: ParaCategory.Archive, is_archived: true }); close(); }} />}
+                </Menu>
+                <Separator />
+                <Menu>
+                  <MenuItem icon="trash-outline" label="Apagar" destructive onPress={() => { close(); trash('folders', folder.id); router.navigate('/'); }} />
+                </Menu>
               </>
             )}
           </Anchored>
-        )}
-        {isProject && areas.length > 0 && (
-          <Anchored width={260} trigger={(open) => <Pill icon="cube-outline" label={area?.name ?? 'Área'} onPress={open} />}>
-            {(close) => (
-              <Menu>
-                <MenuItem icon="remove-circle-outline" label="Nenhuma" checked={!folder.parent_area_id} onPress={() => { update({ parent_area_id: null }); close(); }} />
-                {areas.map((a) => (
-                  <MenuItem key={a.id} icon="cube-outline" label={a.name || 'Sem nome'} checked={folder.parent_area_id === a.id} onPress={() => { update({ parent_area_id: a.id }); close(); }} />
-                ))}
-              </Menu>
-            )}
-          </Anchored>
-        )}
-        {archived && <Button title="Tirar do arquivo" icon="arrow-undo-outline" onPress={() => update({ category: ParaCategory.Projects, is_archived: false })} />}
-        {completed && <Button title="Reabrir" icon="arrow-undo-outline" onPress={() => update({ completed_at: null })} />}
-      </View>
-
-      {/* As notas do projeto: o que ele é, sem caixa à volta. */}
-      <Field
-        bare
-        multiline
-        value={folder.notes}
-        onChangeText={(notes) => update({ notes })}
-        placeholder="Notas"
-        style={[styles.notes, { color: c.textSecondary }]}
-      />
-
-      {isArea && (
-        <>
-          <SectionHeader title="Projetos" trailing={<IconButton icon="add" label="Novo projeto" size={17} color="textTertiary" onPress={() => {
-            const created = store.addFolder({ name: '', category: ParaCategory.Projects, parent_area_id: folder.id, color_hex: folder.color_hex });
-            router.navigate(`/folder/${created.id}`);
-          }} />} />
-          {children.map((ch) => {
-            const cp = progress(folderTasks(ch, store.folders, store.tasks));
-            const left = cp.total - cp.done;
-            return (
-              <ListRow
-                key={ch.id}
-                leading={<ProgressPie value={cp.ratio} size={16} />}
-                title={ch.name || 'Novo projeto'}
-                detail={statusName[ch.status]}
-                trailing={
-                  <View style={styles.childMeta}>
-                    {ch.deadline && (
-                      <View style={styles.childDeadline}>
-                        <Icon name="flag-outline" size={12} color="textTertiary" />
-                        <Text variant="meta" color="textTertiary" style={tabular}>{formatDue(ch.deadline, false)}</Text>
-                      </View>
-                    )}
-                    {left > 0 && <Text variant="meta" color="textTertiary" style={tabular}>{left}</Text>}
-                  </View>
-                }
-                onPress={() => router.navigate(`/folder/${ch.id}`)}
-              />
-            );
-          })}
-          {children.length === 0 && <Text variant="meta" color="textTertiary" style={{ padding: space[2] }}>Sem projetos a correr.</Text>}
-          {finishedChildren > 0 && (
-            <Text variant="meta" color="textTertiary" style={{ paddingHorizontal: space[2], paddingTop: space[1] }}>
-              {finishedChildren === 1 ? '1 projeto concluído, no Registo' : `${finishedChildren} projetos concluídos, no Registo`}
-            </Text>
-          )}
+          {wide && !archived && <Button kind="primary" icon="add" title="Nova tarefa" onPress={newTask} />}
         </>
-      )}
-
-      {/* As tarefas soltas primeiro, depois cada secção com as suas. */}
-      <TaskSection title={isArea ? 'Tarefas' : undefined} tasks={loose} context="folder">
-        {wide && <QuickAdd defaults={{ folder_id: folder.id }} />}
-      </TaskSection>
-      {!isArea && <View style={{ height: space[2] }} />}
-      {headings.map((h) => (
-        <HeadingBlock key={h.id} heading={h} tasks={open.filter((t) => t.heading_id === h.id)} />
-      ))}
-      <View style={styles.footerActions}>
-        <Button title="Nova secção" icon="add" onPress={() => store.addHeading(folder.id)} />
-        {done.length > 0 && (
-          <Button title={showDone ? 'Esconder as feitas' : `Mostrar ${done.length} feita${done.length > 1 ? 's' : ''}`} onPress={() => setShowDone(!showDone)} />
+      }>
+      <View style={{ gap: isArea ? 30 : 26 }}>
+        {/* As propriedades do projeto: cada uma diz o que é e o que tem. */}
+        {(isProject || archived) && (
+          <View style={styles.props}>
+            {isProject && (
+              <Anchored width={220} trigger={(openMenu) => <PropChip dot={c[statusTone(folder.status)]} label="Estado" value={statusName[folder.status]} onPress={openMenu} />}>
+                {(close) => (
+                  <Menu>
+                    {[ProjectStatus.NotStarted, ProjectStatus.InProgress, ProjectStatus.Review].map((st) => (
+                      <MenuItem key={st} label={statusName[st]} checked={folder.status === st} onPress={() => { update({ status: st }); close(); }} />
+                    ))}
+                  </Menu>
+                )}
+              </Anchored>
+            )}
+            {isProject && (
+              <Anchored width={300} trigger={(openMenu) => <PropChip label="Prazo" value={folder.deadline ? formatDue(folder.deadline, false) : 'Por definir'} onPress={openMenu} />}>
+                {(close) => (
+                  <>
+                    <View style={{ padding: space[3] }}>
+                      <DatePicker value={folder.deadline ? new Date(folder.deadline) : null} onChange={(d) => { update({ deadline: d.toISOString() }); close(); }} />
+                    </View>
+                    {folder.deadline && (
+                      <>
+                        <Separator />
+                        <Menu>
+                          <MenuItem icon="close-circle-outline" label="Tirar prazo" onPress={() => { update({ deadline: null }); close(); }} />
+                        </Menu>
+                      </>
+                    )}
+                  </>
+                )}
+              </Anchored>
+            )}
+            {isProject && areas.length > 0 && (
+              <Anchored width={260} trigger={(openMenu) => <PropChip dot={area?.color_hex} label="Área" value={area?.name || 'Nenhuma'} onPress={openMenu} />}>
+                {(close) => (
+                  <Menu>
+                    <MenuItem icon="remove-circle-outline" label="Nenhuma" checked={!folder.parent_area_id} onPress={() => { update({ parent_area_id: null }); close(); }} />
+                    {areas.map((a) => (
+                      <MenuItem key={a.id} icon="cube-outline" label={a.name || 'Sem nome'} checked={folder.parent_area_id === a.id} onPress={() => { update({ parent_area_id: a.id }); close(); }} />
+                    ))}
+                  </Menu>
+                )}
+              </Anchored>
+            )}
+            {archived && <Button kind="secondary" title="Tirar do arquivo" icon="arrow-undo-outline" onPress={() => update({ category: ParaCategory.Projects, is_archived: false })} />}
+            {completed && <Button kind="secondary" title="Reabrir" icon="arrow-undo-outline" onPress={() => update({ completed_at: null })} />}
+          </View>
         )}
+
+        {/* As notas: no projeto, numa caixa; na área, texto solto por baixo do título. */}
+        {isArea ? (
+          <Field bare multiline value={folder.notes} onChangeText={(notes) => update({ notes })} placeholder="Notas" style={[styles.areaNotes, { color: c.textSecondary }]} />
+        ) : (
+          <View style={[styles.notesBox, { backgroundColor: c.card, borderColor: c.border }]}>
+            <Field bare multiline value={folder.notes} onChangeText={(notes) => update({ notes })} placeholder="Notas" style={styles.notesInput} />
+          </View>
+        )}
+
+        {isArea && (
+          <Section
+            title="Projetos"
+            count={children.length}
+            action={
+              <SectionAction icon="add" label="Novo projeto" onPress={() => {
+                const created = store.addFolder({ name: '', category: ParaCategory.Projects, parent_area_id: folder.id, color_hex: folder.color_hex });
+                router.navigate(`/folder/${created.id}`);
+              }} />
+            }>
+            {children.length > 0 ? (
+              <View style={{ gap: 12 }}>
+                {pairs(children, wide ? 2 : 1).map((row) => (
+                  <View key={row.map((r) => r?.id).join()} style={{ flexDirection: 'row', gap: 12 }}>
+                    {row.map((ch, i) => (ch ? <ProjectCard key={ch.id} project={ch} /> : <View key={i} style={{ flex: 1 }} />))}
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <Text variant="meta" color="textQuaternary" style={[styles.empty, { borderColor: c.border }]}>Sem projetos a correr.</Text>
+            )}
+            {finishedChildren > 0 && (
+              <Pressable onPress={() => router.navigate('/logbook')} accessibilityRole="link" style={styles.logbookLink}>
+                <Icon name="checkmark" size={13} color="doneText" />
+                <Text variant="meta" color="textQuaternary">{finishedChildren === 1 ? '1 projeto concluído, no Registo' : `${finishedChildren} projetos concluídos, no Registo`}</Text>
+              </Pressable>
+            )}
+          </Section>
+        )}
+
+        {/* As tarefas soltas primeiro, depois cada secção com as suas; as feitas, a pedido. */}
+        <Section title="Tarefas" count={isArea ? open.length : undefined} action={<SectionAction icon="add" label="Nova secção" onPress={() => store.addHeading(folder.id)} />}>
+          <View style={[styles.list, { borderTopColor: c.border }]}>
+            <TaskSection tasks={loose} context="folder">
+              {wide && <QuickAdd defaults={{ folder_id: folder.id }} />}
+            </TaskSection>
+          </View>
+          {headings.map((h) => (
+            <HeadingBlock key={h.id} heading={h} tasks={open.filter((t) => t.heading_id === h.id)} />
+          ))}
+          {done.length > 0 && (
+            <View style={styles.tasksFooter}>
+              <SectionAction label={showDone ? 'Esconder feitas' : `Mostrar feitas (${done.length})`} onPress={() => setShowDone(!showDone)} />
+            </View>
+          )}
+          {showDone && (
+            <View style={[styles.list, { borderTopColor: c.border, marginTop: space[2] }]}>
+              <TaskSection tasks={done} context="folder" />
+            </View>
+          )}
+        </Section>
+
+        <Section
+          title="Notas"
+          count={isArea ? notes.length : undefined}
+          action={<SectionAction icon="add" label="Nova nota" onPress={() => router.navigate(`/note/${store.addNote({ folder_id: folder.id }).id}`)} />}>
+          <NotesList notes={notes} withFolder={isArea && wide} />
+        </Section>
       </View>
-      {showDone && <TaskSection tasks={done} context="folder" />}
-
-      <SectionHeader
-        title="Notas"
-        trailing={<IconButton icon="create-outline" label="Nova nota" size={17} color="textTertiary" onPress={() => router.navigate(`/note/${store.addNote({ folder_id: folder.id }).id}`)} />}
-      />
-      {notes.map((n) => (
-        <ListRow key={n.id} leading={<Icon name="document-text-outline" size={17} color="textTertiary" />} title={noteTitle(n)} detail={noteExcerpt(n) || undefined} onPress={() => router.navigate(`/note/${n.id}`)} />
-      ))}
-      {notes.length === 0 && <Text variant="meta" color="textTertiary" style={{ padding: space[2] }}>Sem notas.</Text>}
-
     </Page>
+  );
+}
+
+const smooth = Platform.OS === 'web' ? ({ transitionProperty: 'background-color, border-color', transitionDuration: '150ms' } as object) : null;
+type Hover = { pressed: boolean; hovered?: boolean };
+
+const statusTone = (s: ProjectStatus): 'statusIdle' | 'statusActive' | 'statusReview' =>
+  s === ProjectStatus.InProgress ? 'statusActive' : s === ProjectStatus.Review ? 'statusReview' : 'statusIdle';
+
+/** Divide uma lista em filas de `n`, a última completa com vazios. */
+function pairs<T>(list: T[], n: number): (T | null)[][] {
+  const rows: (T | null)[][] = [];
+  for (let i = 0; i < list.length; i += n) rows.push(Array.from({ length: n }, (_, j) => list[i + j] ?? null));
+  return rows;
+}
+
+/** O botão só com ícone, com fundo e contorno, ao lado do botão principal. */
+function GhostIcon({ icon, label, onPress }: { icon: IconName; label: string; onPress: (e: GestureResponderEvent) => void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={(state) => {
+        const on = (state as Hover).hovered || state.pressed;
+        return [styles.ghost, smooth, { backgroundColor: on ? c.well : c.surface, borderColor: c.border }];
+      }}>
+      <Icon name={icon} size={15} color="textSecondary" />
+    </Pressable>
+  );
+}
+
+/** Uma propriedade do projeto: o nome a apagado, o valor a cheio, e às vezes um ponto de cor. */
+function PropChip({ label, value, dot, onPress }: { label: string; value: string; dot?: string; onPress: (e: GestureResponderEvent) => void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}`}
+      style={(state) => {
+        const on = (state as Hover).hovered || state.pressed;
+        return [styles.chip, smooth, { backgroundColor: on ? c.well : c.surface, borderColor: on ? c.borderHover : c.border }];
+      }}>
+      {dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
+      <Text variant="meta" color="textQuaternary">{label}</Text>
+      <Text variant="meta" style={{ fontWeight: '500' }}>{value}</Text>
+    </Pressable>
+  );
+}
+
+/** Uma secção da página: o nome, às vezes quantos tem, e uma ação à direita. */
+function Section({ title, count, action, children }: { title: string; count?: number; action?: ReactNode; children: ReactNode }) {
+  return (
+    <View>
+      <View style={styles.sectionHead}>
+        <Text variant="headline" accessibilityRole="header">{title}</Text>
+        {count !== undefined && <Text variant="small" color="textQuaternary" style={[tabular, { fontWeight: '500' }]}>{count}</Text>}
+        <View style={{ flex: 1 }} />
+        {action}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function SectionAction({ icon, label, onPress }: { icon?: IconName; label: string; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={(state) => [styles.sectionAction, smooth, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
+      {(state) => {
+        const on = (state as Hover).hovered;
+        return (
+          <>
+            {icon && <Icon name={icon} size={13} color={on ? 'text' : 'textTertiary'} />}
+            <Text variant="control" color={on ? 'text' : 'textTertiary'}>{label}</Text>
+          </>
+        );
+      }}
+    </Pressable>
+  );
+}
+
+/** Um projeto dentro da área: nome e prazo, estado e o que falta, e a barra do progresso. */
+function ProjectCard({ project }: { project: Folder }) {
+  const c = useColors();
+  const store = useStore();
+  const cp = progress(folderTasks(project, store.folders, store.tasks));
+  const left = cp.total - cp.done;
+  const pct = Math.round(cp.ratio * 100);
+  return (
+    <Pressable
+      onPress={() => router.navigate(`/folder/${project.id}`)}
+      accessibilityRole="link"
+      accessibilityLabel={`${project.name || 'Novo projeto'}, ${statusName[project.status]}, ${pct}% feito`}
+      style={(state) => {
+        const on = (state as Hover).hovered || state.pressed;
+        return [styles.card, smooth, { backgroundColor: on ? c.surface : c.card, borderColor: on ? c.borderHover : c.border }];
+      }}>
+      <View style={styles.cardTop}>
+        <Text variant="body" numberOfLines={2} style={{ flex: 1, fontWeight: '500' }}>{project.name || 'Novo projeto'}</Text>
+        {project.deadline && <Text variant="small" color="textTertiary" style={[tabular, { paddingTop: 2 }]}>{formatShortDate(project.deadline)}</Text>}
+      </View>
+      <View style={styles.cardMeta}>
+        <View style={styles.status}>
+          <View style={[styles.dot, { backgroundColor: c[statusTone(project.status)] }]} />
+          <Text variant="meta" color="textSecondary">{statusName[project.status]}</Text>
+        </View>
+        <Text variant="meta" color="textTertiary" style={tabular}>{left ? `${left} tarefa${left > 1 ? 's' : ''} por fazer` : 'Nada por fazer'}</Text>
+      </View>
+      <View style={styles.progress}>
+        <View style={[styles.track, { backgroundColor: c.track }]}>
+          <View style={{ width: `${pct}%`, height: '100%', borderRadius: 2, backgroundColor: project.status === ProjectStatus.Review ? c.statusReview : c.accentText }} />
+        </View>
+        <Text variant="small" color="textTertiary" style={[tabular, styles.pct]}>{pct}%</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** As notas: no projeto, nome e quando; na área, também de que projeto são. */
+function NotesList({ notes, withFolder }: { notes: Note[]; withFolder: boolean }) {
+  const c = useColors();
+  const { folders } = useStore();
+  if (notes.length === 0) {
+    return <Text variant="meta" color="textQuaternary" style={[styles.empty, { borderColor: c.border, borderBottomColor: c.rowLine }]}>Sem notas.</Text>;
+  }
+  return (
+    <View style={[styles.list, { borderTopColor: c.border }]}>
+      {withFolder && (
+        <View style={[styles.noteRow, styles.noteHead, { borderBottomColor: c.border }]}>
+          <Text variant="small" color="textQuaternary" style={[styles.noteCol, { fontWeight: '500' }]}>Nota</Text>
+          <Text variant="small" color="textQuaternary" style={[styles.noteCol, { fontWeight: '500' }]}>Projeto</Text>
+          <Text variant="small" color="textQuaternary" style={{ fontWeight: '500' }}>Editada</Text>
+        </View>
+      )}
+      {notes.map((n) => (
+        <View key={n.id} style={[styles.noteFrame, { borderBottomColor: c.rowLine }]}>
+          <Pressable
+            onPress={() => router.navigate(`/note/${n.id}`)}
+            accessibilityRole="link"
+            style={(state) => [styles.noteRow, styles.noteItem, smooth, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
+            <Text variant="body" numberOfLines={1} style={styles.noteCol}>{noteTitle(n)}</Text>
+            {withFolder && <Text variant="row" color="textSecondary" numberOfLines={1} style={styles.noteCol}>{folders.find((f) => f.id === n.folder_id)?.name || '—'}</Text>}
+            <Text variant="meta" color="textTertiary" style={tabular}>{relativeAge(n.updated_at)}</Text>
+          </Pressable>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -277,22 +425,23 @@ function FolderPage({ folder }: { folder: Folder }) {
  * só tem "Apagar" — as tarefas ficam no projeto, sem secção.
  */
 function HeadingBlock({ heading, tasks }: { heading: Heading; tasks: Task[] }) {
+  const c = useColors();
   const wide = useIsWide();
   const store = useStore();
   const [fresh] = useState(!heading.title);
   return (
-    <View style={{ marginTop: space[8] }}>
+    <View style={{ marginTop: 26 }}>
       <View style={styles.headingRow}>
         <Field
           bare
-          variant="headline"
+          variant="rowStrong"
           value={heading.title}
           onChangeText={(title) => store.updateHeading(heading.id, { title })}
           placeholder="Nova secção"
           autoFocus={fresh}
-          style={{ flex: 1 }}
+          style={{ flex: 1, color: c.textSecondary }}
         />
-        <Anchored width={220} trigger={(open) => <IconButton icon="ellipsis-horizontal" label="Mais" size={17} color="textTertiary" onPress={open} />}>
+        <Anchored width={220} trigger={(open) => <IconButton icon="ellipsis-horizontal" label="Mais" size={15} color="textTertiary" onPress={open} />}>
           {(close) => (
             <Menu>
               <MenuItem icon="trash-outline" label="Apagar secção" destructive onPress={() => { close(); store.deleteHeading(heading.id); }} />
@@ -300,20 +449,43 @@ function HeadingBlock({ heading, tasks }: { heading: Heading; tasks: Task[] }) {
           )}
         </Anchored>
       </View>
-      <Separator />
-      <TaskSection tasks={tasks} context="folder">
-        {wide && <QuickAdd defaults={{ folder_id: heading.folder_id, heading_id: heading.id }} />}
-      </TaskSection>
+      <View style={[styles.list, { borderTopColor: c.border }]}>
+        <TaskSection tasks={tasks} context="folder">
+          {wide && <QuickAdd defaults={{ folder_id: heading.folder_id, heading_id: heading.id }} />}
+        </TaskSection>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  notes: { marginTop: space[3], marginLeft: 36, minHeight: 24 },
-  childMeta: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  childDeadline: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  headingRow: { flexDirection: 'row', alignItems: 'center', minHeight: 28, paddingBottom: space[1], gap: space[2] },
-  footerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[1], marginTop: space[4], marginLeft: -space[2] },
   titleIcon: { width: 28, alignItems: 'center' },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2, marginLeft: 36 - space[2] },
+  areaDot: { width: 10, height: 10, borderRadius: 5, marginRight: 3 },
+  ghost: { width: 28, height: 28, borderRadius: radius.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  props: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginLeft: 36, marginTop: -12 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: 10, borderRadius: radius.sm, borderWidth: 1 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  notesBox: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.banner, borderWidth: 1 },
+  notesInput: { minHeight: 44, fontSize: 13, lineHeight: 19.5 },
+  areaNotes: { marginLeft: 21, marginTop: -14, minHeight: 28, fontSize: 13, lineHeight: 20 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 8, marginRight: -8, borderRadius: radius.xs },
+  list: { borderTopWidth: StyleSheet.hairlineWidth },
+  tasksFooter: { flexDirection: 'row', marginTop: 12, marginLeft: -8 },
+  empty: { paddingVertical: 16, paddingHorizontal: 4, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
+  card: { flex: 1, padding: 15, paddingHorizontal: 16, gap: 12, borderRadius: radius.md, borderWidth: 1 },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  cardMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  progress: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  track: { flex: 1, height: 3, borderRadius: 2, overflow: 'hidden' },
+  pct: { minWidth: 28, textAlign: 'right' },
+  logbookLink: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 10, paddingVertical: 4, alignSelf: 'flex-start' },
+  noteRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 38, paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  noteHead: { minHeight: 0 },
+  // A linha de uma nota: o fio por fora, o fundo do hover arredondado por dentro.
+  noteFrame: { paddingVertical: 2, borderBottomWidth: StyleSheet.hairlineWidth },
+  noteItem: { minHeight: 34, paddingVertical: 6, paddingHorizontal: 8, marginHorizontal: -4, borderRadius: radius.button, borderBottomWidth: 0 },
+  noteCol: { flex: 1, minWidth: 0 },
+  headingRow: { flexDirection: 'row', alignItems: 'center', minHeight: 28, marginBottom: 6, gap: space[2] },
 });

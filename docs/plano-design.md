@@ -22,7 +22,8 @@ continua a valer):
 - **Letra.** Inter em todas as plataformas. Nos ecrãs largos a escala é densa
   (linhas de 12,5, títulos de 24); no telemóvel mantém os tamanhos do polegar.
 - **Forma.** Visto quadrado de cantos suaves, linhas de lista com um fio por
-  baixo, cantos de 5 a 12, barra de topo de 46 com o nome da página e as ações.
+  baixo, cantos de 5 a 12. Sem barra de topo: as ações de cada página ficam à
+  direita do título.
 - **Painel.** Nos ecrãs largos a app abre no Painel: saudação, lembrança da
   revisão, Hoje ao lado de Em breve, projetos em cartões e as últimas notas.
 

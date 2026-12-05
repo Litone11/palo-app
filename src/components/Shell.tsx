@@ -87,8 +87,6 @@ export function useNavGroups(): Nav[][] {
     [
       list('today', 'star-outline', { drop: 'today', count: today.length, alert: today.filter((t) => isOverdue(t, now) || (t.deadline && new Date(t.deadline) <= now)).length }),
       list('upcoming', 'calendar-outline', { match: (p) => p === '/upcoming' || p === '/calendar' }),
-      list('anytime', 'layers-outline'),
-      list('someday', 'archive-outline', { drop: 'someday' }),
     ],
     [list('logbook', 'checkmark-done-circle-outline')],
     [
@@ -351,7 +349,7 @@ const styles = StyleSheet.create({
   // A sidebar do Juice: 224 de largura, um fio à direita, a marca no topo à
   // altura da barra de topo, e as definições num rodapé com um fio por cima.
   sidebar: { width: layout.sidebarWidth, borderRightWidth: 1 },
-  sidebarTop: { height: layout.topbarHeight, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },
+  sidebarTop: { height: 46, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   nav: { paddingTop: 6, paddingBottom: 14, paddingHorizontal: 10, gap: 2 },
   group: { gap: 2, marginTop: 10 },

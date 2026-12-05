@@ -13,7 +13,7 @@ export type Editing = { id: string; discardIfEmpty?: boolean };
 type OpenTask = (id: string, options?: { discardIfEmpty?: boolean }) => void;
 
 /** Onde se pode largar uma tarefa arrastada: uma lista do sistema ou uma pasta. */
-export type DropTarget = 'inbox' | 'today' | 'someday' | `folder:${string}`;
+export type DropTarget = 'inbox' | 'today' | `folder:${string}`;
 
 /** O menu de uma ou mais tarefas: no ponto do clique direito, ou numa folha no telemóvel. */
 export type TaskMenu = { ids: string[]; at: { x: number; y: number } | null; mode?: 'all' | 'when' | 'move' };
@@ -112,7 +112,7 @@ export const useOpenTask = () => useContext(FrameContext).open;
 
 /**
  * O ecrã à frente diz onde cai uma tarefa criada pelo botão + (a pasta dele,
- * hoje, algum dia). Vale enquanto o ecrã estiver focado; ao sair, volta a
+ * hoje). Vale enquanto o ecrã estiver focado; ao sair, volta a
  * não haver nada (a tarefa vai para a Entrada).
  */
 export function useCapture(defaults: Partial<Task>) {

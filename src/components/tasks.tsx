@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 
@@ -17,7 +17,7 @@ import { useColors, useDense } from '@/theme/theme';
 import { Anchored, Field, Icon, IconButton, Menu, MenuItem, Pill, Separator, Sheet, Text, Touchable, useIsWide } from '@/ui';
 
 import { DatePicker } from './DatePicker';
-import { TimeField } from './TimeField';
+import { WhenButton } from './WhenPicker';
 import { useFrame } from './editing';
 
 /**
@@ -92,7 +92,7 @@ export function OverdueTag({ label }: { label: string }) {
  * repetir: em "Hoje" não se escreve "Hoje", num projeto não se escreve o nome
  * do projeto.
  */
-export type RowContext = 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' | 'logbook' | 'folder' | 'note';
+export type RowContext = 'inbox' | 'today' | 'upcoming' | 'logbook' | 'folder' | 'note';
 
 /**
  * Uma tarefa numa lista. Sem bordas nem caixas: o visto, o título, e à
@@ -139,7 +139,7 @@ export const TaskRow = memo(function TaskRow({
 }) {
   const today = isToday(task);
   // Em "Qualquer altura" e nas pastas, uma estrela diz "isto é para hoje".
-  const showStar = today && (context === 'anytime' || context === 'folder' || context === 'note');
+  const showStar = today && (context === 'folder' || context === 'note');
   const showWhen = !!task.when_date && !today && !task.is_completed && context !== 'upcoming' && context !== 'logbook';
   const folder = wide ? folderName : undefined;
   const urgent = !!task.deadline && (isOverdue(task) || sameDay(new Date(task.deadline), new Date()));
@@ -162,60 +162,64 @@ export const TaskRow = memo(function TaskRow({
     task.recurrence ? 'repete' : null,
   ].filter(Boolean).join(', ');
 
+  // O fio fica por fora; por dentro, o fundo do hover e da seleção é arredondado
+  // e não toca no fio.
   return (
-    <Touchable
-      onPress={(e) => handlers.press(task, e)}
-      selected={selected}
-      rounded={0}
-      style={[styles.row, wide && styles.rowWide, { borderBottomColor: rowLine }]}
-      accessibilityRole="button"
-      accessibilityLabel={spoken}
-      accessibilityHint="Abre a tarefa"
-      accessibilityState={{ selected }}
-      accessibilityActions={[
-        { name: 'complete', label: task.is_completed ? 'Reabrir' : 'Concluir' },
-        { name: 'when', label: 'Quando…' },
-        { name: 'move', label: 'Mover…' },
-        { name: 'trash', label: 'Apagar' },
-      ]}
-      onAccessibilityAction={(e) => handlers.action(task, e.nativeEvent.actionName)}>
-      <Checkbox checked={task.is_completed} onPress={() => handlers.toggle(task)} label={task.title || 'Nova tarefa'} />
-      <View style={styles.rowBody}>
-        {showStar && <Icon name={task.when_bucket === 'evening' ? 'moon-outline' : 'star-outline'} size={13} color="textTertiary" />}
-        <Text
-          variant="row"
-          color={task.is_completed ? 'doneText' : 'text'}
-          style={[styles.title, task.is_completed && { textDecorationLine: 'line-through' }]}
-          numberOfLines={1}>
-          {task.title || 'Nova tarefa'}
-        </Text>
-        <View style={styles.rowMeta}>
-          {task.notes ? <Icon name="document-text-outline" size={13} color="textTertiary" /> : null}
-          {stepsTotal > 0 && (
-            <Text variant="meta" color="textTertiary" style={tabular}>{stepsDone}/{stepsTotal}</Text>
-          )}
-          {task.recurrence && <Icon name="repeat-outline" size={13} color="textTertiary" />}
-          {folder ? <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1 }}>{folder}</Text> : null}
-          {showWhen && (
-            <Text variant="meta" color="textTertiary" numberOfLines={1} style={[tabular, { flexShrink: 0 }]}>{formatDue(task.when_date!, task.has_when_time)}</Text>
-          )}
-          {task.has_when_time && today && task.when_date && (
-            <Text variant="meta" color="textTertiary" style={[tabular, { flexShrink: 0 }]}>{formatDue(task.when_date, true).split(', ')[1]}</Text>
-          )}
-          {task.deadline && !task.is_completed && (urgent ? (
-            <OverdueTag label={deadlineLabel(task.deadline)} />
-          ) : (
-            <View style={styles.deadline}>
-              <Icon name="flag-outline" size={12} color="textTertiary" />
-              <Text variant="meta" color="textTertiary" numberOfLines={1} style={tabular}>
-                {deadlineLabel(task.deadline)}
-              </Text>
-            </View>
-          ))}
-          {!task.is_completed && <PriorityBadge priority={task.priority} />}
+    <View style={[styles.frame, { borderBottomColor: rowLine }]}>
+      <Touchable
+        onPress={(e) => handlers.press(task, e)}
+        selected={selected}
+        rounded={radius.button}
+        style={[styles.item, wide && styles.itemWide]}
+        accessibilityRole="button"
+        accessibilityLabel={spoken}
+        accessibilityHint="Abre a tarefa"
+        accessibilityState={{ selected }}
+        accessibilityActions={[
+          { name: 'complete', label: task.is_completed ? 'Reabrir' : 'Concluir' },
+          { name: 'when', label: 'Quando…' },
+          { name: 'move', label: 'Mover…' },
+          { name: 'trash', label: 'Apagar' },
+        ]}
+        onAccessibilityAction={(e) => handlers.action(task, e.nativeEvent.actionName)}>
+        <Checkbox checked={task.is_completed} onPress={() => handlers.toggle(task)} label={task.title || 'Nova tarefa'} />
+        <View style={styles.rowBody}>
+          {showStar && <Icon name={task.when_bucket === 'evening' ? 'moon-outline' : 'star-outline'} size={13} color="textTertiary" />}
+          <Text
+            variant="row"
+            color={task.is_completed ? 'doneText' : 'text'}
+            style={[styles.title, task.is_completed && { textDecorationLine: 'line-through' }]}
+            numberOfLines={1}>
+            {task.title || 'Nova tarefa'}
+          </Text>
+          <View style={styles.rowMeta}>
+            {task.notes ? <Icon name="document-text-outline" size={13} color="textTertiary" /> : null}
+            {stepsTotal > 0 && (
+              <Text variant="meta" color="textTertiary" style={tabular}>{stepsDone}/{stepsTotal}</Text>
+            )}
+            {task.recurrence && <Icon name="repeat-outline" size={13} color="textTertiary" />}
+            {folder ? <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1 }}>{folder}</Text> : null}
+            {showWhen && (
+              <Text variant="meta" color="textTertiary" numberOfLines={1} style={[tabular, { flexShrink: 0 }]}>{formatDue(task.when_date!, task.has_when_time)}</Text>
+            )}
+            {task.has_when_time && today && task.when_date && (
+              <Text variant="meta" color="textTertiary" style={[tabular, { flexShrink: 0 }]}>{formatDue(task.when_date, true).split(', ')[1]}</Text>
+            )}
+            {task.deadline && !task.is_completed && (urgent ? (
+              <OverdueTag label={deadlineLabel(task.deadline)} />
+            ) : (
+              <View style={styles.deadline}>
+                <Icon name="flag-outline" size={12} color="textTertiary" />
+                <Text variant="meta" color="textTertiary" numberOfLines={1} style={tabular}>
+                  {deadlineLabel(task.deadline)}
+                </Text>
+              </View>
+            ))}
+            {!task.is_completed && <PriorityBadge priority={task.priority} />}
+          </View>
         </View>
-      </View>
-    </Touchable>
+      </Touchable>
+    </View>
   );
 });
 
@@ -232,7 +236,7 @@ export function QuickAdd({ defaults = {}, placeholder }: { defaults?: Partial<Ta
   const parsed = text.trim() ? parseQuickAdd(text, live(folders).filter((f) => !f.completed_at)) : null;
   const hints = parsed
     ? [
-        parsed.when_bucket === 'someday' ? 'Algum dia' : parsed.when_bucket === 'evening' ? 'Esta noite' : parsed.when_date && formatDue(parsed.when_date, parsed.has_when_time),
+        parsed.when_bucket === 'evening' ? 'Esta noite' : parsed.when_date && formatDue(parsed.when_date, parsed.has_when_time),
         parsed.folder_id && folders.find((f) => f.id === parsed.folder_id)?.name,
         parsed.priority < 4 && `P${parsed.priority}`,
         parsed.recurrence && recurrenceName(parsed.recurrence),
@@ -290,14 +294,6 @@ const repeatOptions = (base: Date): (Recurrence | null)[] => [
   { kind: 'weekly', weekday: base.getDay() + 1 },
   { kind: 'monthly', day: base.getDate() },
 ];
-
-/** Como se diz o "quando" de uma tarefa num botão. */
-export function whenLabel(task: Task): string | null {
-  if (task.when_bucket === 'someday') return 'Algum dia';
-  if (!task.when_date) return null;
-  if (task.when_bucket === 'evening' && isToday(task)) return 'Esta noite';
-  return formatDue(task.when_date, task.has_when_time);
-}
 
 /** Fechar o editor; uma tarefa acabada de criar pelo + e deixada vazia não fica. */
 function useCloseEditor() {
@@ -381,33 +377,7 @@ function TaskCard({ task }: { task: Task }) {
   );
 }
 
-/**
- * Quando, ao minuto, numa linha: o dia (que abre o "Quando") e a hora de
- * início e de fim, que dá a duração. Aparece no editor do calendário.
- */
-function Schedule({ task, update, dateButton }: { task: Task; update: (patch: Partial<Task>) => void; dateButton: ReactNode }) {
-  const d = new Date(task.when_date!);
-  const at = (m: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(m / 60), m % 60).toISOString();
-  const start = task.has_when_time ? d.getHours() * 60 + d.getMinutes() : null;
-  const span = task.duration ?? 30;
-  return (
-    <View style={styles.schedule}>
-      {dateButton}
-      {start === null ? (
-        <Pill icon="time-outline" label="Pôr hora" onPress={() => update({ when_date: at(9 * 60), has_when_time: true })} />
-      ) : (
-        <>
-          {/* Mudar o início leva a tarefa inteira; o fim muda a duração. */}
-          <TimeField label="Início" value={start} onChange={(m) => update({ when_date: at(m), has_when_time: true, duration: Math.min(span, 24 * 60 - m) })} />
-          <Text variant="meta" color="textTertiary">–</Text>
-          <TimeField label="Fim" value={Math.min(24 * 60, start + span)} from={start} onChange={(m) => update({ duration: m - start })} />
-        </>
-      )}
-    </View>
-  );
-}
-
-export function EditorBody({ task, onClose, onTrash, inline, schedule }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean; schedule?: boolean }) {
+export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean }) {
   const c = useColors();
   const store = useStore();
   const { linger } = useFrame();
@@ -421,83 +391,6 @@ export function EditorBody({ task, onClose, onTrash, inline, schedule }: { task:
   const headings = folder ? store.headings.filter((h) => h.folder_id === folder.id).sort((a, b) => a.sort_order - b.sort_order) : [];
   const heading = headings.find((h) => h.id === task.heading_id);
   const steps = store.checklist_items.filter((s) => s.task_id === task.id).sort((a, b) => a.sort_order - b.sort_order);
-  const label = whenLabel(task);
-  // No calendário, o dia e as horas ficam numa linha só, por cima dos outros.
-  const scheduled = !!schedule && !!task.when_date && !task.when_bucket;
-
-  // O "Quando": o botão muda (no calendário é só o dia), o menu é o mesmo.
-  const whenMenu = (trigger: (open: (e: GestureResponderEvent) => void) => ReactNode) => (
-    <Anchored width={300} trigger={trigger}>
-      {(close) => {
-        const set = (patch: Partial<Task>) => {
-          close();
-          update(patch);
-        };
-        return (
-          <>
-            <Menu>
-              <MenuItem icon="star-outline" label="Hoje" onPress={() => set(when.today())} />
-              <MenuItem icon="moon-outline" label="Esta noite" onPress={() => set(when.evening())} />
-              <MenuItem icon="sunny-outline" label="Amanhã" onPress={() => set(when.tomorrow())} />
-            </Menu>
-            <Separator />
-            <View style={{ padding: space[3] }}>
-              <DatePicker
-                value={whenDate}
-                onChange={(d) => {
-                  const keepTime = whenDate && task.has_when_time;
-                  set(keepTime ? { when_date: new Date(d.getFullYear(), d.getMonth(), d.getDate(), whenDate.getHours(), whenDate.getMinutes()).toISOString(), when_bucket: null } : when.on(d));
-                }}
-              />
-            </View>
-            {whenDate && scheduled && (
-              <>
-                <Separator />
-                <Menu>
-                  <MenuItem
-                    icon="sunny-outline"
-                    label="Dia todo, sem hora"
-                    checked={!task.has_when_time}
-                    onPress={() =>
-                      set(task.has_when_time ? { when_date: startOfDay(whenDate).toISOString(), has_when_time: false } : { when_date: new Date(whenDate.getFullYear(), whenDate.getMonth(), whenDate.getDate(), 9).toISOString(), has_when_time: true })
-                    }
-                  />
-                </Menu>
-              </>
-            )}
-            {whenDate && !scheduled && (
-              <>
-                <Separator />
-                <View style={[styles.pills, { padding: space[2], paddingLeft: space[3], gap: space[2] }]}>
-                  <Icon name="time-outline" size={15} color="textTertiary" />
-                  {task.has_when_time ? (
-                    <TimeField
-                      label="Hora"
-                      value={whenDate.getHours() * 60 + whenDate.getMinutes()}
-                      onChange={(m) => update({ when_date: new Date(whenDate.getFullYear(), whenDate.getMonth(), whenDate.getDate(), Math.floor(m / 60), m % 60).toISOString(), has_when_time: true })}
-                    />
-                  ) : (
-                    <Text variant="meta" color="textSecondary">Sem hora</Text>
-                  )}
-                  <View style={{ flex: 1 }} />
-                  <Pill
-                    label={task.has_when_time ? 'Tirar hora' : 'Pôr hora'}
-                    onPress={() => update(task.has_when_time ? { when_date: startOfDay(whenDate).toISOString(), has_when_time: false } : { when_date: new Date(whenDate.getFullYear(), whenDate.getMonth(), whenDate.getDate(), 9).toISOString(), has_when_time: true })}
-                  />
-                </View>
-              </>
-            )}
-            <Separator />
-            <Menu>
-              <MenuItem icon="archive-outline" label="Algum dia" checked={task.when_bucket === 'someday'} onPress={() => set(when.someday())} />
-              {label && <MenuItem icon="close-circle-outline" label="Tirar data" onPress={() => set(when.clear())} />}
-            </Menu>
-          </>
-        );
-      }}
-    </Anchored>
-  );
-
   const body = (
     <>
       <View style={styles.editorHead}>
@@ -547,19 +440,10 @@ export function EditorBody({ task, onClose, onTrash, inline, schedule }: { task:
         </View>
       </View>
 
-      {scheduled && (
-        <>
-          <Separator />
-          <Schedule task={task} update={update} dateButton={whenMenu((open) => <Pill icon="calendar-outline" label={formatDue(task.when_date!, false)} active onPress={open} />)} />
-        </>
-      )}
-
       <Separator />
 
       <View style={styles.pills}>
-        {!scheduled && whenMenu((open) => (
-          <Pill icon={task.when_bucket === 'someday' ? 'archive-outline' : task.when_bucket === 'evening' ? 'moon-outline' : 'calendar-outline'} label={label ?? 'Quando'} active={!!label} onPress={open} />
-        ))}
+        <WhenButton task={task} onChange={update} />
 
         <Anchored width={300} trigger={(open) => <Pill icon="flag-outline" label={task.deadline ? deadlineLabel(task.deadline) : 'Prazo'} active={!!task.deadline} onPress={open} />}>
           {(close) => (
@@ -650,6 +534,11 @@ const styles = StyleSheet.create({
   // A linha do Juice: 36 de altura nos ecrãs largos, com um fio por baixo.
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight - 4, paddingHorizontal: space[1], paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   rowWide: { minHeight: 36, gap: 10 },
+  // Uma tarefa: o fio por baixo no `frame`, o fundo arredondado no `item`, que
+  // sai um pouco para os lados para o visto ficar onde estava.
+  frame: { paddingVertical: 2, borderBottomWidth: StyleSheet.hairlineWidth },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight - 8, paddingVertical: 4, paddingHorizontal: space[1] + 4, marginHorizontal: -4 },
+  itemWide: { minHeight: 32, gap: 10 },
   tag: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.xs, flexShrink: 0 },
   rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] },
   // O título ganha sempre: a informação à direita encolhe primeiro, e nunca
@@ -666,6 +555,5 @@ const styles = StyleSheet.create({
   step: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 32 },
   gutterIcon: { width: 18, alignItems: 'center' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2 },
-  schedule: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 44 },
 });
 

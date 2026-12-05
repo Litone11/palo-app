@@ -185,8 +185,6 @@ export const layout = {
   /** Largura máxima das listas, para não se lerem de ponta a ponta do monitor. */
   readingWidth: 720,
   sidebarWidth: 224,
-  /** A barra de topo dos ecrãs largos. */
-  topbarHeight: 46,
   /** A largura do Painel. */
   dashboardWidth: 920,
   /** A partir daqui há sidebar em vez de navegação em pilha. */

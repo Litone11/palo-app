@@ -7,7 +7,7 @@ import { when } from './lists';
 import { useStore } from './store';
 import type { Task } from './types';
 
-export type WhenChoice = 'today' | 'evening' | 'tomorrow' | 'someday' | 'clear';
+export type WhenChoice = 'today' | 'evening' | 'tomorrow' | 'clear';
 
 /**
  * O que se faz a uma ou várias tarefas de uma vez: o menu de contexto, a
@@ -23,9 +23,6 @@ export function useTaskActions() {
     () => ({
       setWhen: (ids: string[], choice: WhenChoice) => {
         for (const id of ids) updateTask(id, when[choice]());
-      },
-      setWhenDate: (ids: string[], d: Date) => {
-        for (const id of ids) updateTask(id, when.on(d));
       },
       move: (ids: string[], folderId: string | null) => {
         for (const id of ids) updateTask(id, { folder_id: folderId, heading_id: null });

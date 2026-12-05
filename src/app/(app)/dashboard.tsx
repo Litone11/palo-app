@@ -49,7 +49,6 @@ export default function Dashboard() {
   return (
     <Page
       title={greeting(now)}
-      crumb="Painel"
       icon={<TitleIcon name="grid-outline" />}
       subtitle={`${weekdays[now.getDay()]}, ${now.getDate()} de ${months[now.getMonth()]}`}
       width={layout.dashboardWidth}

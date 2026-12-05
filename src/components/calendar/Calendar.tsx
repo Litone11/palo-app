@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type ViewInstance } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { useCapture } from '@/components/editing';
 import { EditorBody } from '@/components/tasks';
 import { addDays, formatDue, monthLong, sameDay, startOfDay } from '@/lib/dates';
 import { haptic } from '@/lib/haptics';
-import { when } from '@/lib/lists';
+import { isUpcoming, listName, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
 import { useTrash } from '@/lib/useTrash';
 import { typing } from '@/lib/web';
@@ -52,7 +52,12 @@ function isoWeek(d: Date) {
  * (← → T, e D, S, M para a vista). Uma tarefa abre-se num popover junto
  * dela, sem sair do calendário.
  */
-export function Calendar({ view, onView }: { view: CalendarView; onView: (v: CalendarView | 'list') => void }) {
+export function Calendar({ view: shownAs, onView, list }: { view: CalendarView | 'list'; onView: (v: CalendarView | 'list') => void; list?: ReactNode }) {
+  // A lista vive aqui dentro para ter o mesmo painel que o dia: por dentro
+  // conta como a vista de um dia (as setas e o mês pequeno escolhem o dia da
+  // agenda), e por fora mostra a lista em vez da grelha.
+  const isList = shownAs === 'list';
+  const view: CalendarView = isList ? 'day' : shownAs;
   const c = useColors();
   const store = useStore();
   const trash = useTrash();
@@ -74,7 +79,7 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
   const [miniFor, setMiniFor] = useState(`${today.getFullYear()}-${today.getMonth()}`);
   const ghostX = useSharedValue(0);
   const ghostY = useSharedValue(0);
-  useCapture(when.on(selected));
+  useCapture(isList ? when.tomorrow() : when.on(selected));
 
   // Ao trocar de vista, a semana, o dia ou o mês abrem no dia escolhido.
   if (view !== shownView) {
@@ -247,7 +252,9 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
       : view === 'week'
         ? `Semana ${isoWeek(week[0])}  ·  ${week[0].getDate()} ${monthShort[week[0].getMonth()]} – ${week[6].getDate()} ${monthShort[week[6].getMonth()]}`
         : `${capital(formatDue(anchor.toISOString(), false))}${sameDay(anchor, today) ? '' : `  ·  ${anchor.getDate()} de ${monthLong[anchor.getMonth()]}`}`;
-  const panel = width >= 1000;
+  // O mês pequeno e a agenda só na lista e no dia; a semana e o mês já mostram os dias todos.
+  const panel = width >= 1000 && view === 'day';
+  const upcomingOpen = isList ? store.tasks.filter((t) => isUpcoming(t) && !t.is_completed).length : 0;
   const inView = (d: Date) => (view === 'month' ? d.getMonth() === anchor.getMonth() && d.getFullYear() === anchor.getFullYear() : view === 'week' ? week.some((w) => sameDay(w, d)) : sameDay(d, anchor));
   const pick = (d: Date) => {
     setSelected(d);
@@ -260,16 +267,22 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
         {/* A barra vai de ponta a ponta; o seletor de vista fica na ponta direita, como na lista. */}
         <CalendarBar
           title={
-            <Animated.View key={`${titleMonth}${titleYear}`} entering={FadeIn.duration(180)}>
-              <Text variant="largeTitle" numberOfLines={1} accessibilityRole="header">
-                {titleMonth}
-                <Text variant="largeTitle" color="textTertiary" style={{ fontWeight: '300' }}>{` ${titleYear}`}</Text>
-              </Text>
-            </Animated.View>
+            isList ? (
+              <Text variant="largeTitle" numberOfLines={1} accessibilityRole="header">{listName.upcoming}</Text>
+            ) : (
+              <Animated.View key={`${titleMonth}${titleYear}`} entering={FadeIn.duration(180)}>
+                <Text variant="largeTitle" numberOfLines={1} accessibilityRole="header">
+                  {titleMonth}
+                  <Text variant="largeTitle" color="textTertiary" style={{ fontWeight: '300' }}>{` ${titleYear}`}</Text>
+                </Text>
+              </Animated.View>
+            )
           }
-          subtitle={subtitle}
-          view={view}
+          subtitle={isList ? (upcomingOpen ? `${upcomingOpen} ${upcomingOpen === 1 ? 'tarefa' : 'tarefas'} por fazer` : 'Nada marcado') : subtitle}
+          view={shownAs}
           onView={onView}>
+          {!isList && (
+          <>
           <Pressable
             ref={addButton}
             onPress={addOnSelected}
@@ -286,12 +299,16 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
             </Touchable>
             <NavButton icon="chevron-forward" label="Seguinte" onPress={() => shift(1)} />
           </View>
+          </>
+          )}
         </CalendarBar>
 
         {/* A grelha vai de margem a margem: da barra lateral ao painel. */}
         <View style={styles.body}>
-          <Animated.View key={view} entering={FadeIn.duration(160)} style={styles.grid}>
-            {view === 'month' ? (
+          <Animated.View key={shownAs} entering={FadeIn.duration(160)} style={styles.grid}>
+            {isList ? (
+              <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">{list}</ScrollView>
+            ) : view === 'month' ? (
               <MonthGrid anchor={anchor} onVisible={setAnchor} />
             ) : (
               <TimeGrid anchor={anchor} count={view === 'week' ? 7 : 1} scrollRef={weekScroll} onVisible={onVisible} />
@@ -324,7 +341,7 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
       <Popover anchor={pop?.kind === 'task' && popTask ? pop.anchor : null} onClose={closePop} width={360} beside={!(pop?.kind === 'task' && pop.below)}>
         {popTask && (
           <View style={styles.editor}>
-            <EditorBody schedule task={popTask} onClose={closePop} onTrash={() => { trash('tasks', popTask.id); setPop(null); }} />
+            <EditorBody task={popTask} onClose={closePop} onTrash={() => { trash('tasks', popTask.id); setPop(null); }} />
           </View>
         )}
       </Popover>

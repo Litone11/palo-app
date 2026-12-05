@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/tasks';
 import { relativeAge } from '@/lib/dates';
 import { folderIcon, folderNotes, folderTasks, lastActivity } from '@/lib/folders';
 import { haptic } from '@/lib/haptics';
-import { byListOrder, deadlineLabel, isInbox, isOverdue, isSomeday } from '@/lib/lists';
+import { byListOrder, deadlineLabel, isInbox, isOverdue } from '@/lib/lists';
 import { isActiveProject } from '@/lib/projects';
 import { byOrder, live, useStore } from '@/lib/store';
 import { ParaCategory, type Folder } from '@/lib/types';
@@ -22,12 +22,12 @@ const LAST_REVIEW = 'palo.review.last';
 const STALE_DAYS = 14;
 const DAY = 86_400_000;
 
-type StepId = 'inbox' | 'deadlines' | 'next' | 'stale' | 'areas' | 'someday';
+type StepId = 'inbox' | 'deadlines' | 'next' | 'stale' | 'areas';
 
 /**
  * A revisão semanal, passo a passo: esvaziar a Entrada, ver os prazos, dar a
- * cada projeto uma próxima ação, acordar ou largar os parados, passar pelas
- * áreas e decidir o que sai de "Algum dia". Os passos que se resolvem sozinhos
+ * cada projeto uma próxima ação, acordar ou largar os parados e passar pelas
+ * áreas. Os passos que se resolvem sozinhos
  * (a Entrada vazia, nada atrasado) ficam feitos sem se tocar neles.
  */
 export default function Review() {
@@ -46,7 +46,6 @@ export default function Review() {
 
   const inbox = useSticky(tasks.filter(isInbox)).sort(byListOrder);
   const overdue = useSticky(tasks.filter((t) => isOverdue(t, now))).sort((a, b) => (a.deadline ?? '').localeCompare(b.deadline ?? ''));
-  const someday = useSticky(tasks.filter(isSomeday)).sort(byListOrder);
 
   const liveFolders = live(folders);
   const projects = liveFolders.filter((f) => f.category === ParaCategory.Projects && isActiveProject(f) && !f.is_archived).sort(byOrder);
@@ -87,7 +86,7 @@ export default function Review() {
       auto: true,
       body: (
         <>
-          {overdue.length > 0 && <TaskSection tasks={overdue} context="anytime" />}
+          {overdue.length > 0 && <TaskSection tasks={overdue} context="folder" />}
           {dueSoon.map((p) => folderRow(p, `Prazo: ${deadlineLabel(p.deadline!, now).toLowerCase()}`))}
         </>
       ),
@@ -119,13 +118,6 @@ export default function Review() {
         const detail = [own && `${own} projeto${own > 1 ? 's' : ''}`, todo && `${todo} por fazer`].filter(Boolean).join('  ·  ');
         return folderRow(a, detail || 'Vazia');
       }),
-    },
-    {
-      id: 'someday',
-      title: 'Rever "Algum dia"',
-      hint: 'Alguma coisa já é para agora? Alguma já não é para nunca?',
-      count: someday.length,
-      body: <TaskSection tasks={someday} context="someday" />,
     },
   ];
 

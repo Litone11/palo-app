@@ -15,7 +15,7 @@ import { spring } from '@/theme/motion';
 import { useColors } from '@/theme/theme';
 import { Field, Icon, IconButton, Menu, MenuItem, Popover, Separator, Sheet, Text, Touchable, useIsWide, type IconName } from '@/ui';
 
-import { DatePicker } from './DatePicker';
+import { WhenPicker } from './WhenPicker';
 import { useFrame } from './editing';
 
 const rows = () => [...document.querySelectorAll<HTMLElement>('[data-task-id]')];
@@ -163,27 +163,16 @@ export function TaskMenuHost() {
   });
 
   return (
-    <Popover anchor={anchor} onClose={frame.closeMenu} width={260}>
+    <Popover anchor={anchor} onClose={frame.closeMenu} width={page === 'when' ? 300 : 260}>
       {ids.length > 1 && (
         <Text variant="label" color="textTertiary" style={styles.menuLabel}>{ids.length} tarefas</Text>
       )}
       {page === 'when' ? (
-        <>
-          <Menu>
-            <MenuItem icon="star-outline" label="Hoje" onPress={doneAll(() => actions.setWhen(ids, 'today'))} />
-            <MenuItem icon="moon-outline" label="Esta noite" onPress={doneAll(() => actions.setWhen(ids, 'evening'))} />
-            <MenuItem icon="sunny-outline" label="Amanhã" onPress={doneAll(() => actions.setWhen(ids, 'tomorrow'))} />
-          </Menu>
-          <Separator />
-          <View style={{ padding: space[3] }}>
-            <DatePicker value={null} onChange={(d) => doneAll(() => actions.setWhenDate(ids, d))()} />
-          </View>
-          <Separator />
-          <Menu>
-            <MenuItem icon="archive-outline" label="Algum dia" onPress={doneAll(() => actions.setWhen(ids, 'someday'))} />
-            <MenuItem icon="close-circle-outline" label="Tirar data" onPress={doneAll(() => actions.setWhen(ids, 'clear'))} />
-          </Menu>
-        </>
+        <WhenPicker
+          value={list.length === 1 ? list[0] : null}
+          onChange={(patch) => list.forEach((t) => store.updateTask(t.id, patch))}
+          onClose={doneAll(() => {})}
+        />
       ) : page === 'move' ? (
         <ScrollView style={{ maxHeight: 360 }}>
           <Menu>
@@ -294,7 +283,7 @@ export function SearchPalette() {
           .filter((t) => !t.deleted_at && (has(t.title) || has(t.notes)))
           .sort((a, b) => Number(a.is_completed) - Number(b.is_completed))
           .map((t): Result => {
-            const list = (['today', 'upcoming', 'anytime', 'someday', 'inbox', 'logbook'] as SystemList[]).find((l) => inList(t, l));
+            const list = (['today', 'upcoming', 'inbox', 'logbook'] as SystemList[]).find((l) => inList(t, l));
             const folder = store.folders.find((f) => f.id === t.folder_id);
             return {
               key: t.id,

@@ -155,7 +155,7 @@ export function TaskSection({
       if (target === 'inbox') {
         actions.setWhen(moving, 'clear');
         actions.move(moving, null);
-      } else if (target === 'today' || target === 'someday') actions.setWhen(moving, target);
+      } else if (target === 'today') actions.setWhen(moving, 'today');
       else actions.move(moving, target.slice('folder:'.length));
       frame.setDropHover(null);
     } else if (drag && drag.target !== drag.from) {

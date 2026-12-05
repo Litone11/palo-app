@@ -20,7 +20,7 @@ const strip = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerC
 /**
  * Linguagem natural do quick-add, como no ⌘K da app Swift:
  * "ligar ao banco amanhã 15h p1 #casa" → título, quando, hora, prioridade, pasta.
- * Também percebe "esta noite" e "algum dia".
+ * Também percebe "esta noite".
  */
 export function parseQuickAdd(input: string, folders: Folder[], now = new Date()): ParsedTask {
   let text = ` ${input.trim()} `;
@@ -58,7 +58,6 @@ export function parseQuickAdd(input: string, folders: Folder[], now = new Date()
   take(/\s(dias úteis|dias uteis)(?=\s)/i, () => (recurrence = { kind: 'weekdays' }));
 
   const today = startOfDay(now);
-  take(/\s(algum dia|um dia destes)(?=\s)/i, () => (bucket = 'someday'));
   take(/\s(esta noite|hoje à noite|hoje a noite|logo à noite)(?=\s)/i, () => {
     date = today;
     bucket = 'evening';
@@ -88,7 +87,7 @@ export function parseQuickAdd(input: string, folders: Folder[], now = new Date()
 
   return {
     title: text.replace(/\s+/g, ' ').trim(),
-    when_date: bucket === 'someday' ? null : date ? (date as Date).toISOString() : null,
+    when_date: date ? (date as Date).toISOString() : null,
     has_when_time: hasTime,
     when_bucket: bucket,
     priority,

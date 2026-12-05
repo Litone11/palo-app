@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Calendar, CalendarBar, type CalendarView } from '@/components/calendar/Calendar';
+import { Calendar, type CalendarView } from '@/components/calendar/Calendar';
 import { MonthView } from '@/components/MonthView';
 import { useCapture } from '@/components/Shell';
 import { groupBy, TaskSection, useSticky } from '@/components/TaskList';
@@ -11,7 +11,7 @@ import { byListOrder, isUpcoming, listName, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
 import { useColors } from '@/theme/theme';
 import { layout, space } from '@/theme/tokens';
-import { Empty, Page, Segmented, Text, TitleIcon, TopBar, useIsWide } from '@/ui';
+import { Empty, Page, Segmented, TitleIcon, useIsWide } from '@/ui';
 
 const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -40,8 +40,7 @@ export default function Upcoming() {
   if (wide) {
     const mode = view === 'list' ? 'list' : view === 'week' ? 'week' : view === 'day' ? 'day' : 'month';
     const setView = (v: string) => router.setParams({ view: v === 'month' ? undefined : v });
-    if (mode !== 'list') return <CalendarPage view={mode} onView={setView} />;
-    return <ListPage onView={setView} />;
+    return <CalendarPage view={mode} onView={setView} />;
   }
   const month = view === 'month';
   return (
@@ -84,37 +83,22 @@ function UpcomingList() {
 }
 
 /**
- * A lista nos ecrãs largos, com a mesma barra do calendário: trocar de vista
- * não mexe no seletor, que fica sempre na ponta direita.
+ * O calendário ocupa a página toda: o cabeçalho dele faz de título. A lista
+ * também vive lá dentro, para ter o mesmo painel com o mês pequeno que o dia.
  */
-function ListPage({ onView }: { onView: (v: string) => void }) {
+function CalendarPage({ view, onView }: { view: CalendarView | 'list'; onView: (v: string) => void }) {
   const c = useColors();
-  const { tasks } = useStore();
-  const now = new Date();
-  const count = tasks.filter((t) => isUpcoming(t, now) && !t.is_completed).length;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <TopBar title={listName.upcoming} icon={<TitleIcon name="calendar-outline" />} />
-      <CalendarBar
-        title={<Text variant="largeTitle" numberOfLines={1} accessibilityRole="header">{listName.upcoming}</Text>}
-        subtitle={count ? `${count} ${count === 1 ? 'tarefa' : 'tarefas'} por fazer` : 'Nada marcado'}
-        view="list"
+      <Calendar
+        view={view}
         onView={onView}
+        list={
+          <View style={styles.listColumn}>
+            <UpcomingList />
+          </View>
+        }
       />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.listColumn} keyboardShouldPersistTaps="handled">
-        <UpcomingList />
-      </ScrollView>
-    </View>
-  );
-}
-
-/** O calendário ocupa a página toda: o cabeçalho dele faz de título. */
-function CalendarPage({ view, onView }: { view: CalendarView; onView: (v: string) => void }) {
-  const c = useColors();
-  return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <TopBar title={listName.upcoming} icon={<TitleIcon name="calendar-outline" />} />
-      <Calendar view={view} onView={onView} />
     </View>
   );
 }
