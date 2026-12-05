@@ -23,6 +23,8 @@ const DOUBLE_MS = 350;
 const weekdayShort = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const weekdayLong = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const web = Platform.OS === 'web';
+/** Sábado ou domingo. */
+const weekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 // Cada dia é um ponto de encaixe do scroll horizontal.
 const snapStart = web ? ({ scrollSnapAlign: 'start' } as object) : null;
 const smooth = web ? ({ transitionProperty: 'background-color, box-shadow, opacity', transitionDuration: '120ms' } as object) : null;
@@ -191,20 +193,20 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
             {days.map((d) => {
               const isToday = sameDay(d, today);
               const isSelected = sameDay(d, selected) && !single;
-              const weekend = d.getDay() === 0 || d.getDay() === 6;
+              const isWeekend = weekend(d);
               return (
                 <Pressable
                   key={d.toISOString()}
                   onPress={() => select(d)}
-                  style={[styles.dayHead, single && styles.dayHeadSingle, { width: colWidth }]}
+                  style={[styles.dayHead, single && styles.dayHeadSingle, { width: colWidth }, isWeekend && { backgroundColor: c.sidebar }]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                   accessibilityLabel={`${weekdayLong[d.getDay()]} ${d.getDate()}`}>
-                  <Text variant="label" color={isToday ? 'text' : weekend ? 'textQuaternary' : 'textTertiary'} style={styles.dayName}>
+                  <Text variant="label" color={isToday ? 'text' : isWeekend ? 'textQuaternary' : 'textTertiary'} style={styles.dayName}>
                     {single ? weekdayLong[d.getDay()] : weekdayShort[d.getDay()]}
                   </Text>
                   <View style={[styles.dayNum, isToday ? { backgroundColor: c.accent } : isSelected && { backgroundColor: c.well }]}>
-                    <Text variant="title" color={isToday ? 'onAccent' : weekend ? 'textTertiary' : 'text'} maxFontSizeMultiplier={1.2} style={[tabular, styles.dayNumText]}>
+                    <Text variant="title" color={isToday ? 'onAccent' : isWeekend ? 'textTertiary' : 'text'} maxFontSizeMultiplier={1.2} style={[tabular, styles.dayNumText]}>
                       {d.getDate()}
                     </Text>
                   </View>
@@ -246,6 +248,8 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
                   style={[
                     styles.allDayCell,
                     { width: colWidth, borderColor: c.separator },
+                    // Os fins de semana num tom abaixo, de cima a baixo, como no mês.
+                    weekend(d) && { backgroundColor: c.sidebar },
                     isToday && !single && { backgroundColor: c.hover },
                     target && { backgroundColor: c.selected },
                   ]}>
@@ -405,7 +409,7 @@ function DayColumn({ day, width, timed, single, isToday, nowTop, preview }: { da
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={cancel}
-      style={[styles.column, { width, borderColor: c.separator }, snapStart, isToday && !single && { backgroundColor: c.hover }]}>
+      style={[styles.column, { width, borderColor: c.separator }, snapStart, weekend(day) && { backgroundColor: c.sidebar }, isToday && !single && { backgroundColor: c.hover }]}>
       {timed.map((e) => (
         <TimedBlock key={e.key} entry={e} slot={placed.get(e.key)!} wide={single} />
       ))}
@@ -557,12 +561,12 @@ function useNow() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  head: { flexDirection: 'row', paddingBottom: 8 },
+  head: { flexDirection: 'row' },
   strip: { flex: 1, overflow: 'hidden' },
   stripRow: { flexDirection: 'row' },
   hscroll: { flex: 1 },
   hourLabel: { position: 'absolute', left: 0, width: GUTTER, paddingRight: 10, alignItems: 'flex-end' },
-  dayHead: { alignItems: 'center', gap: 4 },
+  dayHead: { alignItems: 'center', gap: 4, paddingTop: 4, paddingBottom: 8 },
   dayHeadSingle: { alignItems: 'center', flexDirection: 'row-reverse', justifyContent: 'flex-end', gap: 10, paddingLeft: 4 },
   dayName: { fontSize: 11 },
   dayNum: { minWidth: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
