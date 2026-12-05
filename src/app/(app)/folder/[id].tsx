@@ -111,6 +111,7 @@ function FolderPage({ folder }: { folder: Folder }) {
       title={folder.name}
       editTitle={{ onChange: (name) => update({ name }), placeholder: `Novo ${singular[folder.category].toLowerCase()}`, autoFocus: fresh }}
       icon={icon}
+      crumbIcon={isArea ? <Icon name="cube-outline" size={14} color="accentText" /> : <ProgressPie value={p.ratio} size={14} color={c.accentText} />}
       subtitle={
         completed
           ? `Projeto concluído a ${formatShortDate(folder.completed_at!)}`

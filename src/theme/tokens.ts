@@ -6,46 +6,86 @@ import { Platform, type TextStyle } from 'react-native';
  */
 
 // ── Cor ───────────────────────────────────────────────────────────────────────
-// Poucos degraus de propósito: o conteúdo assenta no fundo, a sidebar é um
-// tom abaixo, e só o que flutua (popovers, folhas, a tarefa aberta) sobe.
-// Cinzentos puros, sem tom azulado; a única cor da app é o vermelho dos
-// prazos ultrapassados (e o âmbar da prioridade 2).
+// A paleta vem da direção do Juice: grafites neutros, um só azul para o que se
+// faz, e cor só onde quer dizer alguma coisa — prioridade, estado de um
+// projeto, um prazo que passou. O conteúdo assenta no fundo, a sidebar e a
+// barra de topo são um tom abaixo, e só o que flutua sobe.
 const ramps = {
-  bg: ['#FFFFFF', '#161616'],
-  sidebar: ['#F6F6F6', '#111111'],
-  raised: ['#FFFFFF', '#212121'],
-  well: ['#F2F2F2', '#272727'],
-  hover: ['#0000000A', '#FFFFFF0D'],
-  pressed: ['#00000012', '#FFFFFF17'],
-  selected: ['#0000000F', '#FFFFFF14'],
-  separator: ['#0000000F', '#FFFFFF12'],
-  border: ['#00000017', '#FFFFFF1A'],
+  bg: ['#FFFFFF', '#18191B'],
+  sidebar: ['#F5F6F8', '#151617'],
+  /** A barra de topo dos ecrãs largos. */
+  titlebar: ['#FAFAFA', '#101112'],
+  /** O que flutua: popovers, folhas, a tarefa aberta. */
+  raised: ['#FFFFFF', '#202124'],
+  /** Os cartões dos projetos no Painel. */
+  card: ['#FFFFFF', '#1B1D1F'],
+  /** Fundos discretos: a faixa da revisão, o botão secundário. */
+  surface: ['#F6F7F9', '#202124'],
+  /** Fundo de um campo ou de um controlo segmentado. */
+  well: ['#ECEDF0', '#252629'],
+  /** O botão discreto ("Começar revisão"). */
+  chip: ['#E8EAEE', '#2C2E31'],
+  chipHover: ['#DCDFE5', '#36383C'],
+  hover: ['#0000000A', '#FFFFFF0A'],
+  pressed: ['#00000012', '#FFFFFF12'],
+  selected: ['#ECEDF0', '#252629'],
+  /** A linha por baixo de um cabeçalho e à volta do que tem caixa. */
+  separator: ['#E6E8EC', '#252729'],
+  border: ['#E6E8EC', '#252729'],
+  /** O contorno de um cartão com o rato por cima. */
+  borderHover: ['#D3D6DC', '#323539'],
+  /** A linha fina entre duas linhas de uma lista. */
+  rowLine: ['#EFF0F3', '#202224'],
+  /** O fundo de uma barra de progresso. */
+  track: ['#E6E8EC', '#2A2C2F'],
 
-  text: ['#1A1A1A', '#F5F5F5'],
-  // Secundário e terciário passam o AA (4,5:1) no fundo e na sidebar; o
-  // quaternário é só para o que é decorativo e para os placeholders.
-  textSecondary: ['#575757', '#A3A3A3'],
-  textTertiary: ['#6E6E6E', '#8A8A8A'],
-  textQuaternary: ['#A8A8A8', '#5E5E5E'],
-  /** O contorno de um controlo vazio (o círculo da tarefa): 3:1, o mínimo para se ver o que é clicável. */
-  control: ['#8F8F8F', '#707070'],
+  text: ['#18191B', '#E8E9E9'],
+  textSecondary: ['#575A60', '#8D8F91'],
+  textTertiary: ['#767980', '#85878A'],
+  /** Etiquetas pequenas, cabeçalhos de tabela, placeholders. */
+  textQuaternary: ['#8D9098', '#77797D'],
+  /** O texto de uma entrada da sidebar que não está aberta. */
+  textSidebar: ['#5C5F66', '#8A8B8E'],
+  /** Os ícones da sidebar. */
+  iconSidebar: ['#858890', '#77797D'],
+  /** O contorno de um visto por marcar. */
+  control: ['#C5C9D0', '#4A4D52'],
 
-  // O acento é grafite: quase preto no claro, quase branco no escuro. O que
-  // está por cima dele (o visto, o +) inverte com o tema.
-  accent: ['#262626', '#E8E8E8'],
-  accentText: ['#1A1A1A', '#F5F5F5'],
-  accentSoft: ['#0000000D', '#FFFFFF14'],
-  onAccent: ['#FFFFFF', '#161616'],
-  danger: ['#C43D36', '#EE7A71'],
-  dangerSoft: ['#C43D361A', '#EE7A7126'],
-  /** Vermelho cheio por baixo de texto branco (o contador de atrasadas, o dia de hoje): 4,5:1 nos dois temas. */
+  accent: ['#267FD4', '#3289D9'],
+  accentHover: ['#1F6EB9', '#2B7BC6'],
+  /** O azul em ícones e texto: o ícone da página aberta, uma ligação. */
+  accentText: ['#267FD4', '#3694E7'],
+  accentSoft: ['#267FD41A', '#3694E71F'],
+  onAccent: ['#FFFFFF', '#FFFFFF'],
+  danger: ['#D9483B', '#ED6A5E'],
+  dangerSoft: ['#D9483B1A', '#ED6A5E1F'],
+  /** Vermelho cheio por baixo de texto branco (o dia de hoje no calendário): 4,5:1 nos dois temas. */
   dangerFill: ['#C43D36', '#C9433C'],
   onDanger: ['#FFFFFF', '#FFFFFF'],
-  warning: ['#9A6A10', '#DDA54C'],
-  success: ['#287D54', '#5DBE8E'],
+  warning: ['#C99718', '#E0B53C'],
+  success: ['#2E8564', '#52A886'],
 
-  scrim: ['#00000033', '#00000080'],
-  shadow: ['#000000', '#000000'],
+  // As prioridades são três azuis, do mais forte ao mais calmo; o vermelho
+  // fica só para o que já passou do prazo.
+  p1: ['#1A5EB8', '#8CC0FF'],
+  p1Soft: ['#1F6FD61F', '#1F6FD638'],
+  p2: ['#167399', '#7BD2F2'],
+  p2Soft: ['#2490BD1F', '#36A7D32E'],
+  p3: ['#1F7365', '#7BD6C7'],
+  p3Soft: ['#2F8F7F1F', '#4AA99A2E'],
+
+  /** Uma tarefa feita: o visto verde e o título riscado. */
+  doneText: ['#3D7A62', '#568974'],
+  doneFill: ['#DFF2EA', '#345446'],
+  doneCheck: ['#2E8564', '#52A886'],
+
+  /** O estado de um projeto: por começar, em curso, em revisão. */
+  statusIdle: ['#8A8D90', '#8A8D90'],
+  statusActive: ['#2894C2', '#36A7D3'],
+  statusReview: ['#C99718', '#E0B53C'],
+
+  scrim: ['#0F172A33', '#00000080'],
+  shadow: ['#0F172A', '#000000'],
 } as const;
 
 export type Colors = { [K in keyof typeof ramps]: string } & { dark: boolean };
@@ -60,8 +100,8 @@ export const lightColors = build(false);
 export const darkColors = build(true);
 
 // ── Tipografia ───────────────────────────────────────────────────────────────
-// Fonte do sistema nos aparelhos Apple (SF); Inter no Android. Na web a pilha
-// dá SF no Mac e Inter no resto (Windows incluído, onde o Segoe fica de reserva).
+// Inter em todo o lado, como na direção do Juice. Na web a pilha cai para a
+// fonte do sistema se a Inter ainda não tiver chegado.
 type Weight = '400' | '500' | '600' | '700';
 
 const interFamily: Record<Weight, string> = {
@@ -72,34 +112,62 @@ const interFamily: Record<Weight, string> = {
 };
 
 export function font(weight: Weight = '400'): TextStyle {
-  if (Platform.OS === 'ios' || Platform.OS === 'macos') return { fontWeight: weight };
   if (Platform.OS === 'web') {
-    return { fontFamily: `-apple-system, BlinkMacSystemFont, ${interFamily[weight]}, "Segoe UI", system-ui, sans-serif`, fontWeight: weight };
+    return { fontFamily: `${interFamily[weight]}, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`, fontWeight: weight };
   }
   return { fontFamily: interFamily[weight] };
 }
 
-export const type = {
-  /** Título de página. */
-  largeTitle: { ...font('700'), fontSize: 28, lineHeight: 34, letterSpacing: -0.5 },
-  /** Título de página no telemóvel, quando encolhe. */
-  title: { ...font('600'), fontSize: 20, lineHeight: 25, letterSpacing: -0.3 },
+/**
+ * Duas escalas com os mesmos nomes. A larga é a do Juice, densa como uma app
+ * de secretária (linhas de 12,5, títulos de 24). A do telemóvel é a mesma
+ * família com tamanhos para o polegar.
+ */
+const wideType = {
+  /** Título de página (a saudação do Painel). */
+  largeTitle: { ...font('600'), fontSize: 24, lineHeight: 29, letterSpacing: -0.6 },
+  /** O número do dia no calendário. */
+  title: { ...font('600'), fontSize: 20, lineHeight: 25, letterSpacing: -0.4 },
   /** Cabeçalho de secção. */
-  headline: { ...font('600'), fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
+  headline: { ...font('600'), fontSize: 13, lineHeight: 18, letterSpacing: -0.1 },
   /** Texto de leitura (notas). */
-  body: { ...font('400'), fontSize: 16, lineHeight: 24 },
+  body: { ...font('400'), fontSize: 13, lineHeight: 20 },
   /** Uma linha de lista. */
-  row: { ...font('400'), fontSize: 15, lineHeight: 20 },
-  rowStrong: { ...font('500'), fontSize: 15, lineHeight: 20 },
+  row: { ...font('400'), fontSize: 12.5, lineHeight: 17 },
+  rowStrong: { ...font('500'), fontSize: 12.5, lineHeight: 17 },
+  /** O nome da página na barra de topo. */
+  crumb: { ...font('600'), fontSize: 12.5, lineHeight: 16, letterSpacing: -0.1 },
   /** Botões e controlos. */
-  control: { ...font('500'), fontSize: 14, lineHeight: 18 },
+  control: { ...font('500'), fontSize: 11.5, lineHeight: 15 },
   /** Metadados por baixo ou ao lado de uma linha. */
-  meta: { ...font('400'), fontSize: 13, lineHeight: 18 },
-  /** Etiquetas de secção pequenas. */
-  label: { ...font('600'), fontSize: 11, lineHeight: 14, letterSpacing: 0.6, textTransform: 'uppercase' },
+  meta: { ...font('400'), fontSize: 11.5, lineHeight: 15 },
+  /** Contagens, percentagens, a área de um projeto. */
+  small: { ...font('400'), fontSize: 11, lineHeight: 14 },
+  /** Etiquetas de secção pequenas, em minúsculas. */
+  label: { ...font('500'), fontSize: 11, lineHeight: 14, letterSpacing: 0.2 },
+  /** P1, P2, P3. */
+  badge: { ...font('600'), fontSize: 10.5, lineHeight: 13 },
 } satisfies Record<string, TextStyle>;
 
-export type TypeStyle = keyof typeof type;
+export type TypeStyle = keyof typeof wideType;
+export type TypeScale = Record<TypeStyle, TextStyle>;
+
+const phoneType: TypeScale = {
+  largeTitle: { ...font('600'), fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
+  title: { ...font('600'), fontSize: 20, lineHeight: 25, letterSpacing: -0.4 },
+  headline: { ...font('600'), fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
+  body: { ...font('400'), fontSize: 16, lineHeight: 24 },
+  row: { ...font('400'), fontSize: 15, lineHeight: 20 },
+  rowStrong: { ...font('500'), fontSize: 15, lineHeight: 20 },
+  crumb: { ...font('600'), fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
+  control: { ...font('500'), fontSize: 14, lineHeight: 18 },
+  meta: { ...font('400'), fontSize: 13, lineHeight: 18 },
+  small: { ...font('400'), fontSize: 12, lineHeight: 16 },
+  label: { ...font('500'), fontSize: 12, lineHeight: 15, letterSpacing: 0.2 },
+  badge: { ...font('600'), fontSize: 11, lineHeight: 14 },
+};
+
+export const typeScale = { wide: wideType as TypeScale, phone: phoneType };
 
 /** Algarismos da mesma largura — datas e contagens não dançam. */
 export const tabular: TextStyle = { fontVariant: ['tabular-nums'] };
@@ -108,25 +176,30 @@ export const tabular: TextStyle = { fontVariant: ['tabular-nums'] };
 /** Grelha de 4 pt. */
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48 } as const;
 
-export const radius = { sm: 6, md: 10, lg: 14, xl: 20, full: 999 } as const;
+/** Os cantos do Juice: etiqueta 5, entrada da sidebar 6, botão 7, faixa 8, cartão 10, janela 12. */
+export const radius = { xs: 5, sm: 6, button: 7, banner: 8, md: 10, lg: 12, xl: 12, full: 999 } as const;
 
 export const layout = {
   /** Altura mínima de uma linha: o alvo de toque. */
   rowHeight: 44,
   /** Largura máxima das listas, para não se lerem de ponta a ponta do monitor. */
   readingWidth: 720,
-  sidebarWidth: 252,
+  sidebarWidth: 224,
+  /** A barra de topo dos ecrãs largos. */
+  topbarHeight: 46,
+  /** A largura do Painel. */
+  dashboardWidth: 920,
   /** A partir daqui há sidebar em vez de navegação em pilha. */
   wideBreakpoint: 800,
   pageInsetPhone: 20,
-  pageInsetWide: 48,
+  pageInsetWide: 36,
 } as const;
 
 // ── Elevação ────────────────────────────────────────────────────────────────
 // Só o que flutua tem sombra. Na web as sombras do RN viram box-shadow.
 export function elevation(level: 1 | 2 | 3, c: Colors) {
-  const strength = c.dark ? [0.4, 0.5, 0.6][level - 1] : [0.06, 0.1, 0.16][level - 1];
-  const blur = [6, 16, 32][level - 1];
+  const strength = c.dark ? [0.4, 0.45, 0.45][level - 1] : [0.06, 0.1, 0.12][level - 1];
+  const blur = [6, 16, 30][level - 1];
   return {
     shadowColor: c.shadow,
     shadowOpacity: strength,

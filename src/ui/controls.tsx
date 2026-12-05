@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View, type GestureResponderEvent, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 
-import { layout, radius, space, type } from '@/theme/tokens';
-import { useColors } from '@/theme/theme';
+import { radius, space, type TypeStyle } from '@/theme/tokens';
+import { useColors, useType } from '@/theme/theme';
 
 import { Icon, type IconName } from './Icon';
 import { Text, type ColorName } from './Text';
@@ -29,8 +29,9 @@ export function IconButton({
 }
 
 /**
- * Três tipos e não mais: o principal (um por ecrã, no máximo), o simples
- * (texto azul, sem caixa) e o destrutivo.
+ * Os botões do Juice: o principal (azul cheio, um por ecrã no máximo), o
+ * secundário (fundo discreto com contorno), o discreto (um chip cinzento), o
+ * simples (texto azul, sem caixa) e o destrutivo.
  */
 export function Button({
   title,
@@ -42,13 +43,12 @@ export function Button({
 }: {
   title: string;
   onPress: (e: GestureResponderEvent) => void;
-  kind?: 'primary' | 'plain' | 'destructive' | 'secondary';
+  kind?: 'primary' | 'plain' | 'destructive' | 'secondary' | 'subtle';
   icon?: IconName;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
-  const fg: ColorName = kind === 'primary' ? 'onAccent' : kind === 'destructive' ? 'danger' : kind === 'secondary' ? 'text' : 'accentText';
   return (
     <Pressable
       onPress={onPress}
@@ -56,18 +56,28 @@ export function Button({
       accessibilityRole="button"
       style={(state) => {
         const { pressed, hovered } = state as { pressed: boolean; hovered?: boolean };
-        const base =
-          kind === 'primary' ? c.accent : kind === 'secondary' ? c.well : 'transparent';
-        const overlay = pressed ? 0.75 : hovered ? 0.9 : 1;
-        return [
-          styles.button,
-          { backgroundColor: base, opacity: disabled ? 0.4 : kind === 'primary' || kind === 'secondary' ? overlay : 1 },
-          kind !== 'primary' && kind !== 'secondary' && (pressed || hovered) && { backgroundColor: pressed ? c.pressed : c.hover },
-          style,
-        ];
+        const on = pressed || hovered;
+        const look: ViewStyle =
+          kind === 'primary'
+            ? { backgroundColor: on ? c.accentHover : c.accent }
+            : kind === 'secondary'
+              ? { backgroundColor: on ? c.well : c.surface, borderColor: c.border, borderWidth: 1 }
+              : kind === 'subtle'
+                ? { backgroundColor: on ? c.chipHover : c.chip }
+                : { backgroundColor: pressed ? c.pressed : hovered ? c.hover : 'transparent' };
+        return [styles.button, look, { opacity: disabled ? 0.4 : 1 }, pressed && { transform: [{ scale: 0.98 }] }, style];
       }}>
-      {icon && <Icon name={icon} size={16} color={fg} />}
-      <Text variant="control" color={fg}>{title}</Text>
+      {(state) => {
+        const hovered = (state as { hovered?: boolean }).hovered || state.pressed;
+        const fg: ColorName =
+          kind === 'primary' ? 'onAccent' : kind === 'destructive' ? 'danger' : kind === 'secondary' ? (hovered ? 'text' : 'textSecondary') : kind === 'subtle' ? 'text' : 'accentText';
+        return (
+          <>
+            {icon && <Icon name={icon} size={14} color={fg} />}
+            <Text variant="control" color={fg}>{title}</Text>
+          </>
+        );
+      }}
     </Pressable>
   );
 }
@@ -76,8 +86,9 @@ export function Button({
  * Um campo de texto. O "bare" não tem caixa nenhuma: é o que se usa para
  * editar no sítio (títulos, notas), onde uma caixa denunciava um formulário.
  */
-export function Field({ bare, variant = 'row', style, ...props }: TextInputProps & { bare?: boolean; variant?: keyof typeof type }) {
+export function Field({ bare, variant = 'row', style, ...props }: TextInputProps & { bare?: boolean; variant?: TypeStyle }) {
   const c = useColors();
+  const type = useType();
   return (
     <TextInput
       placeholderTextColor={c.textQuaternary}
@@ -86,7 +97,7 @@ export function Field({ bare, variant = 'row', style, ...props }: TextInputProps
       style={[
         type[variant],
         { color: c.text },
-        bare ? styles.bare : [styles.field, { backgroundColor: c.well }],
+        bare ? styles.bare : [styles.field, { backgroundColor: c.surface, borderColor: c.border }],
         Platform.OS === 'web' && (noOutline as TextStyle),
         style,
       ]}
@@ -111,7 +122,7 @@ export function Pill({ icon, label, onPress, active, color = 'textSecondary' }: 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   const c = useColors();
   return (
-    <View style={[styles.segmented, { backgroundColor: c.well }]}>
+    <View style={[styles.segmented, { backgroundColor: c.chip }]}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -153,12 +164,12 @@ export function Row({ children, gap = 2, style }: { children: ReactNode; gap?: k
 
 const styles = StyleSheet.create({
   iconButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 14, minHeight: 34, borderRadius: radius.md },
-  field: { borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, minHeight: layout.rowHeight - 4 },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 11, minHeight: 28, borderRadius: radius.button },
+  field: { borderRadius: radius.button, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 9, minHeight: 36 },
   bare: { padding: 0, backgroundColor: 'transparent', borderWidth: 0 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, height: 28 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, height: 26 },
   // 32 de altura, como os outros controlos; o canto acompanha o das opções lá dentro.
-  segmented: { flexDirection: 'row', borderRadius: radius.sm + 2, padding: 2, alignSelf: 'flex-start' },
+  segmented: { flexDirection: 'row', borderRadius: radius.button, padding: 2, alignSelf: 'flex-start' },
   segment: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.sm },
   empty: { alignItems: 'center', justifyContent: 'center', paddingVertical: 72, gap: space[3] },
 });

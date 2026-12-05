@@ -7,7 +7,7 @@ import { space } from '@/theme/tokens';
 import { Icon, IconButton, ListRow, Page, Text, Touchable, useIsWide, type IconName } from '@/ui';
 
 /**
- * Nos ecrãs largos a sidebar já mostra as listas, por isso abre-se em "Hoje".
+ * Nos ecrãs largos a sidebar já mostra as listas, por isso abre-se no Painel.
  * No telemóvel, o ecrã de entrada é a própria lista de navegação: tocar numa
  * linha empurra-a, e o gesto de voltar traz de novo aqui.
  */
@@ -16,7 +16,7 @@ export default function Home() {
   const groups = useNavGroups();
   const tree = useFolderTree();
   const { setSearchOpen } = useFrame();
-  if (wide) return <Redirect href="/today" />;
+  if (wide) return <Redirect href="/dashboard" />;
 
   return (
     <Page title="PALO" root actions={<IconButton icon="search" label="Procurar" onPress={() => setSearchOpen(true)} />}>

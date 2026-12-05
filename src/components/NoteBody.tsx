@@ -5,8 +5,8 @@ import { Checkbox } from '@/components/tasks';
 import { continuation, isList, parseLine, serialize, type Block } from '@/lib/markdown';
 import { useStore } from '@/lib/store';
 import type { Note } from '@/lib/types';
-import { space, tabular, type } from '@/theme/tokens';
-import { useColors } from '@/theme/theme';
+import { space, tabular, type TypeScale } from '@/theme/tokens';
+import { useColors, useType } from '@/theme/theme';
 import { Text } from '@/ui';
 
 export type NoteBodyHandle = { focusStart: () => void };
@@ -21,8 +21,8 @@ function focusAt(input: TextInputInstance | null | undefined, at: number) {
   else (input as unknown as { setSelection?: (s: number, e: number) => void }).setSelection?.(at, at);
 }
 
-const variantOf = (b: Block) => (b.kind === 'h1' ? type.title : b.kind === 'h2' ? type.headline : b.kind === 'h3' ? h3 : type.body);
-const h3: TextStyle = { ...type.body, fontFamily: type.rowStrong.fontFamily, fontWeight: type.rowStrong.fontWeight };
+const variantOf = (b: Block, type: TypeScale): TextStyle =>
+  b.kind === 'h1' ? type.title : b.kind === 'h2' ? type.headline : b.kind === 'h3' ? { ...type.body, fontFamily: type.rowStrong.fontFamily, fontWeight: type.rowStrong.fontWeight } : type.body;
 
 /**
  * O corpo da nota, escrito linha a linha. Cada linha é um campo com o aspeto
@@ -36,6 +36,7 @@ const h3: TextStyle = { ...type.body, fontFamily: type.rowStrong.fontFamily, fon
  */
 export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> }) {
   const c = useColors();
+  const type = useType();
   const store = useStore();
   const lines = note.body.split('\n');
   const blocks = lines.map(parseLine);
@@ -155,7 +156,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
       {blocks.map((b, i) => {
         const task = taskOf(b);
         const done = b.kind === 'check' && (task ? task.is_completed : b.checked);
-        const style = variantOf(b);
+        const style = variantOf(b, type);
         const gutter = { height: style.lineHeight };
         return (
           <View key={i} style={[styles.line, b.kind[0] === 'h' && i > 0 && blocks[i - 1].text !== '' && styles.heading]}>

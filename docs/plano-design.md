@@ -9,6 +9,25 @@ filosofia do Things 3, sem copiar o aspeto dele:
 
 Tem de ser igualmente boa no iPhone, no iPad, no Mac, no Windows e na web.
 
+## Direção visual atual (Juice)
+
+O aspeto passou a seguir uma direção desenhada no Juice, que substitui o que
+este plano dizia sobre cor e tipografia (o resto — movimento, teclado, modelo —
+continua a valer):
+
+- **Cor.** Grafites neutros e um só azul (`#267FD4` no claro, `#3289D9` no
+  escuro) para o que se faz. As prioridades são etiquetas P1–P3 em três azuis;
+  o vermelho fica para os prazos ultrapassados; o estado de um projeto tem um
+  ponto cinzento, azul ou amarelo.
+- **Letra.** Inter em todas as plataformas. Nos ecrãs largos a escala é densa
+  (linhas de 12,5, títulos de 24); no telemóvel mantém os tamanhos do polegar.
+- **Forma.** Visto quadrado de cantos suaves, linhas de lista com um fio por
+  baixo, cantos de 5 a 12, barra de topo de 46 com o nome da página e as ações.
+- **Painel.** Nos ecrãs largos a app abre no Painel: saudação, lembrança da
+  revisão, Hoje ao lado de Em breve, projetos em cartões e as últimas notas.
+
+Os valores estão em `src/theme/tokens.ts`.
+
 ## O que está mal na versão atual
 
 - **Demasiada moldura.** Cartões com borda à volta de tudo: o Dashboard tem

@@ -11,12 +11,12 @@ import { folderIcon } from '@/lib/folders';
 import { formatDue, relativeAge } from '@/lib/dates';
 import { byListOrder } from '@/lib/lists';
 import { linkedTaskIds } from '@/lib/markdown';
-import { byOrder, live, useStore } from '@/lib/store';
+import { byOrder, live, noteTitle, useStore } from '@/lib/store';
 import { ParaCategory, type Note } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { layout, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Anchored, Empty, Field, IconButton, Menu, MenuItem, Page, Pill, SectionHeader, Separator, Text, useIsWide } from '@/ui';
+import { Anchored, Empty, Field, IconButton, Menu, MenuItem, Page, Pill, SectionHeader, Separator, Text, TitleIcon, TopBar, useIsWide } from '@/ui';
 
 /**
  * Uma nota é uma página: o título grande e o texto, escritos no sítio. A pasta,
@@ -54,8 +54,10 @@ function NoteEditor({ note }: { note: Note }) {
   const inset = wide ? layout.pageInsetWide : layout.pageInsetPhone;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 160 }} keyboardShouldPersistTaps="handled">
-      <View style={[styles.column, { paddingHorizontal: inset, paddingTop: wide ? space[8] : insets.top + space[3] }]}>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    {wide && <TopBar title={noteTitle(note)} icon={<TitleIcon name="document-text-outline" />} />}
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 160 }} keyboardShouldPersistTaps="handled">
+      <View style={[styles.column, { paddingHorizontal: inset, paddingTop: wide ? 28 : insets.top + space[3] }]}>
         <View style={styles.toolbar}>
           <IconButton icon="chevron-back" label="Voltar" color="accentText" onPress={() => (router.canGoBack() ? router.back() : router.navigate('/notes'))} />
           <Text variant="meta" color="textTertiary" style={{ flex: 1 }}>Editada {relativeAge(note.updated_at)}</Text>
@@ -120,6 +122,7 @@ function NoteEditor({ note }: { note: Note }) {
       </View>
 
     </ScrollView>
+    </View>
   );
 }
 

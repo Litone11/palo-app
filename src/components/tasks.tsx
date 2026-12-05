@@ -12,8 +12,8 @@ import { byOrder, live, useStore } from '@/lib/store';
 import { ParaCategory, recurrenceName, type Priority, type Recurrence, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { spring, timing } from '@/theme/motion';
-import { elevation, layout, radius, space, tabular } from '@/theme/tokens';
-import { useColors } from '@/theme/theme';
+import { elevation, font, layout, radius, space, tabular } from '@/theme/tokens';
+import { useColors, useDense } from '@/theme/theme';
 import { Anchored, Field, Icon, IconButton, Menu, MenuItem, Pill, Separator, Sheet, Text, Touchable, useIsWide } from '@/ui';
 
 import { DatePicker } from './DatePicker';
@@ -21,16 +21,19 @@ import { TimeField } from './TimeField';
 import { useFrame } from './editing';
 
 /**
- * O visto: um círculo fino, que a prioridade pinta. Ao marcar, encolhe e
- * volta com uma mola curta, e o visto aparece a crescer.
+ * O visto: um quadrado de cantos suaves, como na direção do Juice. Feito,
+ * pinta-se de verde. Ao marcar, encolhe e volta com uma mola curta, e o visto
+ * aparece a crescer. A prioridade já não pinta o contorno: vai numa etiqueta
+ * à direita da linha.
  */
-export function Checkbox({ checked, priority = 4, onPress, size = 18, label }: { checked: boolean; priority?: Priority; onPress: () => void; size?: number; label?: string }) {
+export function Checkbox({ checked, onPress, size, label }: { checked: boolean; onPress: () => void; size?: number; label?: string }) {
   const c = useColors();
+  const dense = useDense();
+  const side = size ?? (dense ? 15 : 18);
   const scale = useSharedValue(1);
   // O visto só cresce quando é tocado aqui: ao abrir uma lista de tarefas feitas
   // (o Registo) os vistos já lá estão, não aparecem um a um.
   const [touched, setTouched] = useState(false);
-  const ring = priority === 1 ? c.danger : priority === 2 ? c.warning : priority === 3 ? c.accent : c.control;
   const bounce = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (
     <Pressable
@@ -46,14 +49,41 @@ export function Checkbox({ checked, priority = 4, onPress, size = 18, label }: {
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked }}>
-      <Animated.View style={[styles.check, { width: size, height: size, borderRadius: size / 2, borderColor: checked ? c.accent : ring, backgroundColor: checked ? c.accent : 'transparent' }, bounce]}>
+      <Animated.View
+        style={[
+          styles.check,
+          { width: side, height: side, borderRadius: Math.round((side * 4) / 15), borderColor: checked ? c.doneText : c.control, backgroundColor: checked ? c.doneFill : 'transparent' },
+          bounce,
+        ]}>
         {checked && (
           <Animated.View entering={touched ? ZoomIn.springify().damping(spring.snappy.damping).stiffness(spring.snappy.stiffness).mass(spring.snappy.mass) : undefined}>
-            <Icon name="checkmark" size={size - 6} color="onAccent" />
+            <Icon name="checkmark" size={Math.round(side * 0.7)} color="doneCheck" />
           </Animated.View>
         )}
       </Animated.View>
     </Pressable>
+  );
+}
+
+/** P1, P2, P3: uma etiqueta pequena num dos três azuis. */
+export function PriorityBadge({ priority }: { priority: Priority }) {
+  const c = useColors();
+  if (priority >= 4) return null;
+  const tone = (['p1', 'p2', 'p3'] as const)[priority - 1];
+  return (
+    <View style={[styles.tag, { backgroundColor: c[`${tone}Soft`] }]} accessibilityLabel={`Prioridade ${priority}`}>
+      <Text variant="badge" color={tone} style={tabular}>P{priority}</Text>
+    </View>
+  );
+}
+
+/** Um prazo que passou ou que é hoje: a etiqueta vermelha do Juice. */
+export function OverdueTag({ label }: { label: string }) {
+  const c = useColors();
+  return (
+    <View style={[styles.tag, { backgroundColor: c.dangerSoft }]}>
+      <Text variant="badge" color="danger" style={[tabular, font('500')]} numberOfLines={1}>{label}</Text>
+    </View>
   );
 }
 
@@ -113,6 +143,7 @@ export const TaskRow = memo(function TaskRow({
   const showWhen = !!task.when_date && !today && !task.is_completed && context !== 'upcoming' && context !== 'logbook';
   const folder = wide ? folderName : undefined;
   const urgent = !!task.deadline && (isOverdue(task) || sameDay(new Date(task.deadline), new Date()));
+  const rowLine = useColors().rowLine;
 
   // Nos ecrãs largos a tarefa abre no sítio, como um cartão no meio da lista.
   if (wide && editing) return <TaskCard task={task} />;
@@ -135,7 +166,8 @@ export const TaskRow = memo(function TaskRow({
     <Touchable
       onPress={(e) => handlers.press(task, e)}
       selected={selected}
-      style={styles.row}
+      rounded={0}
+      style={[styles.row, wide && styles.rowWide, { borderBottomColor: rowLine }]}
       accessibilityRole="button"
       accessibilityLabel={spoken}
       accessibilityHint="Abre a tarefa"
@@ -147,12 +179,12 @@ export const TaskRow = memo(function TaskRow({
         { name: 'trash', label: 'Apagar' },
       ]}
       onAccessibilityAction={(e) => handlers.action(task, e.nativeEvent.actionName)}>
-      <Checkbox checked={task.is_completed} priority={task.priority} onPress={() => handlers.toggle(task)} label={task.title || 'Nova tarefa'} />
+      <Checkbox checked={task.is_completed} onPress={() => handlers.toggle(task)} label={task.title || 'Nova tarefa'} />
       <View style={styles.rowBody}>
         {showStar && <Icon name={task.when_bucket === 'evening' ? 'moon-outline' : 'star-outline'} size={13} color="textTertiary" />}
         <Text
           variant="row"
-          color={task.is_completed ? 'textTertiary' : 'text'}
+          color={task.is_completed ? 'doneText' : 'text'}
           style={[styles.title, task.is_completed && { textDecorationLine: 'line-through' }]}
           numberOfLines={1}>
           {task.title || 'Nova tarefa'}
@@ -170,14 +202,17 @@ export const TaskRow = memo(function TaskRow({
           {task.has_when_time && today && task.when_date && (
             <Text variant="meta" color="textTertiary" style={[tabular, { flexShrink: 0 }]}>{formatDue(task.when_date, true).split(', ')[1]}</Text>
           )}
-          {task.deadline && !task.is_completed && (
+          {task.deadline && !task.is_completed && (urgent ? (
+            <OverdueTag label={deadlineLabel(task.deadline)} />
+          ) : (
             <View style={styles.deadline}>
-              <Icon name="flag-outline" size={12} color={urgent ? 'danger' : 'textTertiary'} />
-              <Text variant="meta" color={urgent ? 'danger' : 'textTertiary'} numberOfLines={1} style={tabular}>
+              <Icon name="flag-outline" size={12} color="textTertiary" />
+              <Text variant="meta" color="textTertiary" numberOfLines={1} style={tabular}>
                 {deadlineLabel(task.deadline)}
               </Text>
             </View>
-          )}
+          ))}
+          {!task.is_completed && <PriorityBadge priority={task.priority} />}
         </View>
       </View>
     </Touchable>
@@ -190,6 +225,7 @@ export const TaskRow = memo(function TaskRow({
  */
 export function QuickAdd({ defaults = {}, placeholder }: { defaults?: Partial<Task>; placeholder?: string }) {
   const c = useColors();
+  const dense = useDense();
   const { addTask, folders } = useStore();
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
@@ -218,8 +254,8 @@ export function QuickAdd({ defaults = {}, placeholder }: { defaults?: Partial<Ta
   };
 
   return (
-    <View style={styles.row} {...webData({ quickadd: '1' })}>
-      <View style={[styles.addRing, { borderColor: focused ? c.accent : c.control }]}>
+    <View style={[styles.row, { borderBottomColor: focused ? c.accentText : c.rowLine }]} {...webData({ quickadd: '1' })}>
+      <View style={[styles.addRing, { width: dense ? 15 : 18, height: dense ? 15 : 18, borderRadius: dense ? 4 : 5, borderColor: focused ? c.accent : c.control }]}>
         <Icon name="add" size={13} color={focused ? 'accentText' : 'textTertiary'} />
       </View>
       <Field
@@ -468,7 +504,6 @@ export function EditorBody({ task, onClose, onTrash, inline, schedule }: { task:
         <View style={{ paddingTop: 3 }}>
           <Checkbox
             checked={task.is_completed}
-            priority={task.priority}
             onPress={() => {
               if (!task.is_completed) linger(task.id);
               store.toggleTask(task);
@@ -612,14 +647,17 @@ export function EditorBody({ task, onClose, onTrash, inline, schedule }: { task:
 
 const styles = StyleSheet.create({
   check: { borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight - 4, paddingHorizontal: space[2], paddingVertical: 6 },
+  // A linha do Juice: 36 de altura nos ecrãs largos, com um fio por baixo.
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight - 4, paddingHorizontal: space[1], paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
+  rowWide: { minHeight: 36, gap: 10 },
+  tag: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.xs, flexShrink: 0 },
   rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] },
   // O título ganha sempre: a informação à direita encolhe primeiro, e nunca
   // passa de metade da linha.
   title: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 80 },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginLeft: 'auto', flexShrink: 1, maxWidth: '55%', justifyContent: 'flex-end' },
   deadline: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 0 },
-  addRing: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  addRing: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   hints: { flexDirection: 'row', gap: 4 },
   hint: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.sm },
   editor: { padding: space[5], gap: space[3] },

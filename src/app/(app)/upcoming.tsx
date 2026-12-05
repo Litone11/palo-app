@@ -11,7 +11,7 @@ import { byListOrder, isUpcoming, listName, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
 import { useColors } from '@/theme/theme';
 import { layout, space } from '@/theme/tokens';
-import { Empty, Page, Segmented, Text, TitleIcon, useIsWide } from '@/ui';
+import { Empty, Page, Segmented, Text, TitleIcon, TopBar, useIsWide } from '@/ui';
 
 const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -94,6 +94,7 @@ function ListPage({ onView }: { onView: (v: string) => void }) {
   const count = tasks.filter((t) => isUpcoming(t, now) && !t.is_completed).length;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <TopBar title={listName.upcoming} icon={<TitleIcon name="calendar-outline" />} />
       <CalendarBar
         title={<Text variant="largeTitle" numberOfLines={1} accessibilityRole="header">{listName.upcoming}</Text>}
         subtitle={count ? `${count} ${count === 1 ? 'tarefa' : 'tarefas'} por fazer` : 'Nada marcado'}
@@ -112,6 +113,7 @@ function CalendarPage({ view, onView }: { view: CalendarView; onView: (v: string
   const c = useColors();
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <TopBar title={listName.upcoming} icon={<TitleIcon name="calendar-outline" />} />
       <Calendar view={view} onView={onView} />
     </View>
   );

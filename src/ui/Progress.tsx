@@ -29,12 +29,12 @@ export function ProgressPie({ value, color, size = 14 }: { value: number; color?
   );
 }
 
-/** Uma barra fina, para quando há espaço para ela (página do projeto). */
+/** Uma barra fina de 3, como as dos cartões do Painel. */
 export function ProgressBar({ value, color }: { value: number; color: string }) {
   const c = useColors();
   const v = Math.max(0, Math.min(1, value));
   return (
-    <View style={{ height: 4, borderRadius: 2, backgroundColor: c.well, overflow: 'hidden' }}>
+    <View style={{ height: 3, borderRadius: 2, backgroundColor: c.track, overflow: 'hidden' }}>
       <View style={{ width: `${v * 100}%`, height: '100%', borderRadius: 2, backgroundColor: color }} />
     </View>
   );
