@@ -152,7 +152,7 @@ export function MonthGrid({ anchor, onVisible }: { anchor: Date; onVisible: (mon
         onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        style={[styles.body, { borderColor: c.separator }]}>
+        style={[styles.body, { borderColor: c.border }]}>
         {rowHeight > 0 &&
           weeks.map((start) => (
             <View key={start.toISOString()} style={[styles.row, { height: rowHeight }]}>
@@ -177,7 +177,7 @@ export function MonthGrid({ anchor, onVisible }: { anchor: Date; onVisible: (mon
                     style={(state) => [
                       styles.cell,
                       smooth,
-                      { borderColor: c.separator, borderLeftWidth: i === 0 ? 0 : StyleSheet.hairlineWidth },
+                      { borderColor: c.border, borderLeftWidth: i === 0 ? 0 : StyleSheet.hairlineWidth },
                       // Os fins de semana num tom abaixo, como no Calendário.
                       i >= 5 && { backgroundColor: c.sidebar },
                       isToday && { backgroundColor: c.hover },

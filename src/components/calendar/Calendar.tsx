@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
@@ -257,26 +257,19 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
   return (
     <CalendarContext.Provider value={context}>
       <View ref={root} style={styles.root} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-        {/* A grelha vai de margem a margem: da barra lateral ao painel. */}
-        <View style={styles.main}>
-        <View style={styles.toolbar}>
-          <View style={{ flex: 1, minWidth: 0 }}>
+        {/* A barra vai de ponta a ponta; o seletor de vista fica na ponta direita, como na lista. */}
+        <CalendarBar
+          title={
             <Animated.View key={`${titleMonth}${titleYear}`} entering={FadeIn.duration(180)}>
               <Text variant="largeTitle" numberOfLines={1} accessibilityRole="header">
                 {titleMonth}
                 <Text variant="largeTitle" color="textTertiary" style={{ fontWeight: '300' }}>{` ${titleYear}`}</Text>
               </Text>
             </Animated.View>
-            <Text variant="meta" color="textTertiary" style={{ marginTop: 2 }}>{subtitle}</Text>
-          </View>
-          {/* Os três controlos com 32 de altura, alinhados ao centro uns dos outros. */}
-          <View style={styles.control}>
-            <Segmented
-              value={view}
-              options={[{ value: 'day', label: 'Dia' }, { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mês' }, { value: 'list', label: 'Lista' }]}
-              onChange={(v) => onView(v as CalendarView | 'list')}
-            />
-          </View>
+          }
+          subtitle={subtitle}
+          view={view}
+          onView={onView}>
           <View style={[styles.nav, { backgroundColor: c.well }]}>
             <NavButton icon="chevron-back" label="Anterior" onPress={() => shift(-1)} />
             <Touchable onPress={goToday} rounded={radius.sm} style={styles.today} accessibilityRole="button" accessibilityLabel="Hoje">
@@ -293,8 +286,10 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
             <Icon name="add" size={16} color="onAccent" />
             <Text variant="control" color="onAccent">Nova tarefa</Text>
           </Pressable>
-        </View>
+        </CalendarBar>
 
+        {/* A grelha vai de margem a margem: da barra lateral ao painel. */}
+        <View style={styles.body}>
           <Animated.View key={view} entering={FadeIn.duration(160)} style={styles.grid}>
             {view === 'month' ? (
               <MonthGrid anchor={anchor} onVisible={setAnchor} />
@@ -302,7 +297,6 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
               <TimeGrid anchor={anchor} count={view === 'week' ? 7 : 1} scrollRef={weekScroll} onVisible={onVisible} />
             )}
           </Animated.View>
-        </View>
           {panel && (
             <Agenda
               month={mini}
@@ -310,6 +304,7 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
               onPick={pick}
             />
           )}
+        </View>
 
         {showGhost && drag && (
           <Animated.View
@@ -340,6 +335,34 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
   );
 }
 
+const VIEWS = [
+  { value: 'day', label: 'Dia' },
+  { value: 'week', label: 'Semana' },
+  { value: 'month', label: 'Mês' },
+  { value: 'list', label: 'Lista' },
+] as const;
+
+/**
+ * A barra de cima do Em breve, igual no calendário e na lista: o título à
+ * esquerda, os controlos da vista a seguir, e o seletor Dia, Semana, Mês,
+ * Lista sempre na ponta direita, para não mudar de sítio ao trocar.
+ */
+export function CalendarBar({ title, subtitle, view, onView, children }: { title: ReactNode; subtitle: string; view: CalendarView | 'list'; onView: (v: CalendarView | 'list') => void; children?: ReactNode }) {
+  return (
+    <View style={styles.toolbar}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {title}
+        <Text variant="meta" color="textTertiary" style={{ marginTop: 2 }}>{subtitle}</Text>
+      </View>
+      {children}
+      {/* Os controlos com 32 de altura, alinhados ao centro uns dos outros. */}
+      <View style={styles.control}>
+        <Segmented value={view} options={[...VIEWS]} onChange={(v) => onView(v)} />
+      </View>
+    </View>
+  );
+}
+
 /** Uma seta do ‹ Hoje ›, à medida do resto da barra. */
 function NavButton({ icon, label, onPress }: { icon: 'chevron-back' | 'chevron-forward'; label: string; onPress: () => void }) {
   return (
@@ -362,8 +385,8 @@ function DayList({ day }: { day: Date }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, flexDirection: 'row' },
-  main: { flex: 1, minWidth: 0 },
+  root: { flex: 1 },
+  body: { flex: 1, flexDirection: 'row' },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[6], paddingTop: space[6], paddingBottom: space[4] },
   add: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 32, paddingLeft: 8, paddingRight: 12, borderRadius: radius.sm + 2 },
   control: { height: 32, justifyContent: 'center' },

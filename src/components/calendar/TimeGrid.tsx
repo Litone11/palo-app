@@ -222,7 +222,7 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
         ref={allDayRef}
         style={[
           styles.allDay,
-          { borderColor: c.separator, minHeight: allDayHeight, backgroundColor: c.bg },
+          { borderColor: c.border, minHeight: allDayHeight, backgroundColor: c.bg },
           scrolled && { ...elevation(1, c), shadowOpacity: c.dark ? 0.35 : 0.05 },
         ]}>
         <View style={[styles.gutter, styles.allDayLabel]}>
@@ -247,7 +247,7 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
                   onPress={(e) => tapAllDay(d, e)}
                   style={[
                     styles.allDayCell,
-                    { width: colWidth, borderColor: c.separator },
+                    { width: colWidth, borderColor: c.border },
                     // Os fins de semana num tom abaixo, de cima a baixo, como no mês.
                     weekend(d) && { backgroundColor: c.sidebar },
                     isToday && !single && { backgroundColor: c.hover },
@@ -304,8 +304,15 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
             showsHorizontalScrollIndicator={false}
             onScroll={(e) => onHScroll(e.nativeEvent.contentOffset.x)}>
             <View style={{ width: stripWidth, height: 24 * HOUR + TOP * 2 }}>
+              {/* Os tons (fim de semana, hoje) por baixo das linhas, para a grelha se ver em todo o lado. */}
+              <View pointerEvents="none" style={styles.tints}>
+                {days.map((d) => {
+                  const tint = sameDay(d, today) && !single ? c.hover : weekend(d) ? c.sidebar : null;
+                  return <View key={d.toISOString()} style={{ width: colWidth, backgroundColor: tint ?? 'transparent' }} />;
+                })}
+              </View>
               {Array.from({ length: 24 }, (_, h) => (
-                <View key={h} pointerEvents="none" style={[styles.hourLine, { top: TOP + h * HOUR, backgroundColor: c.separator }]} />
+                <View key={h} pointerEvents="none" style={[styles.hourLine, { top: TOP + h * HOUR, backgroundColor: c.border }]} />
               ))}
               {/* As meias horas, mais leves. */}
               {Array.from({ length: 24 }, (_, h) => (
@@ -409,7 +416,7 @@ function DayColumn({ day, width, timed, single, isToday, nowTop, preview }: { da
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={cancel}
-      style={[styles.column, { width, borderColor: c.separator }, snapStart, weekend(day) && { backgroundColor: c.sidebar }, isToday && !single && { backgroundColor: c.hover }]}>
+      style={[styles.column, { width, borderColor: c.border }, snapStart]}>
       {timed.map((e) => (
         <TimedBlock key={e.key} entry={e} slot={placed.get(e.key)!} wide={single} />
       ))}
@@ -565,6 +572,7 @@ const styles = StyleSheet.create({
   strip: { flex: 1, overflow: 'hidden' },
   stripRow: { flexDirection: 'row' },
   hscroll: { flex: 1 },
+  tints: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row' },
   hourLabel: { position: 'absolute', left: 0, width: GUTTER, paddingRight: 10, alignItems: 'flex-end' },
   dayHead: { alignItems: 'center', gap: 4, paddingTop: 4, paddingBottom: 8 },
   dayHeadSingle: { alignItems: 'center', flexDirection: 'row-reverse', justifyContent: 'flex-end', gap: 10, paddingLeft: 4 },
@@ -573,15 +581,16 @@ const styles = StyleSheet.create({
   dayNumText: { fontSize: 19, lineHeight: 24 },
   allDay: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 2 },
   allDayLabel: { paddingTop: 7, alignItems: 'flex-end', gap: 2 },
-  allDayCell: { borderLeftWidth: StyleSheet.hairlineWidth, padding: 4, gap: 2 },
+  allDayCell: { borderLeftWidth: 1, padding: 4, gap: 2 },
   gutter: { width: GUTTER, paddingRight: 10, alignItems: 'flex-end' },
   gutterText: { fontSize: 11, lineHeight: 14 },
   hourText: { marginTop: -7 },
   scroll: { flex: 1 },
-  hourLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
+  // As horas com uma linha inteira; as meias horas, tracejadas e mais leves.
+  hourLine: { position: 'absolute', left: 0, right: 0, height: 1 },
   halfLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed', opacity: 0.6 },
   columns: { position: 'absolute', left: 0, right: 0, bottom: TOP, flexDirection: 'row' },
-  column: { borderLeftWidth: StyleSheet.hairlineWidth },
+  column: { borderLeftWidth: 1 },
   block: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth, borderLeftWidth: 3, paddingLeft: 7, paddingRight: 7, overflow: 'hidden', marginLeft: 2, marginRight: 2 },
   blockTall: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: 1, paddingTop: 3 },
   blockHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },

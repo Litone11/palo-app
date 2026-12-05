@@ -146,7 +146,7 @@ function AgendaRow({ entry }: { entry: Entry }) {
 
 const styles = StyleSheet.create({
   panel: { width: 300, borderLeftWidth: StyleSheet.hairlineWidth, flexGrow: 0 },
-  content: { paddingHorizontal: space[5], paddingTop: space[6], paddingBottom: space[6] },
+  content: { paddingHorizontal: space[5], paddingTop: space[1], paddingBottom: space[6] },
   miniHead: { flexDirection: 'row', alignItems: 'center', marginBottom: space[1] },
   mini: { flexDirection: 'row', flexWrap: 'wrap' },
   miniCell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 1 },
