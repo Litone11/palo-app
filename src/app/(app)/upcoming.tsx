@@ -1,5 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
 
+import { Calendar, type CalendarView } from '@/components/calendar/Calendar';
 import { MonthView } from '@/components/MonthView';
 import { useCapture } from '@/components/Shell';
 import { groupBy, TaskSection, useSticky } from '@/components/TaskList';
@@ -7,6 +9,8 @@ import { QuickAdd } from '@/components/tasks';
 import { addDays, daysFrom, monthLong, startOfDay } from '@/lib/dates';
 import { byListOrder, isUpcoming, listName, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
+import { space } from '@/theme/tokens';
+import { useColors } from '@/theme/theme';
 import { Empty, Page, Segmented, TitleIcon, useIsWide } from '@/ui';
 
 const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -25,16 +29,38 @@ function bucket(iso: string, now: Date): string {
   return d.getFullYear() === now.getFullYear() ? label : `${label} ${d.getFullYear()}`;
 }
 
-/** Os próximos dias em lista, ou o mês inteiro. A escolha fica no endereço, e voltar atrás mantém-na. */
+/**
+ * Nos ecrãs largos, "Em breve" é um calendário: o mês por defeito, a semana,
+ * ou a lista de sempre. No telemóvel continua a lista, com o mês à parte.
+ * A escolha fica no endereço, e voltar atrás mantém-na.
+ */
 export default function Upcoming() {
   const wide = useIsWide();
   const { view } = useLocalSearchParams<{ view?: string }>();
+  if (wide) {
+    const mode = view === 'list' ? 'list' : view === 'week' ? 'week' : view === 'day' ? 'day' : 'month';
+    const setView = (v: string) => router.setParams({ view: v === 'month' ? undefined : v });
+    if (mode !== 'list') return <CalendarPage view={mode} onView={setView} />;
+    return (
+      <Page
+        title={listName.upcoming}
+        icon={<TitleIcon name="calendar-outline" />}
+        actions={
+          <Segmented
+            value="list"
+            options={[{ value: 'day', label: 'Dia' }, { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mês' }, { value: 'list', label: 'Lista' }]}
+            onChange={setView}
+          />
+        }>
+        <UpcomingList />
+      </Page>
+    );
+  }
   const month = view === 'month';
   return (
     <Page
       title={listName.upcoming}
       icon={<TitleIcon name="calendar-outline" />}
-      width={month && wide ? 1040 : undefined}
       actions={
         <Segmented
           value={month ? 'month' : 'list'}
@@ -67,5 +93,15 @@ function UpcomingList() {
       {wide && <QuickAdd defaults={when.on(addDays(startOfDay(now), 1))} placeholder="Nova tarefa para amanhã" />}
       {shown.length === 0 && <Empty icon="calendar-outline" />}
     </>
+  );
+}
+
+/** O calendário ocupa a página toda: o cabeçalho dele faz de título. */
+function CalendarPage({ view, onView }: { view: CalendarView; onView: (v: string) => void }) {
+  const c = useColors();
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingHorizontal: space[8], paddingTop: space[8], paddingBottom: space[5] }}>
+      <Calendar view={view} onView={onView} />
+    </View>
   );
 }

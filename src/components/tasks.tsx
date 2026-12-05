@@ -344,7 +344,7 @@ function TaskCard({ task }: { task: Task }) {
   );
 }
 
-function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean }) {
+export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean }) {
   const c = useColors();
   const store = useStore();
   const { linger } = useFrame();

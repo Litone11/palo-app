@@ -76,11 +76,12 @@ export function Page({
   );
   const body = <View style={column}>{children}</View>;
 
+  // Sem scroll, o conteúdo enche o resto da altura (o calendário).
   if (!scroll) {
     return (
       <View style={{ flex: 1, backgroundColor: c.bg }}>
         {header}
-        {body}
+        <View style={[column, { flex: 1, minHeight: 0, paddingBottom: wide ? space[6] : insets.bottom + space[4] }]}>{children}</View>
       </View>
     );
   }

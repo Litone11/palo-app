@@ -1,0 +1,327 @@
+import { router } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, StyleSheet, View, type ViewInstance } from 'react-native';
+import Animated, { FadeIn, FadeInLeft, FadeInRight, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+
+import { useCapture } from '@/components/editing';
+import { EditorBody } from '@/components/tasks';
+import { addDays, formatDue, monthLong, sameDay, startOfDay } from '@/lib/dates';
+import { haptic } from '@/lib/haptics';
+import { when } from '@/lib/lists';
+import { useStore } from '@/lib/store';
+import { useTrash } from '@/lib/useTrash';
+import { typing } from '@/lib/web';
+import { elevation, radius, space } from '@/theme/tokens';
+import { useColors } from '@/theme/theme';
+import { Icon, IconButton, Popover, Segmented, Text, Touchable } from '@/ui';
+
+import { EventChip } from './Chip';
+import { CalendarContext, measure, type Drag, type Grid, type Rect, type Target } from './context';
+import { clock, useCalendarDays, weekOf, whenAt, type Entry } from './model';
+import { Agenda } from './Agenda';
+import { MonthGrid } from './MonthGrid';
+import { TimeGrid } from './TimeGrid';
+
+export type CalendarView = 'day' | 'week' | 'month';
+
+type Pop = { kind: 'task'; id: string; anchor: Rect; fresh: boolean } | { kind: 'day'; day: Date; anchor: Rect };
+
+const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
+const monthShort = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const sameTarget = (a: Target | null, b: Target | null) => a === b || (!!a && !!b && sameDay(a.day, b.day) && a.minutes === b.minutes);
+
+/** A semana do ano (ISO 8601), como nos calendários europeus. */
+function isoWeek(d: Date) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+}
+
+/**
+ * O calendário dos ecrãs largos, ao jeito do Fantastical e do Calendário da
+ * Apple: o dia, a semana ou o mês a encher a página, e à direita um mês
+ * pequeno com a agenda do dia escolhido. ‹ Hoje › anda, e o teclado também
+ * (← → T, e D, S, M para a vista). Uma tarefa abre-se num popover junto
+ * dela, sem sair do calendário.
+ */
+export function Calendar({ view, onView }: { view: CalendarView; onView: (v: CalendarView | 'list') => void }) {
+  const c = useColors();
+  const store = useStore();
+  const trash = useTrash();
+  const today = startOfDay(new Date());
+  const [anchor, setAnchor] = useState(today);
+  const [selected, setSelected] = useState(today);
+  // Para que lado desliza a mudança de mês ou semana (0: sem animação).
+  const [dir, setDir] = useState(0);
+  const [pop, setPop] = useState<Pop | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [shownView, setShownView] = useState(view);
+  const grid = useRef<Grid | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const grab = useRef({ dx: 0, dy: 0 });
+  const root = useRef<ViewInstance>(null);
+  const rootRect = useRef<Rect>({ x: 0, y: 0, width: 0, height: 0 });
+  const weekScroll = useRef<number | null>(null);
+  const [width, setWidth] = useState(0);
+  const [mini, setMini] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  const [miniFor, setMiniFor] = useState(`${today.getFullYear()}-${today.getMonth()}`);
+  const ghostX = useSharedValue(0);
+  const ghostY = useSharedValue(0);
+  useCapture(when.on(selected));
+
+  // Ao trocar de vista, a semana (ou o dia) abre no dia escolhido.
+  if (view !== shownView) {
+    setShownView(view);
+    setAnchor(selected);
+    setDir(0);
+  }
+  // O mês pequeno acompanha o calendário quando este muda de mês.
+  const anchorMonth = `${anchor.getFullYear()}-${anchor.getMonth()}`;
+  if (anchorMonth !== miniFor) {
+    setMiniFor(anchorMonth);
+    setMini(new Date(anchor.getFullYear(), anchor.getMonth(), 1));
+  }
+
+  const shift = useCallback(
+    (n: number) => {
+      setDir(n);
+      setAnchor((a) => (view === 'month' ? new Date(a.getFullYear(), a.getMonth() + n, 1) : addDays(a, (view === 'week' ? 7 : 1) * n)));
+      // Na vista de um dia, o dia escolhido é o que se vê.
+      if (view === 'day') setSelected((s) => addDays(s, n));
+    },
+    [view],
+  );
+  const goToday = useCallback(() => {
+    const t = startOfDay(new Date());
+    setDir(Math.sign(t.getTime() - anchor.getTime()));
+    setAnchor(t);
+    setSelected(t);
+  }, [anchor]);
+
+  // ← e → andam, T volta a hoje. Não quando se escreve ou há um popover aberto.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (typing() || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('[aria-modal="true"]')) return;
+      const k = e.key.toLowerCase();
+      if (e.key === 'ArrowLeft') shift(-1);
+      else if (e.key === 'ArrowRight') shift(1);
+      else if (k === 't') goToday();
+      else if (k === 'd') onView('day');
+      else if (k === 's') onView('week');
+      else if (k === 'm') onView('month');
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [shift, goToday, onView]);
+
+  const openEntry = useCallback((entry: Entry, rect: Rect) => {
+    if (entry.task) setPop({ kind: 'task', id: entry.task.id, anchor: rect, fresh: false });
+    else if (entry.href) router.navigate(entry.href as never);
+  }, []);
+  const openDay = useCallback((day: Date, rect: Rect) => setPop({ kind: 'day', day, anchor: rect }), []);
+  const create = useCallback(
+    (day: Date, minutes: number | null, rect: Rect) => {
+      const task = store.addTask(whenAt(day, minutes));
+      setPop({ kind: 'task', id: task.id, anchor: rect, fresh: true });
+    },
+    [store],
+  );
+
+  const dragStart = useCallback((entry: Entry, x: number, y: number, rect: Rect) => {
+    grab.current = { dx: x - rect.x, dy: y - rect.y };
+    grid.current?.prepare();
+    // O alvo conta logo: um arrasto rápido pode largar sem outro movimento.
+    const d = { entry, target: grid.current?.hit(x, y, y - grab.current.dy) ?? null, width: rect.width, height: rect.height };
+    dragRef.current = d;
+    setDrag(d);
+    setPop(null);
+    measure(root.current).then((r) => {
+      rootRect.current = r;
+      ghostX.set(x - grab.current.dx - r.x);
+      ghostY.set(y - grab.current.dy - r.y);
+    });
+  }, [ghostX, ghostY]);
+  const dragMove = useCallback((x: number, y: number) => {
+    const d = dragRef.current;
+    if (!d) return;
+    ghostX.set(x - grab.current.dx - rootRect.current.x);
+    ghostY.set(y - grab.current.dy - rootRect.current.y);
+    const target = grid.current?.hit(x, y, y - grab.current.dy) ?? null;
+    if (sameTarget(target, d.target)) return;
+    const next = { ...d, target };
+    dragRef.current = next;
+    setDrag(next);
+  }, [ghostX, ghostY]);
+  const dragEnd = useCallback(() => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    setDrag(null);
+    const task = d?.entry.task;
+    const t = d?.target;
+    if (!d || !task || !t) return;
+    if (d.entry.kind === 'deadline') {
+      store.updateTask(task.id, { deadline: startOfDay(t.day).toISOString() });
+    } else {
+      const minutes = t.keepTime ? (d.entry.minutes ?? null) : t.minutes;
+      const before = task.when_date ? new Date(task.when_date) : null;
+      const unchanged = before && sameDay(before, t.day) && (minutes === null ? !task.has_when_time : task.has_when_time && before.getHours() * 60 + before.getMinutes() === minutes);
+      if (unchanged) return;
+      store.updateTask(task.id, whenAt(t.day, minutes));
+    }
+    haptic('drop');
+  }, [store]);
+  const registerGrid = useCallback((g: Grid | null) => {
+    grid.current = g;
+  }, []);
+
+  const context = useMemo(
+    () => ({ selected, select: setSelected, openKey: pop?.kind === 'task' ? pop.id : null, openEntry, openDay, create, drag, dragStart, dragMove, dragEnd, registerGrid }),
+    [selected, pop, openEntry, openDay, create, drag, dragStart, dragMove, dragEnd, registerGrid],
+  );
+
+  const closePop = () => {
+    if (pop?.kind === 'task' && pop.fresh) {
+      const task = store.tasks.find((t) => t.id === pop.id);
+      // Dois cliques e nada escrito: a tarefa não chega a existir.
+      if (task && !task.title.trim() && !task.notes.trim()) store.purge('tasks', task.id);
+    }
+    setPop(null);
+  };
+  const popTask = pop?.kind === 'task' ? store.tasks.find((t) => t.id === pop.id && !t.deleted_at) : undefined;
+
+  const ghost = useAnimatedStyle(() => ({ transform: [{ translateX: ghostX.get() }, { translateY: ghostY.get() }] }));
+  // Na grelha das horas, quem mostra onde cai é a pré-visualização encaixada.
+  const showGhost = !!drag && !(view === 'week' && drag.target?.minutes != null);
+
+  const week = weekOf(anchor);
+  // O título: o mês (ou os dois meses de uma semana que os atravessa) e o ano.
+  const titleMonth =
+    view === 'week' && week[0].getMonth() !== week[6].getMonth()
+      ? `${capital(monthShort[week[0].getMonth()])} – ${capital(monthShort[week[6].getMonth()])}`
+      : capital(monthLong[(view === 'week' ? week[0] : anchor).getMonth()]);
+  const titleYear = (view === 'week' ? week[6] : anchor).getFullYear();
+  const days = useCalendarDays();
+  const monthOpen = view === 'month'
+    ? Array.from({ length: new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0).getDate() }, (_, i) => days(new Date(anchor.getFullYear(), anchor.getMonth(), i + 1)))
+        .reduce((n, d) => n + [...d.allDay, ...d.timed].filter((e) => e.kind === 'task' && !e.done).length, 0)
+    : 0;
+  const subtitle =
+    view === 'month'
+      ? monthOpen ? `${monthOpen} ${monthOpen === 1 ? 'tarefa' : 'tarefas'} por fazer` : 'Nada por fazer este mês'
+      : view === 'week'
+        ? `Semana ${isoWeek(week[0])}  ·  ${week[0].getDate()} ${monthShort[week[0].getMonth()]} – ${week[6].getDate()} ${monthShort[week[6].getMonth()]}`
+        : `${capital(formatDue(anchor.toISOString(), false))}${sameDay(anchor, today) ? '' : `  ·  ${anchor.getDate()} de ${monthLong[anchor.getMonth()]}`}`;
+  const period = view === 'month' ? `m${anchor.getFullYear()}-${anchor.getMonth()}` : view === 'week' ? `w${week[0].toDateString()}` : `d${anchor.toDateString()}`;
+  const entering = dir > 0 ? FadeInRight.duration(220) : dir < 0 ? FadeInLeft.duration(220) : FadeIn.duration(160);
+  const panel = width >= 1000;
+  const inView = (d: Date) => (view === 'month' ? d.getMonth() === anchor.getMonth() && d.getFullYear() === anchor.getFullYear() : view === 'week' ? week.some((w) => sameDay(w, d)) : sameDay(d, anchor));
+  const pick = (d: Date) => {
+    setSelected(d);
+    if (!inView(d)) {
+      setDir(Math.sign(d.getTime() - anchor.getTime()));
+      setAnchor(d);
+    }
+  };
+
+  return (
+    <CalendarContext.Provider value={context}>
+      <View ref={root} style={styles.root} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        <View style={styles.toolbar}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Animated.View key={`${titleMonth}${titleYear}`} entering={FadeIn.duration(180)}>
+              <Text variant="largeTitle" numberOfLines={1} accessibilityRole="header">
+                {titleMonth}
+                <Text variant="largeTitle" color="textTertiary" style={{ fontWeight: '300' }}>{` ${titleYear}`}</Text>
+              </Text>
+            </Animated.View>
+            <Text variant="meta" color="textTertiary" style={{ marginTop: 2 }}>{subtitle}</Text>
+          </View>
+          <Segmented
+            value={view}
+            options={[{ value: 'day', label: 'Dia' }, { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mês' }, { value: 'list', label: 'Lista' }]}
+            onChange={(v) => onView(v as CalendarView | 'list')}
+          />
+          <View style={[styles.nav, { backgroundColor: c.well }]}>
+            <IconButton icon="chevron-back" size={16} label="Anterior" onPress={() => shift(-1)} />
+            <Touchable onPress={goToday} rounded={radius.sm} style={styles.today} accessibilityRole="button" accessibilityLabel="Hoje">
+              <Text variant="control">Hoje</Text>
+            </Touchable>
+            <IconButton icon="chevron-forward" size={16} label="Seguinte" onPress={() => shift(1)} />
+          </View>
+        </View>
+
+        <View style={styles.body}>
+          <Animated.View key={`${view}:${period}`} entering={entering} style={styles.grid}>
+            {view === 'month' ? (
+              <MonthGrid year={anchor.getFullYear()} month={anchor.getMonth()} />
+            ) : (
+              <TimeGrid days={view === 'week' ? week : [anchor]} scrollRef={weekScroll} />
+            )}
+          </Animated.View>
+          {panel && (
+            <Agenda
+              month={mini}
+              onMonth={(n) => setMini((m) => new Date(m.getFullYear(), m.getMonth() + n, 1))}
+              onPick={pick}
+            />
+          )}
+        </View>
+
+        {showGhost && drag && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.ghost,
+              { width: Math.max(drag.width, 120), height: drag.height, backgroundColor: c.raised, borderColor: c.border, ...elevation(2, c) },
+              ghost,
+            ]}>
+            {drag.entry.kind === 'deadline' ? <Icon name="flag-outline" size={11} color="text" /> : <View style={[styles.ghostRing, { borderColor: c.control }]} />}
+            <Text variant="meta" numberOfLines={1} style={styles.ghostText}>{drag.entry.title || 'Nova tarefa'}</Text>
+            {drag.entry.minutes !== undefined && <Text variant="meta" color="textTertiary" style={styles.ghostText}>{clock(drag.entry.minutes)}</Text>}
+          </Animated.View>
+        )}
+      </View>
+
+      <Popover anchor={pop?.kind === 'task' && popTask ? pop.anchor : null} onClose={closePop} width={340}>
+        {popTask && (
+          <View style={styles.editor}>
+            <EditorBody task={popTask} onClose={closePop} onTrash={() => { trash('tasks', popTask.id); setPop(null); }} />
+          </View>
+        )}
+      </Popover>
+      <Popover anchor={pop?.kind === 'day' ? pop.anchor : null} onClose={closePop} width={280}>
+        {pop?.kind === 'day' && <DayList day={pop.day} />}
+      </Popover>
+    </CalendarContext.Provider>
+  );
+}
+
+/** Tudo o que há num dia, quando não cabe na célula. */
+function DayList({ day }: { day: Date }) {
+  const dayOf = useCalendarDays();
+  const { allDay, timed } = dayOf(day);
+  return (
+    <View style={styles.dayList}>
+      <Text variant="headline" style={{ paddingHorizontal: 6, paddingBottom: space[2] }}>{formatDue(day.toISOString(), false)}</Text>
+      {[...allDay, ...timed].map((e) => <EventChip key={e.key} entry={e} />)}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: space[3], marginBottom: space[5] },
+  body: { flex: 1, flexDirection: 'row', gap: space[6] },
+  nav: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.sm + 2, padding: 2 },
+  today: { paddingHorizontal: 10, height: 28, justifyContent: 'center' },
+  grid: { flex: 1 },
+  ghost: { position: 'absolute', left: 0, top: 0, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6, borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth, zIndex: 20 },
+  ghostRing: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.25 },
+  ghostText: { fontSize: 12, lineHeight: 15 },
+  editor: { padding: space[3] },
+  dayList: { padding: space[2], gap: 2 },
+});
