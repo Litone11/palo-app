@@ -5,7 +5,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { haptic } from '@/lib/haptics';
 import { useStore } from '@/lib/store';
 import { recurrenceName } from '@/lib/types';
-import { radius, tabular } from '@/theme/tokens';
+import { radius, tabular, withAlpha } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Icon, Text } from '@/ui';
 
@@ -156,7 +156,7 @@ export function EventChip({ entry, compact }: { entry: Entry; compact?: boolean 
         span && <Text key="time" variant="small" color={soft} style={[styles.meta, tabular]}>{span}</Text>,
         folder && (
           <View key="folder" style={styles.folder}>
-            <View style={[styles.dot, { backgroundColor: open ? c.onAccent : folder.color_hex }]} />
+            {entry.color && <View style={[styles.dot, { backgroundColor: open ? c.onAccent : entry.color }]} />}
             <Text variant="small" color={soft} numberOfLines={1} style={[styles.meta, { flexShrink: 1 }]}>{folder.name}</Text>
           </View>
         ),
@@ -178,14 +178,23 @@ export function EventChip({ entry, compact }: { entry: Entry; compact?: boolean 
         accessibilityLabel={[deadline ? `Prazo: ${entry.title}` : entry.title || 'Nova tarefa', span, entry.done ? 'feita' : null].filter(Boolean).join(', ')}
         style={(state) => {
           const hovered = (state as { hovered?: boolean }).hovered && !open;
+          // Um prazo passado é vermelho e um por vir é âmbar, seja de que área for;
+          // o resto leva a cor da área, com um filete à esquerda como as que têm hora.
           const look = open
             ? { backgroundColor: c.accent, borderColor: c.accent }
             : entry.overdue
               ? { backgroundColor: hovered ? c.overdueFillHover : c.overdueFill, borderColor: c.overdueBorder }
               : deadline && !entry.done
                 ? { backgroundColor: hovered ? c.deadlineFillHover : c.deadlineFill, borderColor: c.deadlineBorder }
-                : { backgroundColor: hovered ? c.well : c.surface, borderColor: hovered ? c.borderHover : c.border };
-          return [styles.chip, smooth, look, { opacity: dragging ? 0.35 : entry.done && !open ? 0.58 : 1 }];
+                : entry.color
+                  ? {
+                      backgroundColor: withAlpha(entry.color, (c.dark ? 0.16 : 0.1) + (hovered ? 0.08 : 0)),
+                      borderColor: withAlpha(entry.color, hovered ? 0.5 : c.dark ? 0.34 : 0.3),
+                      borderLeftColor: entry.color,
+                    }
+                  : { backgroundColor: hovered ? c.well : c.surface, borderColor: hovered ? c.borderHover : c.border };
+          const bar = !open && !entry.overdue && !(deadline && !entry.done) && !!entry.color;
+          return [styles.chip, bar && styles.bar, smooth, look, { opacity: dragging ? 0.35 : entry.done && !open ? 0.58 : 1 }];
         }}>
         {deadline ? <Flag entry={entry} light={open} /> : <View style={styles.lead}><Ring entry={entry} light={open} /></View>}
         <View style={styles.body}>
@@ -213,6 +222,8 @@ export const CHIP_HEIGHT = 27;
 const styles = StyleSheet.create({
   // 5 por 7 de folga dentro do contorno de 1, cantos de 6.
   chip: { minHeight: CHIP_HEIGHT, flexDirection: 'row', alignItems: 'flex-start', gap: 6, paddingVertical: 5, paddingHorizontal: 7, borderRadius: radius.sm, borderWidth: 1 },
+  /** Com a cor da área: o filete de 3 à esquerda, e a folga a descontar. */
+  bar: { borderLeftWidth: 3, paddingLeft: 5 },
   lead: { paddingTop: 1 },
   flag: { width: 14, height: 14, marginTop: 1, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, minWidth: 0, gap: 2 },

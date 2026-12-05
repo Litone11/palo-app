@@ -122,6 +122,7 @@ export const TaskRow = memo(function TaskRow({
   selected,
   editing,
   folderName,
+  areaColor,
   stepsDone,
   stepsTotal,
   handlers,
@@ -133,6 +134,8 @@ export const TaskRow = memo(function TaskRow({
   editing: boolean;
   /** O projeto ou área da tarefa, quando não é a própria lista. */
   folderName?: string;
+  /** A cor da área da tarefa (em "Em breve"): um ponto antes do nome da pasta. */
+  areaColor?: string;
   stepsDone: number;
   stepsTotal: number;
   handlers: RowHandlers;
@@ -198,7 +201,8 @@ export const TaskRow = memo(function TaskRow({
               <Text variant="meta" color="textTertiary" style={tabular}>{stepsDone}/{stepsTotal}</Text>
             )}
             {task.recurrence && <Icon name="repeat-outline" size={13} color="textTertiary" />}
-            {folder ? <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1 }}>{folder}</Text> : null}
+            {areaColor ? <View style={[styles.areaDot, { backgroundColor: areaColor }]} /> : null}
+            {folder ? <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1, marginLeft: areaColor ? -3 : 0 }}>{folder}</Text> : null}
             {showWhen && (
               <Text variant="meta" color="textTertiary" numberOfLines={1} style={[tabular, { flexShrink: 0 }]}>{formatDue(task.when_date!, task.has_when_time)}</Text>
             )}
@@ -544,6 +548,7 @@ const styles = StyleSheet.create({
   // O título ganha sempre: a informação à direita encolhe primeiro, e nunca
   // passa de metade da linha.
   title: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 80 },
+  areaDot: { width: 7, height: 7, borderRadius: 3.5 },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginLeft: 'auto', flexShrink: 1, maxWidth: '55%', justifyContent: 'flex-end' },
   deadline: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 0 },
   addRing: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },

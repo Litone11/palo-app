@@ -3,6 +3,7 @@ import { Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChan
 import { GestureDetector, useCompetingGestures, useLongPressGesture, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
+import { areaOf } from '@/lib/folders';
 import { haptic } from '@/lib/haptics';
 import { useStore } from '@/lib/store';
 import { useTaskActions } from '@/lib/taskActions';
@@ -233,6 +234,13 @@ export function TaskSection({
 
   // O que cada linha mostra e não está na tarefa: o nome da pasta e os passos.
   const folderNames = new Map(store.folders.map((f) => [f.id, f.name]));
+  // Em "Em breve", a cor da área de cada tarefa, como no calendário.
+  const areaColors = new Map<string, string | undefined>();
+  const areaColor = (folderId: string | null) => {
+    if (context !== 'upcoming' || !folderId) return undefined;
+    if (!areaColors.has(folderId)) areaColors.set(folderId, areaOf(folderId, store.folders)?.color_hex || undefined);
+    return areaColors.get(folderId);
+  };
   const steps = new Map<string, { done: number; total: number }>();
   for (const item of store.checklist_items) {
     const n = steps.get(item.task_id) ?? { done: 0, total: 0 };
@@ -260,6 +268,7 @@ export function TaskSection({
           appear={shown.fresh.has(t.id)}
           collapse={shown.gone.has(t.id)}
           folderName={context !== 'folder' && t.folder_id ? folderNames.get(t.folder_id) : undefined}
+          areaColor={areaColor(t.folder_id)}
           stepsDone={steps.get(t.id)?.done ?? 0}
           stepsTotal={steps.get(t.id)?.total ?? 0}
           handlers={handlers}
@@ -305,6 +314,7 @@ type ItemProps = {
   /** Já saiu da lista: fecha-se até zero e depois desaparece. */
   collapse: boolean;
   folderName?: string;
+  areaColor?: string;
   stepsDone: number;
   stepsTotal: number;
   handlers: SectionHandlers;
@@ -312,10 +322,10 @@ type ItemProps = {
 
 /** Uma linha da lista com os seus gestos. Só se redesenha quando muda alguma destas props. */
 const TaskItem = memo(function TaskItem(props: ItemProps) {
-  const { task, context, wide, selected, editing, folderName, stepsDone, stepsTotal, handlers } = props;
+  const { task, context, wide, selected, editing, folderName, areaColor, stepsDone, stepsTotal, handlers } = props;
   return (
     <GestureRow {...props}>
-      <TaskRow task={task} context={context} wide={wide} selected={selected} editing={editing} folderName={folderName} stepsDone={stepsDone} stepsTotal={stepsTotal} handlers={handlers} />
+      <TaskRow task={task} context={context} wide={wide} selected={selected} editing={editing} folderName={folderName} areaColor={areaColor} stepsDone={stepsDone} stepsTotal={stepsTotal} handlers={handlers} />
     </GestureRow>
   );
 });

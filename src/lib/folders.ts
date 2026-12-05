@@ -24,3 +24,16 @@ export function lastActivity(folder: Folder, tasks: Task[], notes: Note[]): stri
 
 /** O ícone de uma pasta nos menus: uma área é um cubo, o resto uma pasta. */
 export const folderIcon = (f: Folder): 'cube-outline' | 'folder-outline' => (f.category === ParaCategory.Areas ? 'cube-outline' : 'folder-outline');
+
+/**
+ * A área de uma pasta: ela própria, se for uma área; a área do projeto, se o
+ * projeto tiver uma; senão nenhuma. É a área que dá cor no calendário.
+ */
+export function areaOf(folderId: string | null | undefined, folders: Folder[]): Folder | null {
+  if (!folderId) return null;
+  const folder = folders.find((f) => f.id === folderId && !f.deleted_at);
+  if (!folder) return null;
+  if (folder.category === ParaCategory.Areas) return folder;
+  if (!folder.parent_area_id) return null;
+  return folders.find((f) => f.id === folder.parent_area_id && !f.deleted_at && f.category === ParaCategory.Areas) ?? null;
+}

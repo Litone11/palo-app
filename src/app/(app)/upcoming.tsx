@@ -6,7 +6,9 @@ import { MonthView } from '@/components/MonthView';
 import { useCapture } from '@/components/Shell';
 import { groupBy, TaskSection, useSticky } from '@/components/TaskList';
 import { QuickAdd } from '@/components/tasks';
+import { NO_AREA, useHiddenAreas } from '@/lib/areaFilter';
 import { addDays, daysFrom, monthLong, startOfDay } from '@/lib/dates';
+import { areaOf } from '@/lib/folders';
 import { byListOrder, isUpcoming, listName, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
 import { useColors } from '@/theme/theme';
@@ -61,11 +63,14 @@ export default function Upcoming() {
 
 function UpcomingList() {
   const wide = useIsWide();
-  const { tasks } = useStore();
+  const { tasks, folders } = useStore();
+  const hidden = useHiddenAreas();
   const now = new Date();
   useCapture(when.tomorrow());
 
-  const shown = useSticky(tasks.filter((t) => isUpcoming(t, now))).sort(
+  // No ecrã largo a lista vive no calendário, e esconde as áreas que ele esconde.
+  const visible = (folderId: string | null) => !wide || !hidden.size || !hidden.has(areaOf(folderId, folders)?.id ?? NO_AREA);
+  const shown = useSticky(tasks.filter((t) => isUpcoming(t, now) && visible(t.folder_id))).sort(
     (a, b) => (a.when_date ?? '').localeCompare(b.when_date ?? '') || byListOrder(a, b),
   );
   // Uma tarefa aberta que perdeu a data fica onde estava, num grupo à parte.

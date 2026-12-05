@@ -22,8 +22,8 @@ const smooth = Platform.OS === 'web' ? ({ transitionProperty: 'background-color'
  */
 export function Agenda({ month, onMonth, onPick }: { month: Date; onMonth: (n: number) => void; onPick: (d: Date) => void }) {
   const c = useColors();
-  const { selected } = useCalendar();
-  const dayOf = useCalendarDays();
+  const { selected, hidden } = useCalendar();
+  const dayOf = useCalendarDays(hidden);
   const today = startOfDay(new Date());
   const { allDay, timed } = dayOf(selected);
   const entries = [...allDay, ...timed];

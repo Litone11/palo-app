@@ -120,6 +120,12 @@ const ramps = {
 
 export type Colors = { [K in keyof typeof ramps]: string } & { dark: boolean };
 
+/** Uma cor de pasta ("#5E9478") com transparência, para os fundos das tarefas no calendário. */
+export function withAlpha(hex: string, alpha: number): string {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  return `${hex}${Math.round(Math.max(0, Math.min(1, alpha)) * 255).toString(16).padStart(2, '0')}`;
+}
+
 const build = (dark: boolean): Colors =>
   ({
     ...Object.fromEntries(Object.entries(ramps).map(([k, [light, night]]) => [k, dark ? night : light])),

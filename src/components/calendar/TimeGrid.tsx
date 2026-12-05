@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 import { addDays, sameDay, startOfDay } from '@/lib/dates';
 import { haptic } from '@/lib/haptics';
 import { useStore } from '@/lib/store';
-import { elevation, radius, tabular } from '@/theme/tokens';
+import { elevation, radius, tabular, withAlpha } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Icon, Text } from '@/ui';
 
@@ -50,8 +50,8 @@ const WINDOW_DAYS = 70;
  */
 export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date; count: 1 | 7; scrollRef: { current: number | null }; onVisible: (first: Date) => void }) {
   const c = useColors();
-  const { selected, select, create, openDay, drag, registerGrid } = useCalendar();
-  const dayOf = useCalendarDays();
+  const { selected, select, create, openDay, drag, registerGrid, hidden } = useCalendar();
+  const dayOf = useCalendarDays(hidden);
   const today = startOfDay(new Date());
   const now = useNow();
   const scroller = useRef<ScrollViewInstance>(null);
@@ -473,7 +473,9 @@ function TimedBlock({ entry, slot, wide }: { entry: Entry; slot: { col: number; 
   const box = blockBox(entry.minutes!, span);
   const tall = box.height >= TALL;
   const fg = open ? 'onAccent' : entry.overdue ? 'overdueText' : entry.done ? 'doneText' : 'text';
-  const soft = open ? 'onAccent' : 'eventTime';
+  // Com área, a cor dela; sem área, o azul de sempre.
+  const area = entry.color;
+  const soft = open ? 'onAccent' : area ? 'textSecondary' : 'eventTime';
   const folder = entry.task?.folder_id;
   const title = (
     <Text variant="control" color={fg} numberOfLines={tall ? Math.max(1, Math.floor((box.height - 25) / 15)) : 1} style={[styles.blockTitle, entry.done && styles.done]}>
@@ -499,9 +501,9 @@ function TimedBlock({ entry, slot, wide }: { entry: Entry; slot: { col: number; 
               // As que se tocam dividem a coluna; cada uma com 4 de folga de cada lado.
               left: `${(slot.col / slot.cols) * 100}%`,
               right: `${(1 - (slot.col + 1) / slot.cols) * 100}%`,
-              backgroundColor: open ? c.accent : hovered ? c.eventHover : c.event,
-              borderColor: open ? c.accent : hovered ? c.eventBorderHover : c.eventBorder,
-              borderLeftColor: open ? c.accent : c.accentText,
+              backgroundColor: open ? c.accent : area ? withAlpha(area, (c.dark ? 0.18 : 0.12) + (hovered ? 0.08 : 0)) : hovered ? c.eventHover : c.event,
+              borderColor: open ? c.accent : area ? withAlpha(area, hovered ? 0.52 : c.dark ? 0.36 : 0.32) : hovered ? c.eventBorderHover : c.eventBorder,
+              borderLeftColor: open ? c.accent : (area ?? c.accentText),
               opacity: dragging ? 0.3 : entry.done && !open ? 0.55 : 1,
             },
             (open || stretch !== null) && elevation(1, c),

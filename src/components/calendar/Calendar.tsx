@@ -5,18 +5,20 @@ import Animated, { FadeIn, useAnimatedStyle, useSharedValue } from 'react-native
 
 import { useCapture } from '@/components/editing';
 import { EditorBody } from '@/components/tasks';
+import { NO_AREA, NOTHING_HIDDEN, showAllAreas, toggleArea, useHiddenAreas } from '@/lib/areaFilter';
 import { addDays, formatDue, monthLong, sameDay, startOfDay } from '@/lib/dates';
 import { haptic } from '@/lib/haptics';
 import { isUpcoming, listName, when } from '@/lib/lists';
-import { useStore } from '@/lib/store';
+import { live, useStore } from '@/lib/store';
+import { ParaCategory } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { typing } from '@/lib/web';
 import { elevation, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Button, Icon, Popover, Segmented, Text } from '@/ui';
+import { Anchored, Button, Icon, Menu, MenuItem, Popover, Segmented, Separator, Text, Touchable } from '@/ui';
 
 import { EventChip } from './Chip';
-import { CalendarContext, measure, type Drag, type Grid, type Rect, type Target } from './context';
+import { CalendarContext, measure, useCalendar, type Drag, type Grid, type Rect, type Target } from './context';
 import { clock, useCalendarDays, weekOf, whenAt, type Entry } from './model';
 import { Agenda } from './Agenda';
 import { MonthGrid } from './MonthGrid';
@@ -77,6 +79,9 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
   const [width, setWidth] = useState(0);
   const [mini, setMini] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [miniFor, setMiniFor] = useState(`${today.getFullYear()}-${today.getMonth()}`);
+  // As áreas escondidas valem na semana, no mês e na lista; o dia mostra tudo.
+  const hiddenAreas = useHiddenAreas();
+  const hidden = shownAs === 'day' ? NOTHING_HIDDEN : hiddenAreas;
   const ghostX = useSharedValue(0);
   const ghostY = useSharedValue(0);
   useCapture(isList ? when.tomorrow() : when.on(selected));
@@ -216,8 +221,8 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
   }, []);
 
   const context = useMemo(
-    () => ({ selected, select: setSelected, openKey: pop?.kind === 'task' ? pop.id : null, openEntry, openDay, create, drag, dragStart, dragMove, dragEnd, registerGrid }),
-    [selected, pop, openEntry, openDay, create, drag, dragStart, dragMove, dragEnd, registerGrid],
+    () => ({ selected, select: setSelected, openKey: pop?.kind === 'task' ? pop.id : null, openEntry, openDay, create, drag, dragStart, dragMove, dragEnd, registerGrid, hidden }),
+    [selected, pop, openEntry, openDay, create, drag, dragStart, dragMove, dragEnd, registerGrid, hidden],
   );
 
   const closePop = () => {
@@ -241,7 +246,7 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
       ? `${capital(monthShort[week[0].getMonth()])} – ${capital(monthShort[week[6].getMonth()])}`
       : capital(monthLong[(view === 'week' ? week[0] : anchor).getMonth()]);
   const titleYear = (view === 'week' ? week[6] : anchor).getFullYear();
-  const days = useCalendarDays();
+  const days = useCalendarDays(hidden);
   const monthOpen = view === 'month'
     ? Array.from({ length: new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0).getDate() }, (_, i) => days(new Date(anchor.getFullYear(), anchor.getMonth(), i + 1)))
         .reduce((n, d) => n + [...d.allDay, ...d.timed].filter((e) => e.kind === 'task' && !e.done).length, 0)
@@ -277,7 +282,8 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
           }
           subtitle={isList ? (upcomingOpen ? `${upcomingOpen} ${upcomingOpen === 1 ? 'tarefa' : 'tarefas'} por fazer` : 'Nada marcado') : subtitle}
           view={shownAs}
-          onView={onView}>
+          onView={onView}
+          filter={shownAs !== 'day'}>
           {!isList && (
           <>
           <View ref={addButton} collapsable={false}>
@@ -360,7 +366,22 @@ const VIEWS = [
  * esquerda, os controlos da vista a seguir, e o seletor Dia, Semana, Mês,
  * Lista sempre na ponta direita, para não mudar de sítio ao trocar.
  */
-export function CalendarBar({ title, subtitle, view, onView, children }: { title: ReactNode; subtitle: string; view: CalendarView | 'list'; onView: (v: CalendarView | 'list') => void; children?: ReactNode }) {
+export function CalendarBar({
+  title,
+  subtitle,
+  view,
+  onView,
+  filter,
+  children,
+}: {
+  title: ReactNode;
+  subtitle: string;
+  view: CalendarView | 'list';
+  onView: (v: CalendarView | 'list') => void;
+  /** Mostra o filtro das áreas (na semana, no mês e na lista). */
+  filter?: boolean;
+  children?: ReactNode;
+}) {
   const c = useColors();
   return (
     <View style={[styles.toolbar, { borderBottomColor: c.border }]}>
@@ -369,6 +390,7 @@ export function CalendarBar({ title, subtitle, view, onView, children }: { title
         <Text variant="meta" color="textTertiary" style={[styles.subtitle, tabular]}>{subtitle}</Text>
       </View>
       {children}
+      {filter && <AreaFilter />}
       {/* Os controlos com 28 de altura, alinhados ao centro uns dos outros. */}
       <View style={styles.control}>
         <Segmented value={view} options={[...VIEWS]} onChange={(v) => onView(v)} />
@@ -392,9 +414,81 @@ function NavButton({ icon, label, onPress }: { icon: 'chevron-back' | 'chevron-f
   );
 }
 
+/**
+ * Que áreas aparecem no calendário, cada uma com a sua cor. Tocar mostra ou
+ * esconde, sem fechar; fica guardado. O que não tem área conta como uma.
+ */
+function AreaFilter() {
+  const c = useColors();
+  const { folders } = useStore();
+  const hidden = useHiddenAreas();
+  const areas = live(folders)
+    .filter((f) => f.category === ParaCategory.Areas && !f.is_archived)
+    .sort((a, b) => a.sort_order - b.sort_order);
+  const options = [
+    ...areas.map((a) => ({ id: a.id, name: a.name || 'Sem nome', color: a.color_hex || c.textTertiary })),
+    { id: NO_AREA, name: 'Sem área', color: c.textTertiary },
+  ];
+  const off = options.filter((o) => hidden.has(o.id)).length;
+  return (
+    <Anchored
+      width={240}
+      trigger={(open) => (
+        <Pressable
+          onPress={open}
+          accessibilityRole="button"
+          accessibilityLabel={off ? `Áreas, ${off} ${off === 1 ? 'escondida' : 'escondidas'}` : 'Áreas'}
+          style={(state) => [
+            styles.filter,
+            off
+              ? { backgroundColor: c.accentSoft, borderColor: 'transparent' }
+              : { backgroundColor: (state as { hovered?: boolean }).hovered ? c.well : c.surface, borderColor: c.border },
+          ]}>
+          {({ hovered }: { pressed: boolean; hovered?: boolean }) => {
+            const ink = off ? 'accentText' : hovered ? 'text' : 'textSecondary';
+            return (
+              <>
+                <Icon name={off ? 'funnel' : 'funnel-outline'} size={12} color={ink} />
+                <Text variant="control" color={ink} style={tabular}>{off ? `Áreas · ${options.length - off}/${options.length}` : 'Áreas'}</Text>
+              </>
+            );
+          }}
+        </Pressable>
+      )}>
+      {() => (
+        <Menu>
+          <Text variant="label" color="textQuaternary" style={styles.filterHead}>Mostrar no calendário</Text>
+          {options.map((o) => (
+            <AreaOption key={o.id} name={o.name} color={o.color} on={!hidden.has(o.id)} onPress={() => toggleArea(o.id)} />
+          ))}
+          {off > 0 && (
+            <>
+              <Separator />
+              <MenuItem icon="eye-outline" label="Mostrar todas" onPress={showAllAreas} />
+            </>
+          )}
+        </Menu>
+      )}
+    </Anchored>
+  );
+}
+
+/** Uma área no filtro: a caixa cheia com a cor dela quando aparece, vazia quando não. */
+function AreaOption({ name, color, on, onPress }: { name: string; color: string; on: boolean; onPress: () => void }) {
+  return (
+    <Touchable onPress={onPress} rounded={radius.sm} style={styles.option} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={name}>
+      <View style={[styles.box, { borderColor: color, backgroundColor: on ? color : 'transparent' }]}>
+        {on && <Icon name="checkmark" size={11} color="onAccent" />}
+      </View>
+      <Text variant="row" color={on ? 'text' : 'textTertiary'} numberOfLines={1} style={{ flex: 1 }}>{name}</Text>
+    </Touchable>
+  );
+}
+
 /** Tudo o que há num dia, quando não cabe na célula. */
 function DayList({ day }: { day: Date }) {
-  const dayOf = useCalendarDays();
+  const { hidden } = useCalendar();
+  const dayOf = useCalendarDays(hidden);
   const { allDay, timed } = dayOf(day);
   return (
     <View style={styles.dayList}>
@@ -415,6 +509,10 @@ const styles = StyleSheet.create({
   nav: { flexDirection: 'row', alignItems: 'stretch', height: 28, borderRadius: radius.button, borderWidth: 1, overflow: 'hidden' },
   arrow: { width: 28, alignItems: 'center', justifyContent: 'center' },
   today: { paddingHorizontal: 10, justifyContent: 'center', borderLeftWidth: 1, borderRightWidth: 1 },
+  filter: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 10, borderRadius: radius.button, borderWidth: 1 },
+  filterHead: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 6 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 34, paddingHorizontal: 10 },
+  box: { width: 15, height: 15, borderRadius: 4, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   grid: { flex: 1 },
   ghost: { position: 'absolute', left: 0, top: 0, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 7, borderRadius: radius.sm, borderWidth: 1, zIndex: 20 },
   ghostRing: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5 },

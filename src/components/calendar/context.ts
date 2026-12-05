@@ -28,6 +28,8 @@ type Calendar = {
   dragMove: (x: number, y: number) => void;
   dragEnd: () => void;
   registerGrid: (g: Grid | null) => void;
+  /** As áreas escondidas na vista à vista (no dia, nenhuma). */
+  hidden: ReadonlySet<string>;
 };
 
 export const CalendarContext = createContext<Calendar | null>(null);

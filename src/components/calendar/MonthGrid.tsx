@@ -36,8 +36,8 @@ const ROWS = 6;
  */
 export function MonthGrid({ anchor, onVisible }: { anchor: Date; onVisible: (month: Date) => void }) {
   const c = useColors();
-  const { selected, select, create, openDay, drag, registerGrid } = useCalendar();
-  const dayOf = useCalendarDays();
+  const { selected, select, create, openDay, drag, registerGrid, hidden } = useCalendar();
+  const dayOf = useCalendarDays(hidden);
   const today = startOfDay(new Date());
   const scroller = useRef<ScrollViewInstance>(null);
   const rect = useRef<Rect | null>(null);
