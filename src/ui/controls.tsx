@@ -157,7 +157,8 @@ const styles = StyleSheet.create({
   field: { borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, minHeight: layout.rowHeight - 4 },
   bare: { padding: 0, backgroundColor: 'transparent', borderWidth: 0 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, height: 28 },
-  segmented: { flexDirection: 'row', borderRadius: radius.md, padding: 2, alignSelf: 'flex-start' },
+  // 32 de altura, como os outros controlos; o canto acompanha o das opções lá dentro.
+  segmented: { flexDirection: 'row', borderRadius: radius.sm + 2, padding: 2, alignSelf: 'flex-start' },
   segment: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.sm },
   empty: { alignItems: 'center', justifyContent: 'center', paddingVertical: 72, gap: space[3] },
 });

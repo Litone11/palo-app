@@ -13,7 +13,7 @@ import { useTrash } from '@/lib/useTrash';
 import { typing } from '@/lib/web';
 import { elevation, radius, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Icon, IconButton, Popover, Segmented, Text, Touchable } from '@/ui';
+import { Icon, Popover, Segmented, Text, Touchable } from '@/ui';
 
 import { EventChip } from './Chip';
 import { CalendarContext, measure, type Drag, type Grid, type Rect, type Target } from './context';
@@ -261,17 +261,20 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
             </Animated.View>
             <Text variant="meta" color="textTertiary" style={{ marginTop: 2 }}>{subtitle}</Text>
           </View>
-          <Segmented
-            value={view}
-            options={[{ value: 'day', label: 'Dia' }, { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mês' }, { value: 'list', label: 'Lista' }]}
-            onChange={(v) => onView(v as CalendarView | 'list')}
-          />
+          {/* Os três controlos com 32 de altura, alinhados ao centro uns dos outros. */}
+          <View style={styles.control}>
+            <Segmented
+              value={view}
+              options={[{ value: 'day', label: 'Dia' }, { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mês' }, { value: 'list', label: 'Lista' }]}
+              onChange={(v) => onView(v as CalendarView | 'list')}
+            />
+          </View>
           <View style={[styles.nav, { backgroundColor: c.well }]}>
-            <IconButton icon="chevron-back" size={16} label="Anterior" onPress={() => shift(-1)} />
+            <NavButton icon="chevron-back" label="Anterior" onPress={() => shift(-1)} />
             <Touchable onPress={goToday} rounded={radius.sm} style={styles.today} accessibilityRole="button" accessibilityLabel="Hoje">
               <Text variant="control">Hoje</Text>
             </Touchable>
-            <IconButton icon="chevron-forward" size={16} label="Seguinte" onPress={() => shift(1)} />
+            <NavButton icon="chevron-forward" label="Seguinte" onPress={() => shift(1)} />
           </View>
           <Pressable
             ref={addButton}
@@ -329,6 +332,15 @@ export function Calendar({ view, onView }: { view: CalendarView; onView: (v: Cal
   );
 }
 
+/** Uma seta do ‹ Hoje ›, à medida do resto da barra. */
+function NavButton({ icon, label, onPress }: { icon: 'chevron-back' | 'chevron-forward'; label: string; onPress: () => void }) {
+  return (
+    <Touchable onPress={onPress} rounded={radius.sm} style={styles.arrow} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}>
+      <Icon name={icon} size={15} color="textSecondary" />
+    </Touchable>
+  );
+}
+
 /** Tudo o que há num dia, quando não cabe na célula. */
 function DayList({ day }: { day: Date }) {
   const dayOf = useCalendarDays();
@@ -346,7 +358,9 @@ const styles = StyleSheet.create({
   main: { flex: 1, minWidth: 0 },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[6], paddingTop: space[6], paddingBottom: space[4] },
   add: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 32, paddingLeft: 8, paddingRight: 12, borderRadius: radius.sm + 2 },
-  nav: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.sm + 2, padding: 2 },
+  control: { height: 32, justifyContent: 'center' },
+  nav: { flexDirection: 'row', alignItems: 'center', height: 32, borderRadius: radius.sm + 2, padding: 2 },
+  arrow: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   today: { paddingHorizontal: 10, height: 28, justifyContent: 'center' },
   grid: { flex: 1 },
   ghost: { position: 'absolute', left: 0, top: 0, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6, borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth, zIndex: 20 },
