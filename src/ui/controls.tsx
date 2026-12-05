@@ -122,20 +122,20 @@ export function Pill({ icon, label, onPress, active, color = 'textSecondary' }: 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   const c = useColors();
   return (
-    <View style={[styles.segmented, { backgroundColor: c.chip }]}>
+    <View style={[styles.segmented, { backgroundColor: c.surface, borderColor: c.border }]}>
       {options.map((o) => {
         const active = o.value === value;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: active }} style={[styles.segment, active && { backgroundColor: c.raised, ...shadowLite(c.dark) }]}>
-            <Text variant="control" color={active ? 'text' : 'textSecondary'}>{o.label}</Text>
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: active }} style={[styles.segment, active && { backgroundColor: c.chip }]}>
+            {({ hovered }: { pressed: boolean; hovered?: boolean }) => (
+              <Text variant="control" color={active || hovered ? 'text' : 'textSecondary'}>{o.label}</Text>
+            )}
           </Pressable>
         );
       })}
     </View>
   );
 }
-
-const shadowLite = (dark: boolean) => ({ shadowColor: '#000', shadowOpacity: dark ? 0.4 : 0.08, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } });
 
 export function Separator({ inset = 0 }: { inset?: number }) {
   const c = useColors();
@@ -169,8 +169,9 @@ const styles = StyleSheet.create({
   bare: { padding: 0, backgroundColor: 'transparent', borderWidth: 0 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, height: 26 },
   // 32 de altura, como os outros controlos; o canto acompanha o das opções lá dentro.
-  segmented: { flexDirection: 'row', borderRadius: radius.button, padding: 2, alignSelf: 'flex-start' },
-  segment: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.sm },
+  // Uma caixa de 28 com contorno; o escolhido é uma peça mais clara lá dentro.
+  segmented: { flexDirection: 'row', alignItems: 'center', gap: 1, height: 28, borderRadius: radius.button, borderWidth: 1, padding: 2, alignSelf: 'flex-start' },
+  segment: { height: 22, justifyContent: 'center', paddingHorizontal: 10, borderRadius: radius.xs },
   empty: { alignItems: 'center', justifyContent: 'center', paddingVertical: 72, gap: space[3] },
 });
 

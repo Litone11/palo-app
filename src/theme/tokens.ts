@@ -84,6 +84,34 @@ const ramps = {
   statusActive: ['#2894C2', '#36A7D3'],
   statusReview: ['#C99718', '#E0B53C'],
 
+  // O calendário: hoje num azul quase nada, o "dia todo" um tom abaixo, as
+  // tarefas com hora num azul transparente, os prazos em âmbar e, passados, a vermelho.
+  /** A linha "dia todo" da semana. */
+  allDay: ['#FAFAFB', '#161719'],
+  /** O dia de hoje: no cabeçalho e no mês, no "dia todo" e nas horas. */
+  todayHead: ['#267FD40D', '#3694E70D'],
+  todayAllDay: ['#267FD409', '#3694E709'],
+  todayTrack: ['#267FD406', '#3694E706'],
+  /** Os dias de outro mês, na vista do mês. */
+  otherMonth: ['#00000006', '#00000024'],
+  /** O nome dos dias do fim de semana. */
+  weekendText: ['#A3A6AD', '#6B6D71'],
+  /** Uma tarefa com hora na grelha. */
+  event: ['#267FD414', '#3694E724'],
+  eventHover: ['#267FD421', '#3694E736'],
+  eventBorder: ['#267FD440', '#3694E757'],
+  eventBorderHover: ['#267FD466', '#3694E780'],
+  eventTime: ['#1F6EB9', '#9EC9F5'],
+  /** Um prazo que já passou: fundo, contorno e o nome. */
+  overdueFill: ['#D9483B0F', '#ED6A5E1A'],
+  overdueFillHover: ['#D9483B1A', '#ED6A5E26'],
+  overdueBorder: ['#D9483B3D', '#ED6A5E47'],
+  overdueText: ['#C43D36', '#F49B93'],
+  /** Um prazo por vir. */
+  deadlineFill: ['#C997180F', '#E0B53C12'],
+  deadlineFillHover: ['#C997181A', '#E0B53C1C'],
+  deadlineBorder: ['#C9971838', '#E0B53C38'],
+
   scrim: ['#0F172A33', '#00000080'],
   shadow: ['#0F172A', '#000000'],
 } as const;

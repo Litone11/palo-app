@@ -13,8 +13,10 @@ import { dayKey, daysBetween, useCalendarDays, weekOf } from './model';
 const weekdayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const smooth = Platform.OS === 'web' ? ({ transitionProperty: 'background-color', transitionDuration: '120ms' } as object) : null;
 const monthShort = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const HEAD = 28;
-const GAP = 2;
+/** A linha do número, em cima de cada dia. */
+const HEAD = 20;
+const GAP = 4;
+const PAD = 6;
 /** Dois cliques seguidos no mesmo dia, até este intervalo, criam uma tarefa. */
 const DOUBLE_MS = 350;
 
@@ -134,15 +136,16 @@ export function MonthGrid({ anchor, onVisible }: { anchor: Date; onVisible: (mon
     if (isDouble(dayKey(d), e.timeStamp)) measure(e.currentTarget).then((r) => create(d, null, r));
   };
 
-  // Quantas entradas cabem numa célula, com a linha do número em cima.
-  const fits = Math.max(1, Math.floor((rowHeight - HEAD - 4) / (CHIP_HEIGHT + GAP)));
+  // Quantas entradas cabem numa célula, com a linha do número em cima. As
+  // que sobram contam-se ao lado do número.
+  const fits = Math.max(1, Math.floor((rowHeight - PAD * 2 - HEAD + GAP) / (CHIP_HEIGHT + GAP)));
 
   return (
     <View style={styles.root}>
-      <View style={styles.head}>
+      <View style={[styles.head, { borderBottomColor: c.border }]}>
         {weekdayNames.map((w, i) => (
-          <View key={w} style={styles.headCell}>
-            <Text variant="label" color={i >= 5 ? 'textQuaternary' : 'textTertiary'} style={styles.weekday}>{w}</Text>
+          <View key={w} style={[styles.headCell, i > 0 && { borderLeftWidth: 1, borderLeftColor: c.border }]}>
+            <Text variant="label" color={i >= 5 ? 'weekendText' : 'textQuaternary'} style={styles.weekday}>{w}</Text>
           </View>
         ))}
       </View>
@@ -152,7 +155,7 @@ export function MonthGrid({ anchor, onVisible }: { anchor: Date; onVisible: (mon
         onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        style={[styles.body, { borderColor: c.border }]}>
+        style={styles.body}>
         {rowHeight > 0 &&
           weeks.map((start) => (
             <View key={start.toISOString()} style={[styles.row, { height: rowHeight }]}>
@@ -164,8 +167,8 @@ export function MonthGrid({ anchor, onVisible }: { anchor: Date; onVisible: (mon
                 const isToday = sameDay(d, today);
                 const isSelected = sameDay(d, selected);
                 const target = drag?.target && sameDay(drag.target.day, d);
-                const overflow = entries.length > fits;
-                const visible = overflow ? entries.slice(0, fits - 1) : entries;
+                const visible = entries.slice(0, fits);
+                const hidden = entries.length - visible.length;
                 return (
                   <Pressable
                     key={i}
@@ -177,16 +180,26 @@ export function MonthGrid({ anchor, onVisible }: { anchor: Date; onVisible: (mon
                     style={(state) => [
                       styles.cell,
                       smooth,
-                      { borderColor: c.border, borderLeftWidth: i === 0 ? 0 : StyleSheet.hairlineWidth },
-                      // Os fins de semana num tom abaixo, como no Calendário.
-                      i >= 5 && { backgroundColor: c.sidebar },
-                      isToday && { backgroundColor: c.hover },
+                      { borderColor: c.rowLine },
+                      // Os dias de outro mês um tom abaixo; hoje num azul quase nada.
+                      outside && { backgroundColor: c.otherMonth },
+                      isToday && { backgroundColor: c.todayHead },
                       (state as { hovered?: boolean }).hovered && !drag && { backgroundColor: c.hover },
                       target && { backgroundColor: c.selected },
                     ]}>
                     {(state) => (
                       <>
+                        {/* O número no canto, a azul se for hoje; à direita, o que não coube e o +. */}
                         <View style={styles.cellHead}>
+                          <Text
+                            variant="meta"
+                            color={isToday ? 'accentText' : isSelected ? 'text' : outside ? 'textQuaternary' : 'textSecondary'}
+                            maxFontSizeMultiplier={1.2}
+                            style={[tabular, styles.numText, (isToday || isSelected) && { fontWeight: '600' }]}>
+                            {d.getDate()}
+                            {d.getDate() === 1 ? ` ${monthShort[d.getMonth()]}` : ''}
+                          </Text>
+                          <View style={{ flex: 1 }} />
                           {(state as { hovered?: boolean }).hovered && !drag && (
                             <Pressable
                               onPress={(ev) => measure(ev.currentTarget).then((r) => create(d, null, r))}
@@ -194,34 +207,22 @@ export function MonthGrid({ anchor, onVisible }: { anchor: Date; onVisible: (mon
                               accessibilityLabel={`Nova tarefa a ${d.getDate()} de ${monthShort[d.getMonth()]}`}
                               hitSlop={4}
                               style={(st) => [styles.add, { backgroundColor: (st as { hovered?: boolean }).hovered ? c.pressed : 'transparent' }]}>
-                              <Icon name="add" size={14} color="textSecondary" />
+                              <Icon name="add" size={13} color="textSecondary" />
                             </Pressable>
                           )}
-                          <View style={{ flex: 1 }} />
-                          {d.getDate() === 1 && (
-                            <Text variant="meta" color={outside ? 'textQuaternary' : 'textSecondary'} style={styles.monthLabel}>{monthShort[d.getMonth()]}</Text>
-                          )}
-                          <View style={[styles.num, isToday ? { backgroundColor: c.accent } : isSelected && { backgroundColor: c.well }]}>
-                            <Text
-                              variant="meta"
-                              color={isToday ? 'onAccent' : outside ? 'textQuaternary' : 'text'}
-                              maxFontSizeMultiplier={1.2}
-                              style={[tabular, styles.numText, (isToday || isSelected) && { fontWeight: '600' }]}>
-                              {d.getDate()}
-                            </Text>
-                          </View>
-                        </View>
-                        <View style={[styles.entries, outside && { opacity: 0.55 }]}>
-                          {visible.map((e) => <EventChip key={e.key} entry={e} />)}
-                          {overflow && (
+                          {hidden > 0 && (
                             <Pressable
                               onPress={(ev) => measure(ev.currentTarget).then((r) => openDay(d, r))}
                               accessibilityRole="button"
-                              accessibilityLabel={`Mais ${entries.length - visible.length}`}
+                              accessibilityLabel={`Mais ${hidden}`}
+                              hitSlop={4}
                               style={(st) => [styles.more, (st as { hovered?: boolean }).hovered && { backgroundColor: c.hover }]}>
-                              <Text variant="meta" color="textSecondary" style={styles.moreText}>{`+${entries.length - visible.length}`}</Text>
+                              <Text variant="small" color="textSecondary" style={[styles.moreText, tabular]}>{`+${hidden}`}</Text>
                             </Pressable>
                           )}
+                        </View>
+                        <View style={styles.entries}>
+                          {visible.map((e) => <EventChip key={e.key} entry={e} compact />)}
                         </View>
                       </>
                     )}
@@ -239,18 +240,17 @@ const monthKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  head: { flexDirection: 'row', paddingBottom: 6 },
-  headCell: { flex: 1, alignItems: 'flex-end', paddingRight: 10 },
-  weekday: { fontSize: 10.5 },
-  add: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, borderTopWidth: StyleSheet.hairlineWidth },
+  head: { flexDirection: 'row', borderBottomWidth: 1 },
+  headCell: { flex: 1, paddingVertical: 8, paddingHorizontal: 10 },
+  // Os nomes dos dias em maiúsculas pequenas, como os cabeçalhos de tabela.
+  weekday: { textTransform: 'uppercase', letterSpacing: 0.44 },
+  add: { width: 18, height: 18, borderRadius: radius.xs, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1 },
   row: { flexDirection: 'row' },
-  cell: { flex: 1, minWidth: 0, borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 3, paddingBottom: 3, overflow: 'hidden' },
-  cellHead: { height: HEAD, flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 2 },
-  monthLabel: { fontSize: 12, fontWeight: '500' },
-  num: { minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
-  numText: { fontSize: 12.5, lineHeight: 16 },
+  cell: { flex: 1, minWidth: 0, borderRightWidth: 1, borderBottomWidth: 1, padding: PAD, overflow: 'hidden' },
+  cellHead: { height: HEAD, flexDirection: 'row', alignItems: 'flex-start', gap: 4, paddingLeft: 1 },
+  numText: { fontSize: 11.5, lineHeight: 15 },
   entries: { gap: GAP },
-  more: { height: CHIP_HEIGHT, justifyContent: 'center', paddingHorizontal: 6, borderRadius: radius.sm - 1, alignSelf: 'flex-start' },
-  moreText: { fontSize: 12, lineHeight: 15, fontWeight: '500' },
+  more: { height: 16, justifyContent: 'center', paddingHorizontal: 5, borderRadius: radius.xs },
+  moreText: { fontWeight: '500' },
 });

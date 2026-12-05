@@ -1,15 +1,18 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, type ViewInstance } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { haptic } from '@/lib/haptics';
 import { useStore } from '@/lib/store';
-import { radius } from '@/theme/tokens';
+import { recurrenceName } from '@/lib/types';
+import { radius, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Icon, Text } from '@/ui';
 
 import { measure, rectNow, useCalendar, type Rect } from './context';
-import { clock, type Entry } from './model';
+import { clock, DEFAULT_SPAN, type Entry } from './model';
+
+const smooth = Platform.OS === 'web' ? ({ transitionProperty: 'background-color, border-color', transitionDuration: '140ms' } as object) : null;
 
 /** Quantos píxeis do fundo de uma tarefa com hora a esticam em vez de a mover. */
 export const RESIZE_EDGE = 7;
@@ -90,7 +93,8 @@ export function Ring({ entry, light }: { entry: Entry; light?: boolean }) {
   const store = useStore();
   const task = entry.task;
   if (!task) return null;
-  const ink = light ? c.onAccent : entry.done ? c.textTertiary : c.control;
+  // Por marcar: o contorno cinzento, ou o azul da prioridade. Feita: o verde.
+  const tone = task.priority < 4 ? c[(['p1', 'p2', 'p3'] as const)[task.priority - 1]] : c.control;
   return (
     <Pressable
       hitSlop={6}
@@ -101,59 +105,124 @@ export function Ring({ entry, light }: { entry: Entry; light?: boolean }) {
       accessibilityRole="checkbox"
       accessibilityState={{ checked: entry.done }}
       accessibilityLabel={entry.title || 'Nova tarefa'}
-      style={[styles.ring, { borderColor: ink }, entry.done && { backgroundColor: ink }]}>
-      {entry.done && <Icon name="checkmark" size={8} color={light ? 'accent' : 'bg'} />}
+      style={(state) => [
+        styles.ring,
+        smooth,
+        light
+          ? { borderColor: c.onAccent, backgroundColor: entry.done ? c.onAccent : 'transparent' }
+          : entry.done
+            ? { borderColor: c.doneText, backgroundColor: c.doneFill }
+            : { borderColor: (state as { hovered?: boolean }).hovered ? c.textSecondary : tone },
+      ]}>
+      {entry.done && <Icon name="checkmark" size={9} color={light ? 'accent' : 'doneCheck'} />}
     </Pressable>
   );
 }
 
+/** A bandeira de um prazo: âmbar enquanto vem aí, vermelha quando passou. */
+function Flag({ entry, light }: { entry: Entry; light?: boolean }) {
+  return (
+    <View style={styles.flag}>
+      <Icon name="flag" size={11} color={light ? 'onAccent' : entry.overdue ? 'danger' : 'statusReview'} />
+    </View>
+  );
+}
+
 /**
- * Uma entrada pequena, numa célula do mês ou na linha "dia todo" da semana.
- * Sem hora tem fundo, como os eventos de dia inteiro; com hora é só texto,
- * com a hora à direita.
+ * Uma entrada do calendário, na linha "dia todo" da semana ou num dia do mês:
+ * uma caixa com o visto (ou a bandeira de um prazo), o nome e, por baixo, o
+ * projeto, se repete e quando. Os prazos vão em âmbar e, já passados, a
+ * vermelho. `compact` deixa só uma linha, para as células do mês.
  */
-export function EventChip({ entry }: { entry: Entry }) {
+export function EventChip({ entry, compact }: { entry: Entry; compact?: boolean }) {
   const c = useColors();
+  const { folders } = useStore();
   const { ref, pan, press, dragging, open } = useEntryGesture(entry);
   const timed = entry.minutes !== undefined;
-  const fg = open ? 'onAccent' : entry.overdue ? 'danger' : entry.done ? 'textTertiary' : 'text';
+  const deadline = entry.kind === 'deadline';
+  const task = entry.task;
+  const folder = task?.folder_id ? folders.find((f) => f.id === task.folder_id && !f.deleted_at) : undefined;
+  const title = open ? 'onAccent' : entry.overdue ? 'overdueText' : entry.done ? 'doneText' : 'text';
+  const soft = open ? 'onAccent' : 'textTertiary';
+  const faint = open ? 'onAccent' : 'textQuaternary';
+  const span = timed ? `${clock(entry.minutes!)}–${clock(Math.min(24 * 60, entry.minutes! + (entry.span ?? DEFAULT_SPAN)))}` : null;
+  // Por baixo do nome, o que ajuda a reconhecer: o prazo passado, o projeto, a repetição.
+  const meta = compact
+    ? []
+    : [
+        entry.overdue && (
+          <Text key="late" variant="small" color={open ? 'onAccent' : 'danger'} style={[styles.meta, { fontWeight: '500' }]}>Prazo vencido</Text>
+        ),
+        span && <Text key="time" variant="small" color={soft} style={[styles.meta, tabular]}>{span}</Text>,
+        folder && (
+          <View key="folder" style={styles.folder}>
+            <View style={[styles.dot, { backgroundColor: open ? c.onAccent : folder.color_hex }]} />
+            <Text variant="small" color={soft} numberOfLines={1} style={[styles.meta, { flexShrink: 1 }]}>{folder.name}</Text>
+          </View>
+        ),
+        task?.recurrence ? (
+          <View key="repeat" style={styles.folder}>
+            <Icon name="repeat" size={10} color={faint} />
+            <Text variant="small" color={faint} style={styles.meta}>{recurrenceName(task.recurrence)}</Text>
+          </View>
+        ) : task?.when_bucket === 'evening' && !deadline ? (
+          <Text key="evening" variant="small" color={faint} style={styles.meta}>Esta noite</Text>
+        ) : null,
+      ].filter(Boolean);
   return (
     <GestureDetector gesture={pan}>
       <Pressable
         ref={ref}
         onPress={press}
         accessibilityRole="button"
-        accessibilityLabel={[entry.kind === 'deadline' ? `Prazo: ${entry.title}` : entry.title || 'Nova tarefa', timed ? clock(entry.minutes!) : null, entry.done ? 'feita' : null].filter(Boolean).join(', ')}
+        accessibilityLabel={[deadline ? `Prazo: ${entry.title}` : entry.title || 'Nova tarefa', span, entry.done ? 'feita' : null].filter(Boolean).join(', ')}
         style={(state) => {
-          const hovered = (state as { hovered?: boolean }).hovered;
-          const bg = open ? c.accent : timed || entry.kind === 'deadline' ? (hovered ? c.hover : 'transparent') : hovered ? c.pressed : c.well;
-          return [styles.chip, { backgroundColor: bg, opacity: dragging ? 0.35 : 1 }];
+          const hovered = (state as { hovered?: boolean }).hovered && !open;
+          const look = open
+            ? { backgroundColor: c.accent, borderColor: c.accent }
+            : entry.overdue
+              ? { backgroundColor: hovered ? c.overdueFillHover : c.overdueFill, borderColor: c.overdueBorder }
+              : deadline && !entry.done
+                ? { backgroundColor: hovered ? c.deadlineFillHover : c.deadlineFill, borderColor: c.deadlineBorder }
+                : { backgroundColor: hovered ? c.well : c.surface, borderColor: hovered ? c.borderHover : c.border };
+          return [styles.chip, smooth, look, { opacity: dragging ? 0.35 : entry.done && !open ? 0.58 : 1 }];
         }}>
-        {entry.kind === 'deadline' ? (
-          <Icon name="flag-outline" size={11} color={fg} />
-        ) : (
-          <Ring entry={entry} light={open} />
-        )}
-        <Text
-          variant="meta"
-          color={fg}
-          numberOfLines={1}
-          style={[styles.label, entry.done && styles.done, !entry.title && !open && { color: c.textTertiary }]}>
-          {entry.title || 'Nova tarefa'}
-        </Text>
-        {entry.due && entry.kind === 'task' && <Icon name="flag-outline" size={10} color={entry.overdue && !open ? 'danger' : open ? 'onAccent' : 'textTertiary'} />}
-        {timed && <Text variant="meta" color={open ? 'onAccent' : 'textTertiary'} style={[styles.label, styles.time]}>{clock(entry.minutes!)}</Text>}
+        {deadline ? <Flag entry={entry} light={open} /> : <View style={styles.lead}><Ring entry={entry} light={open} /></View>}
+        <View style={styles.body}>
+          <View style={styles.titleRow}>
+            <Text
+              variant="control"
+              color={title}
+              numberOfLines={compact ? 1 : 2}
+              style={[styles.title, entry.done && styles.done, !entry.title && !open && { color: c.textTertiary }]}>
+              {entry.title || 'Nova tarefa'}
+            </Text>
+            {compact && span && <Text variant="small" color={soft} style={[styles.meta, styles.time, tabular]}>{clock(entry.minutes!)}</Text>}
+            {entry.due && !deadline && <Icon name="flag" size={10} color={open ? 'onAccent' : entry.overdue ? 'danger' : 'statusReview'} />}
+          </View>
+          {meta.length > 0 && <View style={styles.metaRow}>{meta}</View>}
+        </View>
       </Pressable>
     </GestureDetector>
   );
 }
 
-export const CHIP_HEIGHT = 20;
+/** A altura de uma entrada de uma linha só (`compact`), como nas células do mês. */
+export const CHIP_HEIGHT = 27;
 
 const styles = StyleSheet.create({
-  chip: { height: CHIP_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 5, borderRadius: radius.sm - 1 },
-  label: { fontSize: 12, lineHeight: 15, flexShrink: 1 },
-  time: { flexShrink: 0, marginLeft: 'auto', fontVariant: ['tabular-nums'] },
+  // 5 por 7 de folga dentro do contorno de 1, cantos de 6.
+  chip: { minHeight: CHIP_HEIGHT, flexDirection: 'row', alignItems: 'flex-start', gap: 6, paddingVertical: 5, paddingHorizontal: 7, borderRadius: radius.sm, borderWidth: 1 },
+  lead: { paddingTop: 1 },
+  flag: { width: 14, height: 14, marginTop: 1, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1, minWidth: 0, gap: 2 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  title: { flexShrink: 1, flexGrow: 1 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 2 },
+  meta: { fontSize: 10, lineHeight: 12 },
+  folder: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%' },
+  dot: { width: 5, height: 5, borderRadius: 2.5 },
+  time: { flexShrink: 0, lineHeight: 15 },
   done: { textDecorationLine: 'line-through' },
-  ring: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.25, alignItems: 'center', justifyContent: 'center' },
+  ring: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });

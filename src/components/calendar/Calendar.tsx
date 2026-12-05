@@ -11,9 +11,9 @@ import { isUpcoming, listName, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
 import { useTrash } from '@/lib/useTrash';
 import { typing } from '@/lib/web';
-import { elevation, radius, space } from '@/theme/tokens';
+import { elevation, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Icon, Popover, Segmented, Text, Touchable } from '@/ui';
+import { Button, Icon, Popover, Segmented, Text } from '@/ui';
 
 import { EventChip } from './Chip';
 import { CalendarContext, measure, type Drag, type Grid, type Rect, type Target } from './context';
@@ -268,13 +268,10 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
         <CalendarBar
           title={
             isList ? (
-              <Text variant="largeTitle" numberOfLines={1} accessibilityRole="header">{listName.upcoming}</Text>
+              <Text variant="title" numberOfLines={1} accessibilityRole="header" style={styles.title}>{listName.upcoming}</Text>
             ) : (
               <Animated.View key={`${titleMonth}${titleYear}`} entering={FadeIn.duration(180)}>
-                <Text variant="largeTitle" numberOfLines={1} accessibilityRole="header">
-                  {titleMonth}
-                  <Text variant="largeTitle" color="textTertiary" style={{ fontWeight: '300' }}>{` ${titleYear}`}</Text>
-                </Text>
+                <Text variant="title" numberOfLines={1} accessibilityRole="header" style={styles.title}>{`${titleMonth} ${titleYear}`}</Text>
               </Animated.View>
             )
           }
@@ -283,20 +280,19 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
           onView={onView}>
           {!isList && (
           <>
-          <Pressable
-            ref={addButton}
-            onPress={addOnSelected}
-            accessibilityRole="button"
-            accessibilityLabel="Nova tarefa no dia escolhido"
-            style={(state) => [styles.add, { backgroundColor: c.accent, opacity: (state as { pressed: boolean }).pressed ? 0.75 : (state as { hovered?: boolean }).hovered ? 0.88 : 1 }]}>
-            <Icon name="add" size={16} color="onAccent" />
-            <Text variant="control" color="onAccent">Nova tarefa</Text>
-          </Pressable>
-          <View style={[styles.nav, { backgroundColor: c.well }]}>
+          <View ref={addButton} collapsable={false}>
+            <Button kind="primary" icon="add" title="Nova tarefa" onPress={addOnSelected} />
+          </View>
+          {/* ‹ Hoje ›: uma caixa só, com o Hoje entre dois fios. */}
+          <View style={[styles.nav, { backgroundColor: c.surface, borderColor: c.border }]}>
             <NavButton icon="chevron-back" label="Anterior" onPress={() => shift(-1)} />
-            <Touchable onPress={goToday} rounded={radius.sm} style={styles.today} accessibilityRole="button" accessibilityLabel="Hoje">
+            <Pressable
+              onPress={goToday}
+              accessibilityRole="button"
+              accessibilityLabel="Hoje"
+              style={(state) => [styles.today, { borderColor: c.border }, (state as { hovered?: boolean }).hovered && { backgroundColor: c.well }]}>
               <Text variant="control">Hoje</Text>
-            </Touchable>
+            </Pressable>
             <NavButton icon="chevron-forward" label="Seguinte" onPress={() => shift(1)} />
           </View>
           </>
@@ -328,12 +324,12 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
             pointerEvents="none"
             style={[
               styles.ghost,
-              { width: Math.max(drag.width, 120), height: drag.height, backgroundColor: c.raised, borderColor: c.border, ...elevation(2, c) },
+              { width: Math.max(drag.width, 120), height: drag.height, backgroundColor: c.raised, borderColor: c.borderHover, ...elevation(2, c) },
               ghost,
             ]}>
-            {drag.entry.kind === 'deadline' ? <Icon name="flag-outline" size={11} color="text" /> : <View style={[styles.ghostRing, { borderColor: c.control }]} />}
-            <Text variant="meta" numberOfLines={1} style={styles.ghostText}>{drag.entry.title || 'Nova tarefa'}</Text>
-            {drag.entry.minutes !== undefined && <Text variant="meta" color="textTertiary" style={styles.ghostText}>{clock(drag.entry.minutes)}</Text>}
+            {drag.entry.kind === 'deadline' ? <Icon name="flag" size={11} color={drag.entry.overdue ? 'danger' : 'statusReview'} /> : <View style={[styles.ghostRing, { borderColor: c.control }]} />}
+            <Text variant="control" numberOfLines={1} style={styles.ghostText}>{drag.entry.title || 'Nova tarefa'}</Text>
+            {drag.entry.minutes !== undefined && <Text variant="small" color="textTertiary" style={styles.ghostText}>{clock(drag.entry.minutes)}</Text>}
           </Animated.View>
         )}
       </View>
@@ -365,14 +361,15 @@ const VIEWS = [
  * Lista sempre na ponta direita, para não mudar de sítio ao trocar.
  */
 export function CalendarBar({ title, subtitle, view, onView, children }: { title: ReactNode; subtitle: string; view: CalendarView | 'list'; onView: (v: CalendarView | 'list') => void; children?: ReactNode }) {
+  const c = useColors();
   return (
-    <View style={styles.toolbar}>
-      <View style={{ flex: 1, minWidth: 0 }}>
+    <View style={[styles.toolbar, { borderBottomColor: c.border }]}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         {title}
-        <Text variant="meta" color="textTertiary" style={{ marginTop: 2 }}>{subtitle}</Text>
+        <Text variant="meta" color="textTertiary" style={[styles.subtitle, tabular]}>{subtitle}</Text>
       </View>
       {children}
-      {/* Os controlos com 32 de altura, alinhados ao centro uns dos outros. */}
+      {/* Os controlos com 28 de altura, alinhados ao centro uns dos outros. */}
       <View style={styles.control}>
         <Segmented value={view} options={[...VIEWS]} onChange={(v) => onView(v)} />
       </View>
@@ -382,10 +379,16 @@ export function CalendarBar({ title, subtitle, view, onView, children }: { title
 
 /** Uma seta do ‹ Hoje ›, à medida do resto da barra. */
 function NavButton({ icon, label, onPress }: { icon: 'chevron-back' | 'chevron-forward'; label: string; onPress: () => void }) {
+  const c = useColors();
   return (
-    <Touchable onPress={onPress} rounded={radius.sm} style={styles.arrow} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}>
-      <Icon name={icon} size={15} color="textSecondary" />
-    </Touchable>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={4}
+      style={(state) => [styles.arrow, (state as { hovered?: boolean }).hovered && { backgroundColor: c.well }]}>
+      {({ hovered }: { pressed: boolean; hovered?: boolean }) => <Icon name={icon} size={13} color={hovered ? 'text' : 'textSecondary'} />}
+    </Pressable>
   );
 }
 
@@ -404,16 +407,18 @@ function DayList({ day }: { day: Date }) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   body: { flex: 1, flexDirection: 'row' },
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[6], paddingTop: space[6], paddingBottom: space[4] },
-  add: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 32, paddingLeft: 8, paddingRight: 12, borderRadius: radius.sm + 2 },
-  control: { height: 32, justifyContent: 'center' },
-  nav: { flexDirection: 'row', alignItems: 'center', height: 32, borderRadius: radius.sm + 2, padding: 2 },
-  arrow: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  today: { paddingHorizontal: 10, height: 28, justifyContent: 'center' },
+  // O título e os controlos numa faixa com um fio por baixo, colada à grelha.
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: space[5], paddingTop: space[4], paddingBottom: 14, borderBottomWidth: 1 },
+  title: { letterSpacing: -0.45, lineHeight: 24 },
+  subtitle: { fontSize: 12, lineHeight: 16 },
+  control: { height: 28, justifyContent: 'center' },
+  nav: { flexDirection: 'row', alignItems: 'stretch', height: 28, borderRadius: radius.button, borderWidth: 1, overflow: 'hidden' },
+  arrow: { width: 28, alignItems: 'center', justifyContent: 'center' },
+  today: { paddingHorizontal: 10, justifyContent: 'center', borderLeftWidth: 1, borderRightWidth: 1 },
   grid: { flex: 1 },
-  ghost: { position: 'absolute', left: 0, top: 0, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6, borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth, zIndex: 20 },
-  ghostRing: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.25 },
-  ghostText: { fontSize: 12, lineHeight: 15 },
+  ghost: { position: 'absolute', left: 0, top: 0, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 7, borderRadius: radius.sm, borderWidth: 1, zIndex: 20 },
+  ghostRing: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5 },
+  ghostText: { flexShrink: 1 },
   editor: { padding: space[3] },
   dayList: { padding: space[2], gap: 2 },
 });

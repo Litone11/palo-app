@@ -10,17 +10,19 @@ import { elevation, radius, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Icon, Text } from '@/ui';
 
-import { CHIP_HEIGHT, EventChip, RESIZE_EDGE, Ring, useEntryGesture } from './Chip';
+import { EventChip, RESIZE_EDGE, Ring, useEntryGesture } from './Chip';
 import { measure, rectNow, useCalendar, type Rect, type Target } from './context';
 import { clock, dayKey, daysBetween, DEFAULT_SPAN, layoutTimed, useCalendarDays, type Entry } from './model';
 
-export const HOUR = 60;
-const GUTTER = 60;
+export const HOUR = 52;
+const GUTTER = 54;
 const SNAP = 15;
 const TOP = 10;
 const ALL_DAY_ROWS = 3;
 const DOUBLE_MS = 350;
 const weekdayShort = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+/** O nome do dia em maiúsculas pequenas, como nos cabeçalhos de tabela. */
+const caps = { textTransform: 'uppercase', letterSpacing: 0.44 } as const;
 const weekdayLong = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const web = Platform.OS === 'web';
 /** Sábado ou domingo. */
@@ -28,6 +30,10 @@ const weekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 // Cada dia é um ponto de encaixe do scroll horizontal.
 const snapStart = web ? ({ scrollSnapAlign: 'start' } as object) : null;
 const smooth = web ? ({ transitionProperty: 'background-color, box-shadow, opacity', transitionDuration: '120ms' } as object) : null;
+// O cabeçalho e o "dia todo" andam por transformação, não por scroll. Na web,
+// "clip" em vez de "hidden": sem isto o browser rolava a faixa ao focar uma
+// tarefa (ao abri-la), e o "dia todo" ficava dias ao lado das horas.
+const clip = web ? ({ overflow: 'clip' } as object) : null;
 
 /** Quantos dias há de cada lado do que se vê; perto da ponta, a janela anda. */
 const WINDOW_DAYS = 70;
@@ -175,8 +181,6 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
   const allDay = days.map((d) => dayOf(d).allDay);
   const tallest = Math.max(0, ...allDay.slice(firstShown, firstShown + count).map((a) => a.length));
   const limit = single ? 6 : ALL_DAY_ROWS;
-  const shownRows = expanded ? tallest : Math.min(tallest, limit);
-  const allDayHeight = Math.max(1, shownRows + (tallest > limit && !expanded ? 1 : 0)) * (CHIP_HEIGHT + 2) + 10;
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   const nowTop = TOP + (nowMinutes / 60) * HOUR;
   const preview = drag?.entry.task && drag.target?.minutes != null ? drag.target : null;
@@ -186,9 +190,9 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
   return (
     <View style={styles.root} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {/* Os dias. */}
-      <View style={styles.head}>
-        <View style={{ width: GUTTER }} />
-        <View style={styles.strip}>
+      <View style={[styles.head, { borderBottomColor: c.border }]}>
+        <View style={[styles.gutterEdge, { borderRightColor: c.border }]} />
+        <View style={[styles.strip, clip]}>
           <Animated.View style={[styles.stripRow, { width: stripWidth }, follow]}>
             {days.map((d) => {
               const isToday = sameDay(d, today);
@@ -198,19 +202,20 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
                 <Pressable
                   key={d.toISOString()}
                   onPress={() => select(d)}
-                  style={[styles.dayHead, single && styles.dayHeadSingle, { width: colWidth }, isWeekend && { backgroundColor: c.sidebar },
-                    // O fim de semana é uma caixa só, de cantos de cima redondos.
-                    isWeekend && !single && (d.getDay() === 6 ? { borderTopLeftRadius: radius.md } : { borderTopRightRadius: radius.md }),
-                    isWeekend && single && { borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md },
-                  ]}
+                  style={[styles.dayHead, single && styles.dayHeadSingle, { width: colWidth, borderRightColor: c.rowLine }, isToday && { backgroundColor: c.todayHead }]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                   accessibilityLabel={`${weekdayLong[d.getDay()]} ${d.getDate()}`}>
-                  <Text variant="label" color={isToday ? 'text' : isWeekend ? 'textQuaternary' : 'textTertiary'} style={styles.dayName}>
+                  {/* O nome à esquerda, o número à direita; hoje num círculo azul. */}
+                  <Text variant="label" color={isToday ? 'accentText' : isWeekend ? 'weekendText' : 'textQuaternary'} style={caps}>
                     {single ? weekdayLong[d.getDay()] : weekdayShort[d.getDay()]}
                   </Text>
                   <View style={[styles.dayNum, isToday ? { backgroundColor: c.accent } : isSelected && { backgroundColor: c.well }]}>
-                    <Text variant="title" color={isToday ? 'onAccent' : isWeekend ? 'textTertiary' : 'text'} maxFontSizeMultiplier={1.2} style={[tabular, styles.dayNumText]}>
+                    <Text
+                      variant="rowStrong"
+                      color={isToday ? 'onAccent' : isSelected ? 'text' : 'textSecondary'}
+                      maxFontSizeMultiplier={1.2}
+                      style={[tabular, styles.dayNumText, isToday && { fontWeight: '600' }]}>
                       {d.getDate()}
                     </Text>
                   </View>
@@ -226,18 +231,18 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
         ref={allDayRef}
         style={[
           styles.allDay,
-          { borderColor: c.border, minHeight: allDayHeight, backgroundColor: c.bg },
+          { borderBottomColor: c.border, backgroundColor: c.allDay },
           scrolled && { ...elevation(1, c), shadowOpacity: c.dark ? 0.35 : 0.05 },
         ]}>
-        <View style={[styles.gutter, styles.allDayLabel]}>
-          <Text variant="meta" color="textTertiary" style={styles.gutterText}>dia todo</Text>
+        <View style={[styles.allDayLabel, { borderRightColor: c.border }]}>
+          <Text variant="small" color="textQuaternary" style={styles.allDayText}>{'dia\ntodo'}</Text>
           {tallest > limit && (
             <Pressable onPress={() => setExpanded((v) => !v)} hitSlop={6} accessibilityLabel={expanded ? 'Mostrar menos' : 'Mostrar tudo'} accessibilityRole="button">
               <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={12} color="textTertiary" />
             </Pressable>
           )}
         </View>
-        <View style={styles.strip}>
+        <View style={[styles.strip, clip]}>
           <Animated.View style={[styles.stripRow, { width: stripWidth }, follow]}>
             {days.map((d, i) => {
               const entries = allDay[i];
@@ -251,16 +256,14 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
                   onPress={(e) => tapAllDay(d, e)}
                   style={[
                     styles.allDayCell,
-                    { width: colWidth, borderColor: c.border },
-                    // Os fins de semana num tom abaixo, de cima a baixo, como no mês.
-                    weekend(d) && { backgroundColor: c.sidebar },
-                    isToday && !single && { backgroundColor: c.hover },
+                    { width: colWidth, borderRightColor: c.rowLine },
+                    isToday && !single && { backgroundColor: c.todayAllDay },
                     target && { backgroundColor: c.selected },
                   ]}>
                   {visible.map((e) => <EventChip key={e.key} entry={e} />)}
                   {overflow && (
                     <Pressable onPress={(ev) => measure(ev.currentTarget).then((r) => openDay(d, r))} style={(state) => [styles.more, (state as { hovered?: boolean }).hovered && { backgroundColor: c.hover }]}>
-                      <Text variant="meta" color="textSecondary" style={styles.moreText}>{`+${entries.length - limit}`}</Text>
+                      <Text variant="control" color="textSecondary">{`+${entries.length - limit}`}</Text>
                     </Pressable>
                   )}
                 </Pressable>
@@ -283,19 +286,19 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
           if (past !== scrolled) setScrolled(past);
         }}>
         <View style={{ height: 24 * HOUR + TOP * 2, flexDirection: 'row' }}>
-          <View style={{ width: GUTTER }}>
+          <View style={[styles.gutterEdge, { borderRightColor: c.border }]}>
             {Array.from({ length: 24 }, (_, h) =>
               h > 0 && !(todayShown && Math.abs(nowMinutes - h * 60) < 14) ? (
                 <View key={h} pointerEvents="none" style={[styles.hourLabel, { top: TOP + h * HOUR }]}>
-                  <Text variant="meta" color="textTertiary" style={[styles.gutterText, tabular, styles.hourText]}>{clock(h * 60)}</Text>
+                  <Text variant="small" color="textQuaternary" style={[styles.hourText, tabular]}>{clock(h * 60)}</Text>
                 </View>
               ) : null,
             )}
-            {/* A hora certa na margem, numa pílula. */}
+            {/* A hora certa na margem, numa etiqueta vermelha. */}
             {todayShown && (
-              <View pointerEvents="none" style={[styles.nowLabel, { top: nowTop - 9 }]}>
-                <View style={[styles.nowPill, { backgroundColor: c.accent }]}>
-                  <Text variant="meta" color="onAccent" style={[styles.gutterText, tabular, { fontWeight: '600' }]}>{clock(nowMinutes)}</Text>
+              <View pointerEvents="none" style={[styles.nowLabel, { top: nowTop - 7.5 }]}>
+                <View style={[styles.nowPill, { backgroundColor: c.dangerFill }]}>
+                  <Text variant="badge" color="onDanger" style={[styles.nowText, tabular]}>{clock(nowMinutes)}</Text>
                 </View>
               </View>
             )}
@@ -308,19 +311,15 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
             showsHorizontalScrollIndicator={false}
             onScroll={(e) => onHScroll(e.nativeEvent.contentOffset.x)}>
             <View style={{ width: stripWidth, height: 24 * HOUR + TOP * 2 }}>
-              {/* Os tons (fim de semana, hoje) por baixo das linhas, para a grelha se ver em todo o lado. */}
+              {/* Hoje num azul quase nada, por baixo das linhas, para a grelha se ver em todo o lado. */}
               <View pointerEvents="none" style={styles.tints}>
-                {days.map((d) => {
-                  const tint = sameDay(d, today) && !single ? c.hover : weekend(d) ? c.sidebar : null;
-                  return <View key={d.toISOString()} style={{ width: colWidth, backgroundColor: tint ?? 'transparent' }} />;
-                })}
+                {days.map((d) => (
+                  <View key={d.toISOString()} style={{ width: colWidth, backgroundColor: sameDay(d, today) && !single ? c.todayTrack : 'transparent' }} />
+                ))}
               </View>
-              {Array.from({ length: 24 }, (_, h) => (
-                <View key={h} pointerEvents="none" style={[styles.hourLine, { top: TOP + h * HOUR, backgroundColor: c.border }]} />
-              ))}
-              {/* As meias horas, mais leves. */}
-              {Array.from({ length: 24 }, (_, h) => (
-                <View key={`h${h}`} pointerEvents="none" style={[styles.halfLine, { top: TOP + h * HOUR + HOUR / 2, borderColor: c.separator }]} />
+              {/* Uma linha por hora, leve; sem meias horas. */}
+              {Array.from({ length: 25 }, (_, h) => (
+                <View key={h} pointerEvents="none" style={[styles.hourLine, { top: TOP + h * HOUR, backgroundColor: c.rowLine }]} />
               ))}
               <View style={[styles.columns, { top: TOP }]}>
                 {colWidth > 0 &&
@@ -420,21 +419,21 @@ function DayColumn({ day, width, timed, single, isToday, nowTop, preview }: { da
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={cancel}
-      style={[styles.column, { width, borderColor: c.border }, snapStart]}>
+      style={[styles.column, { width, borderRightColor: c.rowLine }, snapStart]}>
       {timed.map((e) => (
         <TimedBlock key={e.key} entry={e} slot={placed.get(e.key)!} wide={single} />
       ))}
       {draft && (
-        <View pointerEvents="none" style={[styles.block, styles.blockTall, blockBox(draft.start, draft.end - draft.start), { left: 0, width: '100%', backgroundColor: c.selected, borderColor: c.border, borderLeftColor: c.text, zIndex: 5 }]}>
-          <Text variant="meta" numberOfLines={1} style={styles.blockTitle}>Nova tarefa</Text>
-          <Text variant="meta" color="textSecondary" numberOfLines={1} style={[styles.blockRange, tabular]}>{range(draft.start, draft.end - draft.start)}</Text>
+        <View pointerEvents="none" style={[styles.block, styles.blockTall, blockBox(draft.start, draft.end - draft.start), { left: 0, right: 0, backgroundColor: c.eventHover, borderColor: c.eventBorderHover, borderLeftColor: c.accentText, zIndex: 5 }]}>
+          <Text variant="control" numberOfLines={1} style={styles.blockTitle}>Nova tarefa</Text>
+          <Text variant="small" color="eventTime" numberOfLines={1} style={[styles.blockRange, tabular]}>{range(draft.start, draft.end - draft.start)}</Text>
         </View>
       )}
       {preview && drag && <Preview minutes={preview.minutes!} span={drag.entry.span ?? DEFAULT_SPAN} title={drag.entry.title} />}
       {isToday && (
         <View pointerEvents="none" style={[styles.now, { top: nowTop - TOP }]}>
-          <View style={[styles.nowDot, { backgroundColor: c.accent }]} />
-          <View style={[styles.nowLine, { backgroundColor: c.accent }]} />
+          <View style={[styles.nowDot, { backgroundColor: c.danger }]} />
+          <View style={[styles.nowLine, { backgroundColor: c.danger }]} />
         </View>
       )}
     </View>
@@ -442,11 +441,11 @@ function DayColumn({ day, width, timed, single, isToday, nowTop, preview }: { da
 }
 
 /** Onde fica e que altura tem uma tarefa na grelha. */
-const blockBox = (minutes: number, span: number) => ({ top: (minutes / 60) * HOUR + 1, height: Math.max(18, (span / 60) * HOUR - 2) });
-/** "10:00 – 11:30". */
-const range = (minutes: number, span: number) => `${clock(minutes)} – ${clock(Math.min(24 * 60, minutes + span))}`;
-/** Abaixo disto, a tarefa é uma linha só. */
-const TALL = 34;
+const blockBox = (minutes: number, span: number) => ({ top: (minutes / 60) * HOUR + 1, height: Math.max(20, (span / 60) * HOUR - 2) });
+/** "10:00–11:30". */
+const range = (minutes: number, span: number) => `${clock(minutes)}–${clock(Math.min(24 * 60, minutes + span))}`;
+/** Abaixo disto, a tarefa é uma linha só: o nome e a hora lado a lado. */
+const TALL = 36;
 
 /**
  * Uma tarefa com hora, no sítio dela e da altura do que dura. As que se tocam
@@ -473,13 +472,13 @@ function TimedBlock({ entry, slot, wide }: { entry: Entry; slot: { col: number; 
   const span = stretch ?? base;
   const box = blockBox(entry.minutes!, span);
   const tall = box.height >= TALL;
-  const fg = open ? 'onAccent' : entry.overdue ? 'danger' : entry.done ? 'textTertiary' : 'text';
-  const soft = open ? 'onAccent' : 'textTertiary';
+  const fg = open ? 'onAccent' : entry.overdue ? 'overdueText' : entry.done ? 'doneText' : 'text';
+  const soft = open ? 'onAccent' : 'eventTime';
   const folder = entry.task?.folder_id;
   const title = (
-    <Text variant="meta" color={fg} numberOfLines={tall ? Math.max(1, Math.floor((box.height - 20) / 15)) : 1} style={[styles.blockTitle, entry.done && styles.done]}>
+    <Text variant="control" color={fg} numberOfLines={tall ? Math.max(1, Math.floor((box.height - 25) / 15)) : 1} style={[styles.blockTitle, entry.done && styles.done]}>
       {entry.title || 'Nova tarefa'}
-      {wide && folder ? <Text variant="meta" color={soft} style={styles.blockFolder}><FolderName id={folder} /></Text> : null}
+      {wide && folder ? <Text variant="control" color={open ? 'onAccent' : 'textTertiary'} style={styles.blockFolder}><FolderName id={folder} /></Text> : null}
     </Text>
   );
   return (
@@ -497,32 +496,33 @@ function TimedBlock({ entry, slot, wide }: { entry: Entry; slot: { col: number; 
             smooth,
             box,
             {
+              // As que se tocam dividem a coluna; cada uma com 4 de folga de cada lado.
               left: `${(slot.col / slot.cols) * 100}%`,
-              width: `${100 / slot.cols}%`,
-              backgroundColor: open ? c.accent : c.raised,
-              borderColor: open ? c.accent : c.border,
-              borderLeftColor: open ? c.accent : entry.done ? c.textQuaternary : c.text,
-              opacity: dragging ? 0.3 : entry.done && !open ? 0.6 : 1,
+              right: `${(1 - (slot.col + 1) / slot.cols) * 100}%`,
+              backgroundColor: open ? c.accent : hovered ? c.eventHover : c.event,
+              borderColor: open ? c.accent : hovered ? c.eventBorderHover : c.eventBorder,
+              borderLeftColor: open ? c.accent : c.accentText,
+              opacity: dragging ? 0.3 : entry.done && !open ? 0.55 : 1,
             },
-            (hovered || open || stretch !== null) && elevation(1, c),
+            (open || stretch !== null) && elevation(1, c),
             stretch !== null && { zIndex: 4 },
           ];
         }}>
         {tall ? (
           <>
             <View style={styles.blockHead}>
-              <View style={{ paddingTop: 2 }}><Ring entry={entry} light={open} /></View>
+              <View style={{ paddingTop: 1 }}><Ring entry={entry} light={open} /></View>
               {title}
-              {entry.due && <Icon name="flag-outline" size={10} color={entry.overdue && !open ? 'danger' : soft} />}
+              {entry.due && <Icon name="flag" size={10} color={open ? 'onAccent' : entry.overdue ? 'danger' : 'statusReview'} />}
             </View>
-            <Text variant="meta" color={soft} numberOfLines={1} style={[styles.blockRange, tabular]}>{range(entry.minutes!, span)}</Text>
+            <Text variant="small" color={soft} numberOfLines={1} style={[styles.blockRange, tabular]}>{range(entry.minutes!, span)}</Text>
           </>
         ) : (
           <>
             <Ring entry={entry} light={open} />
             {title}
-            {entry.due && <Icon name="flag-outline" size={10} color={entry.overdue && !open ? 'danger' : soft} />}
-            {wide && <Text variant="meta" color={soft} style={[styles.blockTime, tabular]}>{range(entry.minutes!, span)}</Text>}
+            {entry.due && <Icon name="flag" size={10} color={open ? 'onAccent' : entry.overdue ? 'danger' : 'statusReview'} />}
+            <Text variant="small" color={soft} style={[styles.blockTime, tabular]}>{wide ? range(entry.minutes!, span) : clock(entry.minutes!)}</Text>
           </>
         )}
         {/* O fundo, por onde se estica. */}
@@ -546,9 +546,9 @@ function Preview({ minutes, span, title }: { minutes: number; span: number; titl
   return (
     <View
       pointerEvents="none"
-      style={[styles.block, tall && styles.blockTall, box, { left: 0, width: '100%', backgroundColor: c.raised, borderColor: c.border, borderLeftColor: c.text, zIndex: 5, ...elevation(2, c) }]}>
-      <Text variant="meta" numberOfLines={1} style={[styles.blockTitle, !tall && { flex: 1 }]}>{title || 'Nova tarefa'}</Text>
-      <Text variant="meta" color="textSecondary" style={[tall ? styles.blockRange : styles.blockTime, tabular]}>{range(minutes, span)}</Text>
+      style={[styles.block, tall && styles.blockTall, box, { left: 0, right: 0, backgroundColor: c.raised, borderColor: c.eventBorderHover, borderLeftColor: c.accentText, zIndex: 5, ...elevation(2, c) }]}>
+      <Text variant="control" numberOfLines={1} style={[styles.blockTitle, !tall && { flex: 1 }]}>{title || 'Nova tarefa'}</Text>
+      <Text variant="small" color="eventTime" style={[tall ? styles.blockRange : styles.blockTime, tabular]}>{range(minutes, span)}</Text>
     </View>
   );
 }
@@ -572,43 +572,42 @@ function useNow() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  head: { flexDirection: 'row' },
+  head: { flexDirection: 'row', borderBottomWidth: 1 },
+  /** A margem das horas, com a linha que a separa dos dias. */
+  gutterEdge: { width: GUTTER, borderRightWidth: 1 },
   strip: { flex: 1, overflow: 'hidden' },
   stripRow: { flexDirection: 'row' },
   hscroll: { flex: 1 },
   tints: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row' },
-  hourLabel: { position: 'absolute', left: 0, width: GUTTER, paddingRight: 10, alignItems: 'flex-end' },
-  dayHead: { alignItems: 'center', gap: 4, paddingTop: 4, paddingBottom: 8 },
-  dayHeadSingle: { alignItems: 'center', flexDirection: 'row-reverse', justifyContent: 'flex-end', gap: 10, paddingLeft: 4 },
-  dayName: { fontSize: 11 },
-  dayNum: { minWidth: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  dayNumText: { fontSize: 19, lineHeight: 24 },
-  allDay: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 2 },
-  allDayLabel: { paddingTop: 7, alignItems: 'flex-end', gap: 2 },
-  allDayCell: { borderLeftWidth: 1, padding: 4, gap: 2 },
-  gutter: { width: GUTTER, paddingRight: 10, alignItems: 'flex-end' },
-  gutterText: { fontSize: 11, lineHeight: 14 },
-  hourText: { marginTop: -7 },
+  hourLabel: { position: 'absolute', left: 0, width: GUTTER, paddingRight: 8, alignItems: 'flex-end' },
+  dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingVertical: 9, paddingHorizontal: 10, borderRightWidth: 1 },
+  dayHeadSingle: { justifyContent: 'flex-start', gap: 8 },
+  dayNum: { minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  dayNumText: { lineHeight: 16 },
+  allDay: { flexDirection: 'row', borderBottomWidth: 1, zIndex: 2 },
+  allDayLabel: { width: GUTTER, borderRightWidth: 1, paddingTop: 8, paddingBottom: 8, paddingLeft: 4, paddingRight: 8, alignItems: 'flex-end', gap: 4 },
+  allDayText: { fontSize: 10, lineHeight: 12.5, fontWeight: '500', textAlign: 'right' },
+  allDayCell: { borderRightWidth: 1, padding: 6, gap: 4, minHeight: 52 },
+  hourText: { fontSize: 10.5, lineHeight: 13, marginTop: -6.5 },
   scroll: { flex: 1 },
-  // As horas com uma linha inteira; as meias horas, tracejadas e mais leves.
   hourLine: { position: 'absolute', left: 0, right: 0, height: 1 },
-  halfLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed', opacity: 0.6 },
   columns: { position: 'absolute', left: 0, right: 0, bottom: TOP, flexDirection: 'row' },
-  column: { borderLeftWidth: 1 },
-  block: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth, borderLeftWidth: 3, paddingLeft: 7, paddingRight: 7, overflow: 'hidden', marginLeft: 2, marginRight: 2 },
-  blockTall: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: 1, paddingTop: 3 },
+  column: { borderRightWidth: 1 },
+  // A tarefa com hora: azul transparente, contorno fino e um filete à esquerda.
+  block: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.sm, borderWidth: 1, borderLeftWidth: 3, paddingLeft: 7, paddingRight: 7, overflow: 'hidden', marginLeft: 4, marginRight: 4 },
+  blockTall: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: 1, paddingTop: 5 },
   blockHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  blockTitle: { fontSize: 12.5, lineHeight: 15, fontWeight: '600', flexShrink: 1 },
-  blockRange: { fontSize: 11, lineHeight: 14, paddingLeft: 16 },
+  blockTitle: { lineHeight: 14.5, flexShrink: 1 },
+  blockRange: { fontSize: 10, lineHeight: 12, paddingLeft: 20 },
   handle: { position: 'absolute', left: 0, right: 0, bottom: 0, height: RESIZE_EDGE },
-  blockFolder: { fontSize: 12, fontWeight: '400' },
-  blockTime: { fontSize: 11, lineHeight: 13, marginLeft: 'auto', flexShrink: 0 },
+  blockFolder: { fontWeight: '400' },
+  blockTime: { fontSize: 10, lineHeight: 12, marginLeft: 'auto', flexShrink: 0 },
   done: { textDecorationLine: 'line-through' },
   now: { position: 'absolute', left: -4, right: 0, height: 8, marginTop: -4, flexDirection: 'row', alignItems: 'center', zIndex: 6 },
   nowDot: { width: 8, height: 8, borderRadius: 4 },
   nowLine: { flex: 1, height: 1.5 },
-  nowLabel: { position: 'absolute', left: 0, width: GUTTER, alignItems: 'flex-end', paddingRight: 6, zIndex: 7 },
-  nowPill: { paddingHorizontal: 5, height: 18, borderRadius: 9, justifyContent: 'center' },
-  more: { height: CHIP_HEIGHT, justifyContent: 'center', paddingHorizontal: 6, borderRadius: radius.sm - 1, alignSelf: 'flex-start' },
-  moreText: { fontSize: 12, lineHeight: 15, fontWeight: '500' },
+  nowLabel: { position: 'absolute', left: 0, width: GUTTER, alignItems: 'flex-end', paddingRight: 5, zIndex: 7 },
+  nowPill: { paddingHorizontal: 4, height: 15, borderRadius: 4, justifyContent: 'center' },
+  nowText: { fontSize: 9.5, lineHeight: 12 },
+  more: { height: 22, justifyContent: 'center', paddingHorizontal: 7, borderRadius: radius.sm, alignSelf: 'flex-start' },
 });
