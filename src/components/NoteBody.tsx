@@ -7,9 +7,11 @@ import { continuation, isList, linkedTaskIds, parseLine, serialize, type Block }
 import { useStore } from '@/lib/store';
 import type { Note, Task } from '@/lib/types';
 import { webData } from '@/lib/web';
-import { radius, space, tabular, type TypeScale } from '@/theme/tokens';
+import { elevation, radius, space, tabular, type TypeScale } from '@/theme/tokens';
 import { useColors, useType } from '@/theme/theme';
-import { Icon, Text } from '@/ui';
+import { Icon, Text, type IconName } from '@/ui';
+
+import { ReorderItem, useReorder } from './Reorder';
 
 import { openTaskWhereItLives, taskPlace } from './Search';
 import { useFrame } from './editing';
@@ -19,6 +21,22 @@ export type NoteBodyHandle = { focusStart: () => void };
 const web = Platform.OS === 'web';
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 type Hover = { pressed: boolean; hovered?: boolean };
+
+/** Os blocos que o "/" insere, com as palavras por onde se procuram. */
+type Kind = Block['kind'];
+const kinds: { kind: Kind; label: string; hint: string; icon?: IconName; glyph?: string; words: string }[] = [
+  { kind: 'p', label: 'Texto', hint: 'Um parágrafo simples', icon: 'text-outline', words: 'texto paragrafo text' },
+  { kind: 'h1', label: 'Título 1', hint: 'Título grande', glyph: 'H1', words: 'titulo 1 h1 heading' },
+  { kind: 'h2', label: 'Título 2', hint: 'Título médio', glyph: 'H2', words: 'titulo 2 h2 heading' },
+  { kind: 'h3', label: 'Título 3', hint: 'Título pequeno', glyph: 'H3', words: 'titulo 3 h3 heading' },
+  { kind: 'bullet', label: 'Lista', hint: 'Pontos', icon: 'list-outline', words: 'lista pontos bullet' },
+  { kind: 'number', label: 'Lista numerada', hint: '1, 2, 3', glyph: '1.', words: 'lista numerada numeros number' },
+  { kind: 'check', label: 'Tarefa', hint: 'Uma tarefa da app, aqui no texto', icon: 'checkbox-outline', words: 'tarefa task todo caixa visto' },
+  { kind: 'quote', label: 'Citação', hint: 'Um bloco à parte', icon: 'chatbox-outline', words: 'citacao quote' },
+];
+/** A linha é "/qualquer": abre o menu dos blocos. */
+const slashQuery = (b: Block) => (b.kind === 'p' && /^\/[^\s/]{0,24}$/u.test(b.text) ? fold(b.text.slice(1)) : null);
+const kindsFor = (q: string) => kinds.filter((k) => !q || fold(k.label).includes(q) || k.words.includes(q));
 
 /** Põe o cursor numa linha, numa posição. */
 function focusAt(input: TextInputInstance | null | undefined, at: number) {
@@ -43,6 +61,10 @@ const variantOf = (b: Block, type: TypeScale): TextStyle =>
  * liga-se a uma que já existe escolhendo-a das sugestões. O visto e o título
  * ficam ligados à tarefa nos dois sentidos, e a linha mostra quando e onde
  * ela vive, com um botão para a abrir lá.
+ *
+ * Como no Notion, cada linha é um bloco: "/" no início abre o menu dos tipos
+ * (↑↓ e Enter, ou o rato), e no computador cada bloco tem, à esquerda, um +
+ * que abre um bloco novo por baixo e uma pega para o arrastar para outro sítio.
  */
 export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> }) {
   const c = useColors();
@@ -58,6 +80,10 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
   // Escolher uma sugestão tira o foco da linha: aí não se cria outra tarefa.
   const skipBlur = useRef(false);
   const inBody = new Set(linkedTaskIds(note.body));
+  const [hover, setHover] = useState<number | null>(null);
+  const [slashIdx, setSlashIdx] = useState(0);
+  // Esc fecha o menu do "/" para aquela linha, até o texto mudar.
+  const [slashOff, setSlashOff] = useState<string | null>(null);
 
   useImperativeHandle(ref, () => ({ focusStart: () => focusAt(inputs.current[0], 0) }));
 
@@ -74,6 +100,12 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
     store.updateNote(note.id, { body: next.join('\n') });
   };
   const replace = (i: number, ...with_: string[]) => [...lines.slice(0, i), ...with_, ...lines.slice(i + 1)];
+  // Arrastar um bloco pela pega muda a ordem das linhas.
+  const slot = useReorder(
+    `note:${note.id}`,
+    lines.map((_, i) => String(i)),
+    (ids) => commit(ids.map((id) => lines[Number(id)])),
+  );
 
   const taskOf = (b: Block) => (b.taskId ? store.tasks.find((t) => t.id === b.taskId && !t.deleted_at) : undefined);
   const createTask = (b: Block) =>
@@ -97,6 +129,24 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
   const link = (i: number, t: Task) => {
     skipBlur.current = true;
     commit(replace(i, serialize({ ...blocks[i], text: t.title, checked: t.is_completed, taskId: t.id })), { i, at: t.title.length });
+  };
+
+  /** O menu do "/" da linha i, se estiver aberto: as opções que batem. */
+  const slashFor = (i: number) => {
+    const b = blocks[i];
+    const q = focused === i && b ? slashQuery(b) : null;
+    if (q === null || slashOff === `${i}:${b.text}`) return null;
+    const options = kindsFor(q);
+    return options.length ? options : null;
+  };
+  const turnInto = (i: number, kind: Kind) => {
+    setSlashIdx(0);
+    commit(replace(i, serialize({ ...blocks[i], kind, text: '', checked: false, taskId: null, n: 1 })), { i, at: 0 });
+  };
+  /** O + à esquerda: um bloco novo por baixo, já com o menu aberto. */
+  const insertBelow = (i: number) => {
+    setSlashIdx(0);
+    commit([...lines.slice(0, i + 1), '/', ...lines.slice(i + 1)], { i: i + 1, at: 1 });
   };
 
   const caret = (i: number) => {
@@ -141,6 +191,25 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
     const k = e.nativeEvent.key;
     const b = blocks[i];
     const at = caret(i);
+    const slash = slashFor(i);
+    if (slash) {
+      const n = slash.length;
+      if (k === 'ArrowDown' || k === 'ArrowUp') {
+        e.preventDefault();
+        setSlashIdx((x) => (Math.min(x, n - 1) + (k === 'ArrowDown' ? 1 : n - 1)) % n);
+        return;
+      }
+      if (k === 'Enter' || k === 'Tab') {
+        e.preventDefault();
+        turnInto(i, slash[Math.min(slashIdx, n - 1)].kind);
+        return;
+      }
+      if (k === 'Escape') {
+        e.preventDefault();
+        setSlashOff(`${i}:${b.text}`);
+        return;
+      }
+    }
     if (k === 'Backspace' && at.start === 0 && at.end === 0) {
       if (b.kind !== 'p') {
         commit(replace(i, b.text), { i, at: 0 });
@@ -195,72 +264,126 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
         const gutter = { height: style.lineHeight };
         const embed = b.kind === 'check' && !!task;
         const hints = focused === i ? suggest(i) : [];
+        const slash = slashFor(i);
+        const s = slot(i);
+        const heading = b.kind[0] === 'h' && i > 0 && blocks[i - 1].text !== '';
+        const padTop = embed ? 6 : heading ? space[4] : 2;
         return (
-          <View key={i}>
-          {/* Uma tarefa no texto leva a marca das linhas de tarefa: o clique direito abre o menu dela. */}
-          <View
-            {...(embed && task ? webData({ taskId: task.id, noteEmbed: '1' }) : {})}
-            style={[styles.line, b.kind[0] === 'h' && i > 0 && blocks[i - 1].text !== '' && styles.heading, embed && [styles.embed, { backgroundColor: c.well, borderColor: c.border }]]}>
-            {b.kind === 'bullet' ? (
-              <View style={[styles.gutter, gutter]}>
-                <View style={[styles.dot, { backgroundColor: c.textTertiary }]} />
+          <ReorderItem
+            key={i}
+            slot={s}
+            style={slash || hints.length ? { zIndex: 20 } : undefined}
+            lifted={[styles.lifted, { backgroundColor: c.bg, ...elevation(2, c) }]}>
+            {(grip) => (
+              <View onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover((h) => (h === i ? null : h))}>
+              {/* Uma tarefa no texto leva a marca das linhas de tarefa: o clique direito abre o menu dela. */}
+              <View
+                {...(embed && task ? webData({ taskId: task.id, noteEmbed: '1' }) : {})}
+                style={[styles.line, heading && styles.heading, embed && [styles.embed, { backgroundColor: c.well, borderColor: c.border }]]}>
+                {b.kind === 'bullet' ? (
+                  <View style={[styles.gutter, gutter]}>
+                    <View style={[styles.dot, { backgroundColor: c.textTertiary }]} />
+                  </View>
+                ) : b.kind === 'number' ? (
+                  <View style={[styles.gutter, gutter]}>
+                    <Text variant="body" color="textTertiary" style={tabular}>{numbers[i]}.</Text>
+                  </View>
+                ) : b.kind === 'check' ? (
+                  <View style={[styles.gutter, gutter]}>
+                    <Checkbox checked={done} onPress={() => toggle(i)} label={b.text || 'Tarefa'} />
+                  </View>
+                ) : b.kind === 'quote' ? (
+                  <View style={[styles.quote, { backgroundColor: c.textQuaternary }]} />
+                ) : null}
+                <TextInput
+                  ref={(r) => {
+                    inputs.current[i] = r;
+                  }}
+                  value={b.text}
+                  onChangeText={(t) => change(i, t)}
+                  onKeyPress={(e) => key(i, e)}
+                  onFocus={() => setFocused(i)}
+                  onBlur={() => blur(i)}
+                  onSelectionChange={(e) => {
+                    selection.current[i] = e.nativeEvent.selection;
+                  }}
+                  multiline
+                  scrollEnabled={false}
+                  placeholder={lines.length === 1 && i === 0 ? 'Escreve, ou "/" para escolher um bloco' : focused === i && !b.text && b.kind === 'p' ? '"/" para blocos' : undefined}
+                  placeholderTextColor={c.textQuaternary}
+                  accessibilityLabel={b.kind === 'check' ? 'Tarefa' : undefined}
+                  style={[
+                    style,
+                    styles.input,
+                    { color: done || b.kind === 'quote' ? c.textTertiary : c.text },
+                    done && styles.done,
+                    web && (webInput as TextStyle),
+                  ]}
+                />
+                {embed && task && <TaskMeta task={task} onOpen={() => openTaskWhereItLives(frame, task)} />}
               </View>
-            ) : b.kind === 'number' ? (
-              <View style={[styles.gutter, gutter]}>
-                <Text variant="body" color="textTertiary" style={tabular}>{numbers[i]}.</Text>
+              {hints.length > 0 && (
+                <View style={[styles.hints, { backgroundColor: c.raised, borderColor: c.border }]}>
+                  <Text variant="small" color="textTertiary" style={styles.hintHead}>Ligar a uma tarefa que já existe{web ? ' · Tab escolhe a primeira' : ''}</Text>
+                  {hints.map((t) => (
+                    <Pressable
+                      key={t.id}
+                      onPressIn={() => link(i, t)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ligar a ${t.title}`}
+                      style={(state) => [styles.hint, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
+                      <Icon name="ellipse-outline" size={14} color="textTertiary" />
+                      <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{t.title}</Text>
+                      <Text variant="meta" color="textTertiary" numberOfLines={1}>{taskPlace(store, t)}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+
+                {/* O + e a pega, na margem: só com o rato por cima. */}
+                {s.enabled && (
+                  <View style={[styles.handles, { top: padTop + (embed ? 3 : 0), height: style.lineHeight, opacity: hover === i || s.dragging ? 1 : 0 }]}>
+                    <Pressable onPress={() => insertBelow(i)} accessibilityRole="button" accessibilityLabel="Novo bloco por baixo" style={(state) => [styles.handle, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
+                      <Icon name="add" size={16} color="textQuaternary" />
+                    </Pressable>
+                    {grip(
+                      <View accessibilityLabel="Arrastar bloco" style={[styles.handle, { cursor: s.dragging ? 'grabbing' : 'grab' } as object]}>
+                        <Icon name="reorder-two-outline" size={15} color="textQuaternary" />
+                      </View>,
+                    )}
+                  </View>
+                )}
+                {slash && (
+                  <View style={[styles.slash, { backgroundColor: c.raised, borderColor: c.border, ...elevation(3, c) }]}>
+                    <Text variant="small" color="textTertiary" style={styles.hintHead}>Blocos</Text>
+                    {slash.map((k, j) => {
+                      const on = j === Math.min(slashIdx, slash.length - 1);
+                      return (
+                        <Pressable
+                          key={k.kind}
+                          onPressIn={() => {
+                            skipBlur.current = true;
+                            turnInto(i, k.kind);
+                          }}
+                          onHoverIn={() => setSlashIdx(j)}
+                          accessibilityRole="menuitem"
+                          accessibilityLabel={k.label}
+                          style={[styles.slashItem, on && { backgroundColor: c.hover }]}>
+                          <View style={[styles.slashIcon, { borderColor: c.border, backgroundColor: c.bg }]}>
+                            {k.icon ? <Icon name={k.icon} size={15} color="textSecondary" /> : <Text variant="control" color="textSecondary">{k.glyph}</Text>}
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text variant="row">{k.label}</Text>
+                            <Text variant="small" color="textTertiary">{k.hint}</Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
               </View>
-            ) : b.kind === 'check' ? (
-              <View style={[styles.gutter, gutter]}>
-                <Checkbox checked={done} onPress={() => toggle(i)} label={b.text || 'Tarefa'} />
-              </View>
-            ) : b.kind === 'quote' ? (
-              <View style={[styles.quote, { backgroundColor: c.textQuaternary }]} />
-            ) : null}
-            <TextInput
-              ref={(r) => {
-                inputs.current[i] = r;
-              }}
-              value={b.text}
-              onChangeText={(t) => change(i, t)}
-              onKeyPress={(e) => key(i, e)}
-              onFocus={() => setFocused(i)}
-              onBlur={() => blur(i)}
-              onSelectionChange={(e) => {
-                selection.current[i] = e.nativeEvent.selection;
-              }}
-              multiline
-              scrollEnabled={false}
-              placeholder={lines.length === 1 && i === 0 ? 'Escreve aqui… # título, - lista, [] tarefa' : undefined}
-              placeholderTextColor={c.textQuaternary}
-              accessibilityLabel={b.kind === 'check' ? 'Tarefa' : undefined}
-              style={[
-                style,
-                styles.input,
-                { color: done || b.kind === 'quote' ? c.textTertiary : c.text },
-                done && styles.done,
-                web && (webInput as TextStyle),
-              ]}
-            />
-            {embed && task && <TaskMeta task={task} onOpen={() => openTaskWhereItLives(frame, task)} />}
-          </View>
-          {hints.length > 0 && (
-            <View style={[styles.hints, { backgroundColor: c.raised, borderColor: c.border }]}>
-              <Text variant="small" color="textTertiary" style={styles.hintHead}>Ligar a uma tarefa que já existe{web ? ' · Tab escolhe a primeira' : ''}</Text>
-              {hints.map((t) => (
-                <Pressable
-                  key={t.id}
-                  onPressIn={() => link(i, t)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ligar a ${t.title}`}
-                  style={(state) => [styles.hint, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
-                  <Icon name="ellipse-outline" size={14} color="textTertiary" />
-                  <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{t.title}</Text>
-                  <Text variant="meta" color="textTertiary" numberOfLines={1}>{taskPlace(store, t)}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-          </View>
+            )}
+          </ReorderItem>
         );
       })}
       {/* Tocar por baixo do texto continua a escrever no fim. */}
@@ -306,7 +429,14 @@ const styles = StyleSheet.create({
   input: { flex: 1, padding: 0, paddingTop: 0, paddingBottom: 0, margin: 0, minWidth: 0 },
   done: { textDecorationLine: 'line-through' },
   // A tarefa no texto: uma linha com fundo, como um bloco metido na nota.
-  embed: { alignItems: 'center', marginVertical: 3, paddingVertical: 6, paddingLeft: space[2], paddingRight: space[1], borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth },
+  // Com a margem negativa, a caixa fica alinhada com as caixas das outras linhas.
+  embed: { alignItems: 'center', marginVertical: 3, marginLeft: -space[2], paddingVertical: 6, paddingLeft: space[2], paddingRight: space[1], borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth },
+  lifted: { borderRadius: radius.sm },
+  handles: { position: 'absolute', left: -52, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  handle: { width: 22, height: 24, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  slash: { position: 'absolute', top: '100%', left: 0, width: 280, marginTop: 2, padding: 4, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
+  slashItem: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 40, paddingHorizontal: space[2], borderRadius: radius.sm },
+  slashIcon: { width: 28, height: 28, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginLeft: space[3], maxWidth: '45%' },
   open: { width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   hints: { marginLeft: 26, marginTop: 2, marginBottom: space[2], padding: 4, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
