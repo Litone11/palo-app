@@ -8,14 +8,16 @@ import { isToday, when } from '@/lib/lists';
 import { haptic } from '@/lib/haptics';
 import { parseQuickAdd } from '@/lib/quickAdd';
 import { webData } from '@/lib/web';
-import { byOrder, live, useStore } from '@/lib/store';
-import { ParaCategory, recurrenceName, type ChecklistItem, type Priority, type Recurrence, type Task } from '@/lib/types';
+import { byOrder, live, noteTitle, useStore } from '@/lib/store';
+import { useTaskNotes } from '@/lib/taskNotes';
+import { ParaCategory, recurrenceName, type ChecklistItem, type Note, type Priority, type Recurrence, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { spring, timing } from '@/theme/motion';
 import { font, layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors, useDense } from '@/theme/theme';
 import { Anchored, Field, Icon, Menu, MenuItem, Sheet, Text, ToolChip, ToolIconButton, Touchable, useIsWide, type IconName } from '@/ui';
 
+import { NoteLink, openNote } from './NoteLink';
 import { WhenPicker, whenText } from './WhenPicker';
 import { useFrame } from './editing';
 
@@ -108,6 +110,7 @@ export const TaskRow = memo(function TaskRow({
   areaColor,
   stepsDone,
   stepsTotal,
+  note,
   handlers,
 }: {
   task: Task;
@@ -121,6 +124,8 @@ export const TaskRow = memo(function TaskRow({
   areaColor?: string;
   stepsDone: number;
   stepsTotal: number;
+  /** A nota onde a tarefa está metida, para a abrir dali. */
+  note?: Note;
   handlers: RowHandlers;
 }) {
   const today = isToday(task);
@@ -144,6 +149,7 @@ export const TaskRow = memo(function TaskRow({
     stepsTotal ? `${stepsDone} de ${stepsTotal} passos` : null,
     task.notes ? 'com notas' : null,
     task.recurrence ? 'repete' : null,
+    note && context !== 'note' ? `na nota ${noteTitle(note)}` : null,
   ].filter(Boolean).join(', ');
 
   // O fio fica por fora; por dentro, o fundo do hover e da seleção é arredondado
@@ -182,6 +188,7 @@ export const TaskRow = memo(function TaskRow({
               <Text variant="meta" color="textTertiary" style={tabular}>{stepsDone}/{stepsTotal}</Text>
             )}
             {task.recurrence && <Icon name="repeat-outline" size={13} color="textTertiary" />}
+            {note && context !== 'note' ? <NoteLink note={note} /> : null}
             {areaColor ? <View style={[styles.areaDot, { backgroundColor: areaColor }]} /> : null}
             {folder ? <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1, marginLeft: areaColor ? -3 : 0 }}>{folder}</Text> : null}
             {showWhen && (
@@ -523,6 +530,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
   const headings = folder ? store.headings.filter((h) => h.folder_id === folder.id).sort((a, b) => a.sort_order - b.sort_order) : [];
   const heading = headings.find((h) => h.id === task.heading_id);
   const steps = store.checklist_items.filter((s) => s.task_id === task.id).sort((a, b) => a.sort_order - b.sort_order);
+  const note = useTaskNotes()(task);
   // O visto da tarefa e o espaço até ao título: as notas e os passos alinham com o título.
   const check = inline ? 16 : 18;
   const indent = check + 11;
@@ -685,6 +693,16 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
         <Anchored width={260} trigger={(open) => <ToolChip icon="folder-outline" label={folderLabel} active={!!folder} onPress={open} />}>
           {folderMenu}
         </Anchored>
+        {note ? (
+          <ToolChip
+            icon="document-text-outline"
+            label={noteTitle(note)}
+            onPress={() => {
+              onClose();
+              openNote(note);
+            }}
+          />
+        ) : null}
         <View style={{ flex: 1 }} />
         <Anchored width={164} trigger={(open) => <ToolIconButton icon="ellipsis-horizontal" label="Mais opções" onPress={open} />}>
           {(close) => <PriorityMenu value={task.priority} onPick={(p) => { update({ priority: p }); close(); }} />}

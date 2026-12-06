@@ -7,8 +7,9 @@ import { areaOf } from '@/lib/folders';
 import { haptic } from '@/lib/haptics';
 import { useStore } from '@/lib/store';
 import { useTaskActions } from '@/lib/taskActions';
+import { useTaskNotes } from '@/lib/taskNotes';
 import { webData } from '@/lib/web';
-import type { Task } from '@/lib/types';
+import type { Note, Task } from '@/lib/types';
 import { spring, timing } from '@/theme/motion';
 import { elevation, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
@@ -417,6 +418,7 @@ export function TaskSection({
     if (!areaColors.has(folderId)) areaColors.set(folderId, areaOf(folderId, store.folders)?.color_hex || undefined);
     return areaColors.get(folderId);
   };
+  const noteOf = useTaskNotes();
   const steps = new Map<string, { done: number; total: number }>();
   for (const item of store.checklist_items) {
     const n = steps.get(item.task_id) ?? { done: 0, total: 0 };
@@ -452,6 +454,7 @@ export function TaskSection({
           areaColor={areaColor(t.folder_id)}
           stepsDone={steps.get(t.id)?.done ?? 0}
           stepsTotal={steps.get(t.id)?.total ?? 0}
+          note={noteOf(t)}
           handlers={handlers}
         />
       ))}
@@ -515,15 +518,16 @@ type ItemProps = {
   areaColor?: string;
   stepsDone: number;
   stepsTotal: number;
+  note?: Note;
   handlers: SectionHandlers;
 };
 
 /** Uma linha da lista com os seus gestos. Só se redesenha quando muda alguma destas props. */
 const TaskItem = memo(function TaskItem(props: ItemProps) {
-  const { task, context, wide, selected, editing, folderName, areaColor, stepsDone, stepsTotal, handlers } = props;
+  const { task, context, wide, selected, editing, folderName, areaColor, stepsDone, stepsTotal, note, handlers } = props;
   return (
     <GestureRow {...props}>
-      <TaskRow task={task} context={context} wide={wide} selected={selected} editing={editing} folderName={folderName} areaColor={areaColor} stepsDone={stepsDone} stepsTotal={stepsTotal} handlers={handlers} />
+      <TaskRow task={task} context={context} wide={wide} selected={selected} editing={editing} folderName={folderName} areaColor={areaColor} stepsDone={stepsDone} stepsTotal={stepsTotal} note={note} handlers={handlers} />
     </GestureRow>
   );
 });

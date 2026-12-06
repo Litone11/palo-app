@@ -6,10 +6,12 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 import { addDays, isWeekend, sameDay, startOfDay } from '@/lib/dates';
 import { haptic } from '@/lib/haptics';
 import { useStore } from '@/lib/store';
+import { useTaskNotes } from '@/lib/taskNotes';
 import { webData } from '@/lib/web';
 import { elevation, radius, tabular, withAlpha } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Icon, Text } from '@/ui';
+import { NoteLink } from '@/components/NoteLink';
 
 import { EventChip, RESIZE_EDGE, Ring, useEntryGesture } from './Chip';
 import { measure, rectNow, useCalendar, type Rect, type Target } from './context';
@@ -483,6 +485,7 @@ function TimedBlock({ entry, slot, wide }: { entry: Entry; slot: { col: number; 
   const area = entry.color;
   const soft = open ? 'onAccent' : area ? 'textSecondary' : 'eventTime';
   const folder = entry.task.folder_id;
+  const note = useTaskNotes()(entry.task);
   const title = (
     <Text variant="control" color={fg} numberOfLines={tall ? Math.max(1, Math.floor((box.height - 25) / 15)) : 1} style={[styles.blockTitle, entry.done && styles.done]}>
       {entry.title || 'Nova tarefa'}
@@ -522,7 +525,10 @@ function TimedBlock({ entry, slot, wide }: { entry: Entry; slot: { col: number; 
               <View style={{ paddingTop: 1 }}><Ring entry={entry} light={open} /></View>
               {title}
             </View>
-            <Text variant="small" color={soft} numberOfLines={1} style={[styles.blockRange, tabular]}>{range(entry.minutes!, span)}</Text>
+            <View style={styles.blockFoot}>
+              <Text variant="small" color={soft} numberOfLines={1} style={[styles.blockRange, tabular, { flexShrink: 0, paddingLeft: 0 }]}>{range(entry.minutes!, span)}</Text>
+              {note && <NoteLink note={note} color={soft} />}
+            </View>
           </>
         ) : (
           <>
@@ -607,6 +613,7 @@ const styles = StyleSheet.create({
   blockRange: { fontSize: 10, lineHeight: 12, paddingLeft: 20 },
   handle: { position: 'absolute', left: 0, right: 0, bottom: 0, height: RESIZE_EDGE },
   blockFolder: { fontWeight: '400' },
+  blockFoot: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0, paddingLeft: 20 },
   blockTime: { fontSize: 10, lineHeight: 12, marginLeft: 'auto', flexShrink: 0 },
   done: { textDecorationLine: 'line-through' },
   now: { position: 'absolute', left: -4, right: 0, height: 8, marginTop: -4, flexDirection: 'row', alignItems: 'center', zIndex: 6 },

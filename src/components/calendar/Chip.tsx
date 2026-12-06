@@ -4,10 +4,12 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import { haptic } from '@/lib/haptics';
 import { useStore } from '@/lib/store';
+import { useTaskNotes } from '@/lib/taskNotes';
 import { recurrenceName } from '@/lib/types';
 import { radius, tabular, withAlpha } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Icon, Text } from '@/ui';
+import { NoteLink } from '@/components/NoteLink';
 
 import { measure, rectNow, useCalendar, type Rect } from './context';
 import { clock, DEFAULT_SPAN, type Entry } from './model';
@@ -130,6 +132,7 @@ export function EventChip({ entry, compact }: { entry: Entry; compact?: boolean 
   const timed = entry.minutes !== undefined;
   const task = entry.task;
   const folder = task.folder_id ? folders.find((f) => f.id === task.folder_id && !f.deleted_at) : undefined;
+  const note = useTaskNotes()(task);
   const title = open ? 'onAccent' : entry.done ? 'doneText' : 'text';
   const soft = open ? 'onAccent' : 'textTertiary';
   const faint = open ? 'onAccent' : 'textQuaternary';
@@ -153,6 +156,7 @@ export function EventChip({ entry, compact }: { entry: Entry; compact?: boolean 
         ) : task.when_bucket === 'evening' ? (
           <Text key="evening" variant="small" color={faint} style={styles.meta}>Esta noite</Text>
         ) : null,
+        note && <NoteLink key="note" note={note} color={soft} />,
       ].filter(Boolean);
   return (
     <GestureDetector gesture={pan}>
