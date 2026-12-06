@@ -24,14 +24,17 @@ type Hover = { pressed: boolean; hovered?: boolean };
 
 /** Os blocos que o "/" insere, com as palavras por onde se procuram. */
 type Kind = Block['kind'];
-const kinds: { kind: Kind; label: string; hint: string; icon?: IconName; glyph?: string; words: string }[] = [
+/** Além dos blocos do markdown, meter aqui uma tarefa que já existe. */
+type Pick = Kind | 'existing';
+const kinds: { kind: Pick; label: string; hint: string; icon?: IconName; glyph?: string; words: string }[] = [
   { kind: 'p', label: 'Texto', hint: 'Um parágrafo simples', icon: 'text-outline', words: 'texto paragrafo text' },
   { kind: 'h1', label: 'Título 1', hint: 'Título grande', glyph: 'H1', words: 'titulo 1 h1 heading' },
   { kind: 'h2', label: 'Título 2', hint: 'Título médio', glyph: 'H2', words: 'titulo 2 h2 heading' },
   { kind: 'h3', label: 'Título 3', hint: 'Título pequeno', glyph: 'H3', words: 'titulo 3 h3 heading' },
   { kind: 'bullet', label: 'Lista', hint: 'Pontos', icon: 'list-outline', words: 'lista pontos bullet' },
   { kind: 'number', label: 'Lista numerada', hint: '1, 2, 3', glyph: '1.', words: 'lista numerada numeros number' },
-  { kind: 'check', label: 'Tarefa', hint: 'Uma tarefa da app, aqui no texto', icon: 'checkbox-outline', words: 'tarefa task todo caixa visto' },
+  { kind: 'check', label: 'Tarefa', hint: 'Uma tarefa nova, aqui no texto', icon: 'checkbox-outline', words: 'tarefa task todo caixa visto nova' },
+  { kind: 'existing', label: 'Tarefa existente', hint: 'Procurar uma tarefa da app e metê-la aqui', icon: 'link-outline', words: 'tarefa existente ligar procurar task link existing' },
   { kind: 'quote', label: 'Citação', hint: 'Um bloco à parte', icon: 'chatbox-outline', words: 'citacao quote' },
 ];
 /** A linha é "/qualquer": abre o menu dos blocos. */
@@ -84,6 +87,9 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
   const [slashIdx, setSlashIdx] = useState(0);
   // Esc fecha o menu do "/" para aquela linha, até o texto mudar.
   const [slashOff, setSlashOff] = useState<string | null>(null);
+  // A linha onde se está a procurar uma tarefa que já existe, e a escolhida.
+  const [picking, setPicking] = useState<number | null>(null);
+  const [hintIdx, setHintIdx] = useState(0);
 
   useImperativeHandle(ref, () => ({ focusStart: () => focusAt(inputs.current[0], 0) }));
 
@@ -123,11 +129,22 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
   const suggest = (i: number): Task[] => {
     const b = blocks[i];
     const q = fold(b?.text ?? '').trim();
-    if (b?.kind !== 'check' || b.taskId || q.length < 2) return [];
-    return store.tasks.filter((t) => !t.deleted_at && !t.is_completed && !inBody.has(t.id) && fold(t.title).includes(q)).slice(0, 4);
+    const pick = picking === i;
+    if (b?.kind !== 'check' || b.taskId || (!pick && q.length < 2)) return [];
+    const words = q.split(/\s+/).filter(Boolean);
+    const open = store.tasks.filter((t) => !t.deleted_at && !t.is_completed && !inBody.has(t.id));
+    const hits = open.filter((t) => {
+      const title = fold(t.title);
+      return words.every((w) => title.includes(w));
+    });
+    // A procurar: as que começam pelo que se escreveu primeiro, depois as mais recentes.
+    if (pick) hits.sort((a, b) => Number(fold(b.title).startsWith(q)) - Number(fold(a.title).startsWith(q)) || b.updated_at.localeCompare(a.updated_at));
+    return hits.slice(0, pick ? 7 : 4);
   };
   const link = (i: number, t: Task) => {
     skipBlur.current = true;
+    setPicking(null);
+    setHintIdx(0);
     commit(replace(i, serialize({ ...blocks[i], text: t.title, checked: t.is_completed, taskId: t.id })), { i, at: t.title.length });
   };
 
@@ -139,8 +156,11 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
     const options = kindsFor(q);
     return options.length ? options : null;
   };
-  const turnInto = (i: number, kind: Kind) => {
+  const turnInto = (i: number, pick: Pick) => {
     setSlashIdx(0);
+    setHintIdx(0);
+    setPicking(pick === 'existing' ? i : null);
+    const kind: Kind = pick === 'existing' ? 'check' : pick;
     commit(replace(i, serialize({ ...blocks[i], kind, text: '', checked: false, taskId: null, n: 1 })), { i, at: 0 });
   };
   /** O + à esquerda: um bloco novo por baixo, já com o menu aberto. */
@@ -159,6 +179,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
 
   const change = (i: number, text: string) => {
     const b = blocks[i];
+    if (picking === i) setHintIdx(0);
     if (!text.includes('\n')) {
       // Reler a linha é o que transforma "# " num título ou "[] " numa caixa.
       const next = parseLine(serialize({ ...b, text }));
@@ -210,6 +231,32 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
         return;
       }
     }
+    if (picking === i) {
+      const hints = suggest(i);
+      const n = hints.length;
+      if (n && (k === 'ArrowDown' || k === 'ArrowUp')) {
+        e.preventDefault();
+        setHintIdx((x) => (Math.min(x, n - 1) + (k === 'ArrowDown' ? 1 : n - 1)) % n);
+        return;
+      }
+      if (k === 'Enter' || (n && k === 'Tab')) {
+        e.preventDefault();
+        if (n) link(i, hints[Math.min(hintIdx, n - 1)]);
+        return;
+      }
+      if (k === 'Escape') {
+        e.preventDefault();
+        setPicking(null);
+        return;
+      }
+      // Sem nada escrito, apagar desfaz a procura e volta a ser texto.
+      if (k === 'Backspace' && !b.text) {
+        e.preventDefault();
+        setPicking(null);
+        commit(replace(i, ''), { i, at: 0 });
+        return;
+      }
+    }
     if (k === 'Backspace' && at.start === 0 && at.end === 0) {
       if (b.kind !== 'p') {
         commit(replace(i, b.text), { i, at: 0 });
@@ -239,6 +286,12 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
       return;
     }
     const b = blocks[i];
+    // A procurar e sem escolher nada: a linha fica como estava, sem tarefa nova.
+    if (picking === i) {
+      setPicking(null);
+      if (!b?.text.trim()) commit(replace(i, ''));
+      return;
+    }
     if (b?.kind === 'check' && !b.taskId && b.text.trim()) commit(replace(i, serialize({ ...b, taskId: createTask(b) })));
   };
 
@@ -272,7 +325,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
           <ReorderItem
             key={i}
             slot={s}
-            style={slash || hints.length ? { zIndex: 20 } : undefined}
+            style={slash || hints.length || picking === i ? { zIndex: 20 } : undefined}
             lifted={[styles.lifted, { backgroundColor: c.bg, ...elevation(2, c) }]}>
             {(grip) => (
               <View onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover((h) => (h === i ? null : h))}>
@@ -309,7 +362,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
                   }}
                   multiline
                   scrollEnabled={false}
-                  placeholder={lines.length === 1 && i === 0 ? 'Escreve, ou "/" para escolher um bloco' : focused === i && !b.text && b.kind === 'p' ? '"/" para blocos' : undefined}
+                  placeholder={picking === i ? 'Procurar uma tarefa…' : lines.length === 1 && i === 0 ? 'Escreve, ou "/" para escolher um bloco' : focused === i && !b.text && b.kind === 'p' ? '"/" para blocos' : undefined}
                   placeholderTextColor={c.textQuaternary}
                   accessibilityLabel={b.kind === 'check' ? 'Tarefa' : undefined}
                   style={[
@@ -322,16 +375,24 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
                 />
                 {embed && task && <TaskMeta task={task} onOpen={() => openTaskWhereItLives(frame, task)} />}
               </View>
+              {picking === i && focused === i && hints.length === 0 && (
+                <View style={[styles.hints, { backgroundColor: c.raised, borderColor: c.border }]}>
+                  <Text variant="small" color="textTertiary" style={styles.hintHead}>Nenhuma tarefa por fazer tem isto</Text>
+                </View>
+              )}
               {hints.length > 0 && (
                 <View style={[styles.hints, { backgroundColor: c.raised, borderColor: c.border }]}>
-                  <Text variant="small" color="textTertiary" style={styles.hintHead}>Ligar a uma tarefa que já existe{web ? ' · Tab escolhe a primeira' : ''}</Text>
-                  {hints.map((t) => (
+                  <Text variant="small" color="textTertiary" style={styles.hintHead}>
+                    {picking === i ? `Meter aqui uma tarefa que já existe${web ? ' · ↑↓ e Enter' : ''}` : `Ligar a uma tarefa que já existe${web ? ' · Tab escolhe a primeira' : ''}`}
+                  </Text>
+                  {hints.map((t, j) => (
                     <Pressable
                       key={t.id}
                       onPressIn={() => link(i, t)}
+                      onHoverIn={() => picking === i && setHintIdx(j)}
                       accessibilityRole="button"
                       accessibilityLabel={`Ligar a ${t.title}`}
-                      style={(state) => [styles.hint, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
+                      style={(state) => [styles.hint, ((state as Hover).hovered || state.pressed || (picking === i && j === Math.min(hintIdx, hints.length - 1))) && { backgroundColor: c.hover }]}>
                       <Icon name="ellipse-outline" size={14} color="textTertiary" />
                       <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{t.title}</Text>
                       <Text variant="meta" color="textTertiary" numberOfLines={1}>{taskPlace(store, t)}</Text>
