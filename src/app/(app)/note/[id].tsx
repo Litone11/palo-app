@@ -4,19 +4,17 @@ import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponde
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NoteBody, type NoteBodyHandle } from '@/components/NoteBody';
-import { TaskSection } from '@/components/TaskList';
-import { QuickAdd } from '@/components/tasks';
 import { areaOf, folderIcon } from '@/lib/folders';
 import { relativeAge } from '@/lib/dates';
 import { byListOrder } from '@/lib/lists';
-import { linkedTaskIds } from '@/lib/markdown';
+import { linkedTaskIds, serialize } from '@/lib/markdown';
 import { rememberRecent } from '@/lib/recent';
 import { byOrder, live, useStore } from '@/lib/store';
 import { ParaCategory, type Note } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { layout, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Anchored, Empty, Field, Icon, IconButton, Menu, MenuItem, Page, SectionHeader, Text, useIsWide } from '@/ui';
+import { Anchored, Empty, Field, Icon, IconButton, Menu, MenuItem, Page, Text, useIsWide } from '@/ui';
 
 type Hover = { pressed: boolean; hovered?: boolean };
 
@@ -52,14 +50,23 @@ function NoteEditor({ note }: { note: Note }) {
 
   const body = useRef<NoteBodyHandle>(null);
   const update = (patch: Partial<Note>) => store.updateNote(note.id, patch);
-  // As tarefas escritas no texto já aparecem lá; em baixo ficam as outras.
+  // As tarefas da nota vivem no texto. As que ficaram ligadas à nota de antes
+  // (a secção "Tarefas" que havia por baixo) passam para o fim do texto.
   const inBody = new Set(linkedTaskIds(note.body));
-  const noteTasks = store.tasks.filter((t) => t.note_id === note.id && !t.deleted_at && !inBody.has(t.id)).sort(byListOrder);
+  const strays = store.tasks.filter((t) => t.note_id === note.id && !t.deleted_at && !inBody.has(t.id)).sort(byListOrder);
+  const strayKey = strays.map((t) => t.id).join();
+  useEffect(() => {
+    if (!strays.length) return;
+    const lines = strays.map((t) => serialize({ kind: 'check', text: t.title || 'Nova tarefa', checked: t.is_completed, n: 0, taskId: t.id }));
+    const body = note.body.trimEnd();
+    store.updateNote(note.id, { body: body ? `${body}\n${lines.join('\n')}` : lines.join('\n') });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note.id, strayKey]);
   const folders = live(store.folders).filter((f) => f.category !== ParaCategory.Archive).sort(byOrder);
   const folder = folders.find((f) => f.id === note.folder_id);
   const inset = wide ? layout.pageInsetWide : layout.pageInsetPhone;
   const dot = areaOf(folder?.id, store.folders)?.color_hex || c.textQuaternary;
-  const allTasks = store.tasks.filter((t) => t.note_id === note.id && !t.deleted_at);
+  const allTasks = store.tasks.filter((t) => inBody.has(t.id) && !t.deleted_at);
   const open = allTasks.filter((t) => !t.is_completed).length;
   const back = () => (router.canGoBack() ? router.back() : router.navigate('/notes'));
 
@@ -146,11 +153,6 @@ function NoteEditor({ note }: { note: Note }) {
         <View style={[styles.rule, { backgroundColor: c.separator }]} />
 
         <NoteBody ref={body} note={note} />
-
-        <SectionHeader title="Tarefas" />
-        <TaskSection tasks={noteTasks} context="note">
-          <QuickAdd defaults={{ note_id: note.id, folder_id: note.folder_id }} />
-        </TaskSection>
       </View>
 
     </ScrollView>

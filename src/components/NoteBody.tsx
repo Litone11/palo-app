@@ -1,17 +1,23 @@
-import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View, type TextInputInstance, type TextInputKeyPressEvent, type TextStyle } from 'react-native';
 
 import { Checkbox } from '@/components/tasks';
-import { continuation, isList, parseLine, serialize, type Block } from '@/lib/markdown';
+import { formatDue } from '@/lib/dates';
+import { continuation, isList, linkedTaskIds, parseLine, serialize, type Block } from '@/lib/markdown';
 import { useStore } from '@/lib/store';
-import type { Note } from '@/lib/types';
-import { space, tabular, type TypeScale } from '@/theme/tokens';
+import type { Note, Task } from '@/lib/types';
+import { radius, space, tabular, type TypeScale } from '@/theme/tokens';
 import { useColors, useType } from '@/theme/theme';
-import { Text } from '@/ui';
+import { Icon, Text } from '@/ui';
+
+import { openTaskWhereItLives, taskPlace } from './Search';
+import { useFrame } from './editing';
 
 export type NoteBodyHandle = { focusStart: () => void };
 
 const web = Platform.OS === 'web';
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+type Hover = { pressed: boolean; hovered?: boolean };
 
 /** Põe o cursor numa linha, numa posição. */
 function focusAt(input: TextInputInstance | null | undefined, at: number) {
@@ -31,8 +37,11 @@ const variantOf = (b: Block, type: TypeScale): TextStyle =>
  * início de uma linha transforma-a; Enter continua a lista; apagar no início
  * desfaz a transformação e depois junta à linha de cima.
  *
- * Uma caixa de visto com texto passa a ser uma tarefa da nota quando se sai da
- * linha: o visto e o título ficam ligados à tarefa nos dois sentidos.
+ * Uma caixa de visto é uma tarefa normal da app, metida no texto: com texto,
+ * passa a ser uma tarefa nova quando se sai da linha (na pasta da nota), ou
+ * liga-se a uma que já existe escolhendo-a das sugestões. O visto e o título
+ * ficam ligados à tarefa nos dois sentidos, e a linha mostra quando e onde
+ * ela vive, com um botão para a abrir lá.
  */
 export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> }) {
   const c = useColors();
@@ -43,6 +52,11 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
   const inputs = useRef<(TextInputInstance | null)[]>([]);
   const selection = useRef<{ start: number; end: number }[]>([]);
   const pending = useRef<{ i: number; at: number } | null>(null);
+  const frame = useFrame();
+  const [focused, setFocused] = useState<number | null>(null);
+  // Escolher uma sugestão tira o foco da linha: aí não se cria outra tarefa.
+  const skipBlur = useRef(false);
+  const inBody = new Set(linkedTaskIds(note.body));
 
   useImperativeHandle(ref, () => ({ focusStart: () => focusAt(inputs.current[0], 0) }));
 
@@ -70,6 +84,18 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
     }).id;
   const rename = (before: Block, after: Block) => {
     if (after.taskId && after.text.trim() && after.text !== before.text) store.updateTask(after.taskId, { title: after.text.trim() });
+  };
+
+  /** As tarefas que já existem e batem com o que se escreve numa caixa ainda sem tarefa. */
+  const suggest = (i: number): Task[] => {
+    const b = blocks[i];
+    const q = fold(b?.text ?? '').trim();
+    if (b?.kind !== 'check' || b.taskId || q.length < 2) return [];
+    return store.tasks.filter((t) => !t.deleted_at && !t.is_completed && !inBody.has(t.id) && fold(t.title).includes(q)).slice(0, 4);
+  };
+  const link = (i: number, t: Task) => {
+    skipBlur.current = true;
+    commit(replace(i, serialize({ ...blocks[i], text: t.title, checked: t.is_completed, taskId: t.id })), { i, at: t.title.length });
   };
 
   const caret = (i: number) => {
@@ -124,6 +150,9 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
         commit([...lines.slice(0, i - 1), serialize(merged), ...lines.slice(i + 1)], { i: i - 1, at: prev.text.length });
       } else return;
       e.preventDefault();
+    } else if (k === 'Tab' && suggest(i).length) {
+      e.preventDefault();
+      link(i, suggest(i)[0]);
     } else if (web && k === 'ArrowUp' && at.start === 0 && i > 0) {
       e.preventDefault();
       focusAt(inputs.current[i - 1], blocks[i - 1].text.length);
@@ -134,6 +163,11 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
   };
 
   const blur = (i: number) => {
+    setFocused((f) => (f === i ? null : f));
+    if (skipBlur.current) {
+      skipBlur.current = false;
+      return;
+    }
     const b = blocks[i];
     if (b?.kind === 'check' && !b.taskId && b.text.trim()) commit(replace(i, serialize({ ...b, taskId: createTask(b) })));
   };
@@ -158,8 +192,11 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
         const done = b.kind === 'check' && (task ? task.is_completed : b.checked);
         const style = variantOf(b, type);
         const gutter = { height: style.lineHeight };
+        const embed = b.kind === 'check' && !!task;
+        const hints = focused === i ? suggest(i) : [];
         return (
-          <View key={i} style={[styles.line, b.kind[0] === 'h' && i > 0 && blocks[i - 1].text !== '' && styles.heading]}>
+          <View key={i}>
+          <View style={[styles.line, b.kind[0] === 'h' && i > 0 && blocks[i - 1].text !== '' && styles.heading, embed && [styles.embed, { backgroundColor: c.well, borderColor: c.border }]]}>
             {b.kind === 'bullet' ? (
               <View style={[styles.gutter, gutter]}>
                 <View style={[styles.dot, { backgroundColor: c.textTertiary }]} />
@@ -170,7 +207,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
               </View>
             ) : b.kind === 'check' ? (
               <View style={[styles.gutter, gutter]}>
-                <Checkbox checked={done} onPress={() => toggle(i)} label={b.text || 'Tarefa da nota'} />
+                <Checkbox checked={done} onPress={() => toggle(i)} label={b.text || 'Tarefa'} />
               </View>
             ) : b.kind === 'quote' ? (
               <View style={[styles.quote, { backgroundColor: c.textQuaternary }]} />
@@ -182,6 +219,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
               value={b.text}
               onChangeText={(t) => change(i, t)}
               onKeyPress={(e) => key(i, e)}
+              onFocus={() => setFocused(i)}
               onBlur={() => blur(i)}
               onSelectionChange={(e) => {
                 selection.current[i] = e.nativeEvent.selection;
@@ -190,7 +228,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
               scrollEnabled={false}
               placeholder={lines.length === 1 && i === 0 ? 'Escreve aqui… # título, - lista, [] tarefa' : undefined}
               placeholderTextColor={c.textQuaternary}
-              accessibilityLabel={b.kind === 'check' ? 'Tarefa da nota' : undefined}
+              accessibilityLabel={b.kind === 'check' ? 'Tarefa' : undefined}
               style={[
                 style,
                 styles.input,
@@ -199,6 +237,25 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
                 web && (webInput as TextStyle),
               ]}
             />
+            {embed && task && <TaskMeta task={task} onOpen={() => openTaskWhereItLives(frame, task)} />}
+          </View>
+          {hints.length > 0 && (
+            <View style={[styles.hints, { backgroundColor: c.raised, borderColor: c.border }]}>
+              <Text variant="small" color="textTertiary" style={styles.hintHead}>Ligar a uma tarefa que já existe{web ? ' · Tab escolhe a primeira' : ''}</Text>
+              {hints.map((t) => (
+                <Pressable
+                  key={t.id}
+                  onPressIn={() => link(i, t)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ligar a ${t.title}`}
+                  style={(state) => [styles.hint, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
+                  <Icon name="ellipse-outline" size={14} color="textTertiary" />
+                  <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{t.title}</Text>
+                  <Text variant="meta" color="textTertiary" numberOfLines={1}>{taskPlace(store, t)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
           </View>
         );
       })}
@@ -208,6 +265,28 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
         onPress={() => focusAt(inputs.current[blocks.length - 1], blocks[blocks.length - 1].text.length)}
         style={{ minHeight: 160 }}
       />
+    </View>
+  );
+}
+
+/** À direita de uma tarefa no texto: quando, onde vive, e abrir. */
+function TaskMeta({ task, onOpen }: { task: Task; onOpen: () => void }) {
+  const store = useStore();
+  const c = useColors();
+  const overdue = !!task.when_date && !task.is_completed && new Date(task.when_date) < new Date(new Date().toDateString());
+  return (
+    <View style={styles.meta}>
+      {task.when_date && !task.is_completed ? (
+        <Text variant="meta" style={[tabular, { color: overdue ? c.danger : c.textTertiary }]}>{formatDue(task.when_date, task.has_when_time)}</Text>
+      ) : null}
+      <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1 }}>{taskPlace(store, task)}</Text>
+      <Pressable
+        onPress={onOpen}
+        accessibilityRole="button"
+        accessibilityLabel="Abrir a tarefa"
+        style={(state) => [styles.open, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
+        <Icon name="arrow-forward" size={13} color="textTertiary" />
+      </Pressable>
     </View>
   );
 }
@@ -222,4 +301,11 @@ const styles = StyleSheet.create({
   quote: { width: 3, alignSelf: 'stretch', borderRadius: 2, marginRight: space[3] },
   input: { flex: 1, padding: 0, paddingTop: 0, paddingBottom: 0, margin: 0, minWidth: 0 },
   done: { textDecorationLine: 'line-through' },
+  // A tarefa no texto: uma linha com fundo, como um bloco metido na nota.
+  embed: { alignItems: 'center', marginVertical: 3, paddingVertical: 6, paddingLeft: space[2], paddingRight: space[1], borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginLeft: space[3], maxWidth: '45%' },
+  open: { width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  hints: { marginLeft: 26, marginTop: 2, marginBottom: space[2], padding: 4, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
+  hintHead: { paddingHorizontal: space[2], paddingTop: 4, paddingBottom: 2 },
+  hint: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 32, paddingHorizontal: space[2], borderRadius: radius.sm },
 });

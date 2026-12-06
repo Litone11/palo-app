@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-nat
 
 import { relativeAge } from '@/lib/dates';
 import { areaOf } from '@/lib/folders';
+import { linkedTaskIds } from '@/lib/markdown';
 import { byOrder, live, noteExcerpt, noteTitle, useStore } from '@/lib/store';
 import { type Folder, type Note } from '@/lib/types';
 import { layout, radius, space, tabular } from '@/theme/tokens';
@@ -32,7 +33,10 @@ export default function Notes() {
   const q = fold(query.trim());
   const found = q ? all.filter((n) => fold(n.title).includes(q) || fold(n.body).includes(q)) : [];
   const create = () => router.navigate(`/note/${addNote().id}`);
-  const openCount = (n: Note) => tasks.filter((t) => t.note_id === n.id && !t.deleted_at && !t.is_completed).length;
+  const openCount = (n: Note) => {
+    const ids = new Set(linkedTaskIds(n.body));
+    return tasks.filter((t) => ids.has(t.id) && !t.deleted_at && !t.is_completed).length;
+  };
 
   // As pastas pela ordem da sidebar; só as que têm notas. As soltas no fim.
   const groups: { folder: Folder | null; notes: Note[] }[] = live(folders)

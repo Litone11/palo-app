@@ -171,6 +171,14 @@ function search(data: Data, query: string, includeDone: boolean): Hit[] {
 
 const hitKey = (h: Hit) => (h.kind === 'task' ? h.task.id : h.kind === 'folder' ? h.folder.id : h.note.id);
 
+/** Vai para a lista ou o projeto onde a tarefa vive e abre-a lá. */
+export function openTaskWhereItLives(frame: ReturnType<typeof useFrame>, t: Task) {
+  const list = (['today', 'upcoming', 'inbox', 'logbook'] as SystemList[]).find((l) => inList(t, l));
+  router.navigate((t.folder_id ? `/folder/${t.folder_id}` : listPath[list ?? 'inbox']) as never);
+  frame.select([t.id]);
+  setTimeout(() => frame.open(t.id), 50);
+}
+
 // ── As linhas que se escolhem com ↑↓ ────────────────────────────────────────
 
 type Row =
@@ -255,12 +263,7 @@ export function SearchPalette() {
   const chosen = flat[current];
   const chosenHit = chosen?.type === 'hit' ? chosen.hit : null;
 
-  const goToTask = (t: Task) => {
-    const list = (['today', 'upcoming', 'inbox', 'logbook'] as SystemList[]).find((l) => inList(t, l));
-    router.navigate((t.folder_id ? `/folder/${t.folder_id}` : listPath[list ?? 'inbox']) as never);
-    frame.select([t.id]);
-    setTimeout(() => frame.open(t.id), 50);
-  };
+  const goToTask = (t: Task) => openTaskWhereItLives(frame, t);
 
   const pick = (row: Row | undefined) => {
     if (!row) return;
@@ -423,7 +426,7 @@ const rowKey = (row: Row) =>
   row.type === 'hit' ? hitKey(row.hit) : row.type === 'more' ? `more:${row.kind}` : row.type === 'go' ? `go:${row.href}` : row.type === 'new' ? `new:${row.make}` : 'create';
 
 /** Onde está uma tarefa: projeto · área, ou a lista. */
-function taskPlace(data: Data, t: Task) {
+export function taskPlace(data: Data, t: Task) {
   const folder = data.folders.find((f) => f.id === t.folder_id);
   if (folder) {
     const area = areaOf(folder.id, data.folders);
