@@ -119,6 +119,32 @@ export function Popover({
     document.addEventListener('mousedown', onDown, true);
     return () => document.removeEventListener('mousedown', onDown, true);
   }, [shown, onDoubleOutside]);
+  // Clique direito com o popover aberto: o fundo dele apanhava-o e saía o
+  // menu do browser. Fecha-se este e o clique vai para o que está por baixo,
+  // que abre o seu menu (se tiver um).
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !shown) return;
+    const onContext = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (!target || !backdrop.current?.parentElement?.contains(target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (target !== backdrop.current) return;
+      const { clientX: x, clientY: y } = e;
+      instant.current = true;
+      closeRef.current();
+      setTimeout(() => {
+        const under = document.elementsFromPoint(x, y).find((el) => !el.closest('[aria-modal]'));
+        under?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 }));
+      }, 20);
+    };
+    document.addEventListener('contextmenu', onContext, true);
+    return () => document.removeEventListener('contextmenu', onContext, true);
+  }, [shown]);
   // Fica com a última posição enquanto a saída anima.
   if (anchor && anchor !== shown) setShown(anchor);
 
