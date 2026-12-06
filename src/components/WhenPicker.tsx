@@ -8,7 +8,7 @@ import { when } from '@/lib/lists';
 import type { Task } from '@/lib/types';
 import { radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Anchored, Icon, IconButton, Menu, MenuItem, Pill, Separator, Text, type IconName } from '@/ui';
+import { Anchored, Icon, IconButton, Menu, MenuItem, Pill, Separator, Text, ToolChip, type IconName } from '@/ui';
 
 type When = Pick<Task, 'when_date' | 'has_when_time' | 'when_bucket' | 'duration'>;
 
@@ -35,7 +35,7 @@ export function WhenButton({ task, onChange }: { task: When; onChange: (patch: P
   const label = whenText(task);
   const icon: IconName = task.when_bucket === 'evening' ? 'moon-outline' : task.has_when_time ? 'time-outline' : 'calendar-outline';
   return (
-    <Anchored width={300} trigger={(open) => <Pill icon={icon} label={label ?? 'Quando'} active={!!label} onPress={open} />}>
+    <Anchored width={300} trigger={(open) => <ToolChip icon={icon} label={label ?? 'Quando'} active={!!label} onPress={open} />}>
       {(close) => <WhenPicker value={task} onChange={onChange} onClose={close} />}
     </Anchored>
   );

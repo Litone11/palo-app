@@ -1,4 +1,4 @@
-export { Button, Empty, Field, IconButton, Menu, MenuItem, Pill, Row, Segmented, Separator, Spacer } from './controls';
+export { Button, Empty, Field, IconButton, Menu, MenuItem, Pill, Row, Segmented, Separator, Spacer, ToolChip, ToolIconButton } from './controls';
 export { useAppFonts } from './fonts';
 export { Icon, type IconName } from './Icon';
 export { Wordmark } from './Logo';

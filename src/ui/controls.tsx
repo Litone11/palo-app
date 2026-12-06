@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View, type GestureResponderEvent, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 
 import { radius, space, type TypeStyle } from '@/theme/tokens';
@@ -86,7 +86,7 @@ export function Button({
  * Um campo de texto. O "bare" não tem caixa nenhuma: é o que se usa para
  * editar no sítio (títulos, notas), onde uma caixa denunciava um formulário.
  */
-export function Field({ bare, variant = 'row', style, ...props }: TextInputProps & { bare?: boolean; variant?: TypeStyle }) {
+export function Field({ bare, variant = 'row', style, ...props }: TextInputProps & { bare?: boolean; variant?: TypeStyle; ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const c = useColors();
   const type = useType();
   return (
@@ -115,6 +115,65 @@ export function Pill({ icon, label, onPress, active, color = 'textSecondary' }: 
       {icon && <Icon name={icon} size={14} color={active ? 'accentText' : color} />}
       {label ? <Text variant="meta" color={active ? 'accentText' : color} style={!active && { color: c[color] }}>{label}</Text> : null}
     </Touchable>
+  );
+}
+
+type Hover = { pressed: boolean; hovered?: boolean };
+const smooth = Platform.OS === 'web' ? ({ transitionProperty: 'background-color, border-color', transitionDuration: '140ms' } as object) : null;
+
+/**
+ * Um botão da barra de uma tarefa aberta ("Quando", "Prazo", "Repetir"): um
+ * chip discreto que acende a azul quando tem valor. `folder` é a pasta da
+ * tarefa, sempre a azul.
+ */
+export function ToolChip({ icon, label, onPress, active, folder }: { icon: IconName; label: string; onPress: (e: GestureResponderEvent) => void; active?: boolean; folder?: boolean }) {
+  const c = useColors();
+  const on = !!active && !folder;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: on }}
+      style={(state) => {
+        const { hovered, pressed } = state as Hover;
+        const hot = hovered || pressed;
+        const bg = folder ? (hot ? c.folderChipHover : c.folderChip) : on ? c.chipOn : hot ? c.chip : c.chipQuiet;
+        return [styles.toolChip, smooth, { backgroundColor: bg, borderColor: on ? c.chipOnBorder : 'transparent' }];
+      }}>
+      {(state) => {
+        const { hovered, pressed } = state as Hover;
+        const hot = hovered || pressed;
+        const tone: ColorName = folder ? (hot ? 'folderChipTextHover' : 'folderChipText') : on ? 'chipOnText' : hot ? 'text' : 'textSecondary';
+        return (
+          <>
+            <Icon name={icon} size={13} color={tone} />
+            <Text variant="control" color={tone} numberOfLines={1}>{label}</Text>
+          </>
+        );
+      }}
+    </Pressable>
+  );
+}
+
+/** Um botão só com ícone na barra de uma tarefa aberta: o "…" e o apagar. */
+export function ToolIconButton({ icon, label, onPress, danger }: { icon: IconName; label: string; onPress: (e: GestureResponderEvent) => void; danger?: boolean }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={4}
+      style={(state) => {
+        const { hovered, pressed } = state as Hover;
+        return [styles.toolIcon, smooth, { backgroundColor: hovered || pressed ? (danger ? c.dangerHover : c.chip) : 'transparent' }];
+      }}>
+      {(state) => {
+        const { hovered, pressed } = state as Hover;
+        return <Icon name={icon} size={14} color={hovered || pressed ? (danger ? 'danger' : 'text') : 'textTertiary'} />;
+      }}
+    </Pressable>
   );
 }
 
@@ -168,6 +227,8 @@ const styles = StyleSheet.create({
   field: { borderRadius: radius.button, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 9, minHeight: 36 },
   bare: { padding: 0, backgroundColor: 'transparent', borderWidth: 0 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, height: 26 },
+  toolChip: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 9, borderRadius: radius.sm, borderWidth: 1 },
+  toolIcon: { width: 26, height: 26, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   // 32 de altura, como os outros controlos; o canto acompanha o das opções lá dentro.
   // Uma caixa de 28 com contorno; o escolhido é uma peça mais clara lá dentro.
   segmented: { flexDirection: 'row', alignItems: 'center', gap: 1, height: 28, borderRadius: radius.button, borderWidth: 1, padding: 2, alignSelf: 'flex-start' },

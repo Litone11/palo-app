@@ -1,6 +1,6 @@
-import { memo, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent, type TextInput } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 
 import { folderIcon } from '@/lib/folders';
 import { formatDue, sameDay, startOfDay } from '@/lib/dates';
@@ -9,12 +9,12 @@ import { haptic } from '@/lib/haptics';
 import { parseQuickAdd } from '@/lib/quickAdd';
 import { webData } from '@/lib/web';
 import { byOrder, live, useStore } from '@/lib/store';
-import { ParaCategory, recurrenceName, type Priority, type Recurrence, type Task } from '@/lib/types';
+import { ParaCategory, recurrenceName, type ChecklistItem, type Priority, type Recurrence, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { spring, timing } from '@/theme/motion';
-import { elevation, font, layout, radius, space, tabular } from '@/theme/tokens';
+import { font, layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors, useDense } from '@/theme/theme';
-import { Anchored, Field, Icon, IconButton, Menu, MenuItem, Pill, Separator, Sheet, Text, Touchable, useIsWide } from '@/ui';
+import { Anchored, Field, Icon, IconButton, Menu, MenuItem, Separator, Sheet, Text, ToolChip, ToolIconButton, Touchable, useIsWide } from '@/ui';
 
 import { DatePicker } from './DatePicker';
 import { WhenButton } from './WhenPicker';
@@ -333,6 +333,52 @@ export function TaskEditor() {
 }
 
 /**
+ * A tarefa abre a descer 4 px e a crescer quase nada, em 180 ms. Feito à mão:
+ * um `Keyframe` do Reanimated na web deixa o cartão em `position: absolute`, e
+ * a lista mede a linha com 0 de altura.
+ */
+function useCardOpen() {
+  const reduced = useReducedMotion();
+  const shown = useSharedValue(reduced ? 1 : 0);
+  useEffect(() => {
+    if (!reduced) shown.set(withTiming(1, { duration: 180, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
+  }, [reduced, shown]);
+  return useAnimatedStyle(() => {
+    const t = shown.get();
+    return { opacity: t, transform: [{ translateY: (1 - t) * -4 }, { scale: 0.995 + 0.005 * t }] };
+  });
+}
+
+/**
+ * Na web um campo de várias linhas nasce com duas e não muda de altura. Este
+ * começa com uma e acompanha o texto, a crescer e a encolher; no telemóvel o
+ * campo já o faz sozinho.
+ */
+const oneRow = Platform.OS === 'web' ? ({ rows: 1 } as object) : {};
+function useGrow(value: string) {
+  const ref = useRef<ComponentRef<typeof TextInput>>(null);
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const el = ref.current as unknown as HTMLTextAreaElement | null;
+    if (!el) return;
+    const fit = () => {
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [value]);
+  return ref;
+}
+
+/** A sombra do cartão (na web, com um anel de 1 px por fora do contorno). */
+const cardShadow = (dark: boolean) =>
+  Platform.OS === 'web'
+    ? ({ boxShadow: dark ? '0 12px 32px rgba(0, 0, 0, 0.34), 0 0 0 1px rgba(255, 255, 255, 0.04)' : '0 12px 32px rgba(15, 23, 42, 0.10), 0 0 0 1px rgba(15, 23, 42, 0.03)' } as object)
+    : { shadowColor: '#000000', shadowOpacity: dark ? 0.34 : 0.1, shadowRadius: 32, shadowOffset: { width: 0, height: 12 }, elevation: 8 };
+
+/**
  * A tarefa aberta no sítio: a linha cresce para um cartão elevado e as
  * vizinhas afastam-se. Fecha com Esc ou com um clique fora dele.
  */
@@ -340,6 +386,7 @@ function TaskCard({ task }: { task: Task }) {
   const c = useColors();
   const trash = useTrash();
   const close = useCloseEditor();
+  const open = useCardOpen();
   // Na web, o nó de uma View é o próprio elemento do DOM.
   const ref = useRef<HTMLElement | null>(null);
   const closeRef = useRef(close);
@@ -356,16 +403,22 @@ function TaskCard({ task }: { task: Task }) {
     const onDown = (e: MouseEvent) => {
       const node = ref.current;
       if (!node || node.contains(e.target as Node) || inDialog(e.target)) return;
+      // Um clique a sério cai sempre em alguma coisa da app. Um mousedown na
+      // raiz da página, fora da área visível (-1, -1), vem do sistema e não
+      // é um clique fora do cartão.
+      if (e.target === document.documentElement || e.clientX < 0 || e.clientY < 0) return;
       closeRef.current();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !dialogOpen()) closeRef.current();
     };
     document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
+    // Na fase de captura: um campo de texto do react-native-web não deixa as
+    // teclas subir, e o Esc tem de fechar mesmo com o cursor no título.
+    document.addEventListener('keydown', onKey, true);
     return () => {
       document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
     };
   }, []);
 
@@ -374,18 +427,84 @@ function TaskCard({ task }: { task: Task }) {
       ref={(n: unknown) => {
         ref.current = n as unknown as HTMLElement | null;
       }}
-      entering={FadeIn.duration(timing.standard.duration)}
-      style={[styles.card, { backgroundColor: c.raised, borderColor: c.border, ...elevation(2, c) }]}>
+      style={[styles.card, { backgroundColor: c.surface, borderColor: c.raisedBorder }, cardShadow(c.dark), open]}>
       <EditorBody inline task={task} onClose={close} onTrash={() => { trash('tasks', task.id); close(); }} />
     </Animated.View>
   );
 }
+
+/** A prioridade, no "…" da tarefa aberta: P1, P2, P3 com a etiqueta ao lado. */
+function PriorityMenu({ value, onPick }: { value: Priority; onPick: (p: Priority) => void }) {
+  const c = useColors();
+  return (
+    <View style={styles.priorityMenu} accessibilityRole="menu" accessibilityLabel="Prioridade">
+      <Text variant="badge" color="textQuaternary" style={styles.priorityLabel}>Prioridade</Text>
+      {([1, 2, 3, 4] as Priority[]).map((p) => {
+        const on = value === p;
+        return (
+          <Touchable
+            key={p}
+            rounded={radius.xs}
+            onPress={() => onPick(p)}
+            style={[styles.priorityItem, on && { backgroundColor: c.chipOn }]}
+            accessibilityRole="menuitem"
+            accessibilityState={{ checked: on }}>
+            <Text variant="row" color={on ? 'chipOnText' : 'text'} style={styles.priorityText}>{p === 4 ? 'Sem prioridade' : `P${p}`}</Text>
+            {p < 4 && <PriorityBadge priority={p} />}
+          </Touchable>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * Um passo da tarefa aberta. O x para o tirar só aparece com o rato por cima
+ * (ou com o foco); no telemóvel, onde não há rato, está sempre lá.
+ */
+function StepRow({ item, inline }: { item: ChecklistItem; inline?: boolean }) {
+  const c = useColors();
+  const store = useStore();
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  return (
+    <View
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
+      style={[styles.step, smoothBg, { backgroundColor: hover ? c.hoverSoft : 'transparent' }]}>
+      <Checkbox size={13} checked={item.is_done} label={item.title} onPress={() => store.updateChecklistItem(item.id, { is_done: !item.is_done })} />
+      <Field
+        bare
+        value={item.title}
+        onChangeText={(title) => store.updateChecklistItem(item.id, { title })}
+        style={[{ flex: 1 }, inline && styles.stepText, item.is_done && { color: c.textQuaternary, textDecorationLine: 'line-through' }]}
+      />
+      <Pressable
+        onPress={() => store.deleteChecklistItem(item.id)}
+        onFocus={() => setFocus(true)}
+        onBlur={() => setFocus(false)}
+        accessibilityRole="button"
+        accessibilityLabel="Tirar passo"
+        hitSlop={4}
+        style={(state) => {
+          const { hovered, pressed } = state as { pressed: boolean; hovered?: boolean };
+          return [styles.stepRemove, smoothBg, { opacity: !inline || hover || focus ? 1 : 0, backgroundColor: hovered || pressed ? c.pressed : 'transparent' }];
+        }}>
+        {(state) => <Icon name="close" size={12} color={(state as { hovered?: boolean }).hovered ? 'text' : 'textQuaternary'} />}
+      </Pressable>
+    </View>
+  );
+}
+
+const smoothBg = Platform.OS === 'web' ? ({ transitionProperty: 'background-color, opacity', transitionDuration: '120ms' } as object) : null;
 
 export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean }) {
   const c = useColors();
   const store = useStore();
   const { linger } = useFrame();
   const [step, setStep] = useState('');
+  const titleRef = useGrow(task.title);
+  const notesRef = useGrow(task.notes);
 
   const update = (patch: Partial<Task>) => store.updateTask(task.id, patch);
   const whenDate = task.when_date ? new Date(task.when_date) : null;
@@ -395,137 +514,152 @@ export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onC
   const headings = folder ? store.headings.filter((h) => h.folder_id === folder.id).sort((a, b) => a.sort_order - b.sort_order) : [];
   const heading = headings.find((h) => h.id === task.heading_id);
   const steps = store.checklist_items.filter((s) => s.task_id === task.id).sort((a, b) => a.sort_order - b.sort_order);
+  // O visto da tarefa e o espaço até ao título: as notas e os passos alinham com o título.
+  const check = inline ? 16 : 18;
+  const indent = check + 11;
+  const done = task.is_completed && { color: c.doneText, textDecorationLine: 'line-through' as const };
+
   const body = (
     <>
       <View style={styles.editorHead}>
-        <View style={{ paddingTop: 3 }}>
+        <View style={{ paddingTop: inline ? 4 : 3 }}>
           <Checkbox
+            size={check}
             checked={task.is_completed}
+            label={task.title || 'Nova tarefa'}
             onPress={() => {
               if (!task.is_completed) linger(task.id);
               store.toggleTask(task);
             }}
           />
         </View>
-        <Field bare variant={inline ? 'rowStrong' : 'headline'} value={task.title} onChangeText={(title) => update({ title })} placeholder="Nova tarefa" multiline style={{ flex: 1 }} autoFocus={!task.title || inline} />
+        <Field
+          bare
+          variant={inline ? 'rowStrong' : 'headline'}
+          value={task.title}
+          onChangeText={(title) => update({ title })}
+          placeholder="Nome da tarefa"
+          multiline
+          {...oneRow}
+          ref={titleRef}
+          style={[{ flex: 1 }, inline && styles.cardTitle, done]}
+          autoFocus={!task.title || inline}
+        />
         {!inline && <IconButton icon="close" label="Fechar" onPress={onClose} />}
       </View>
 
-      <Field bare value={task.notes} onChangeText={(notes) => update({ notes })} placeholder="Notas" multiline style={{ marginLeft: 30, minHeight: 44, color: c.textSecondary }} />
+      <View style={[styles.editorBody, { paddingLeft: indent }]}>
+        <Field
+          bare
+          value={task.notes}
+          onChangeText={(notes) => update({ notes })}
+          placeholder="Notas"
+          multiline
+          {...oneRow}
+          ref={notesRef}
+          style={[styles.notes, inline && styles.notesWide, { color: c.textSecondary }]}
+        />
 
-      {/* Os passos alinham com o título; o visto e o + ficam por baixo do visto da tarefa. */}
-      <View>
-        {steps.map((s) => (
-          <View key={s.id} style={styles.step}>
-            <View style={styles.gutterIcon}>
-              <Checkbox size={15} checked={s.is_done} onPress={() => store.updateChecklistItem(s.id, { is_done: !s.is_done })} />
+        <View style={styles.steps}>
+          {steps.map((s) => (
+            <StepRow key={s.id} item={s} inline={inline} />
+          ))}
+          <View style={styles.stepAdd}>
+            <View style={styles.stepIcon}>
+              <Icon name="add" size={13} color="textQuaternary" />
             </View>
-            <Field bare value={s.title} onChangeText={(title) => store.updateChecklistItem(s.id, { title })} style={[{ flex: 1 }, s.is_done && { color: c.textTertiary }]} />
-            <IconButton icon="close" label="Tirar passo" size={14} color="textTertiary" onPress={() => store.deleteChecklistItem(s.id)} />
+            <Field
+              bare
+              value={step}
+              onChangeText={setStep}
+              placeholder="Passo"
+              submitBehavior="submit"
+              onSubmitEditing={() => {
+                if (!step.trim()) return;
+                store.addChecklistItem(task.id, step.trim());
+                setStep('');
+              }}
+              style={[{ flex: 1 }, inline && styles.stepText]}
+            />
           </View>
-        ))}
-        <View style={styles.step}>
-          <View style={styles.gutterIcon}>
-            <Icon name="add" size={15} color="textTertiary" />
-          </View>
-          <Field
-            bare
-            value={step}
-            onChangeText={setStep}
-            placeholder="Passo"
-            submitBehavior="submit"
-            onSubmitEditing={() => {
-              if (!step.trim()) return;
-              store.addChecklistItem(task.id, step.trim());
-              setStep('');
-            }}
-            style={{ flex: 1 }}
-          />
         </View>
       </View>
 
-      <Separator />
+      <View style={[styles.editorFoot, { borderTopColor: c.border }]}>
+        <View style={styles.chips}>
+          <WhenButton task={task} onChange={update} />
 
-      <View style={styles.pills}>
-        <WhenButton task={task} onChange={update} />
+          <Anchored width={300} trigger={(open) => <ToolChip icon="flag-outline" label={task.deadline ? deadlineLabel(task.deadline) : 'Prazo'} active={!!task.deadline} onPress={open} />}>
+            {(close) => (
+              <>
+                <View style={{ padding: space[3] }}>
+                  <DatePicker value={task.deadline ? new Date(task.deadline) : null} onChange={(d) => { close(); update({ deadline: startOfDay(d).toISOString() }); }} />
+                </View>
+                {task.deadline && (
+                  <>
+                    <Separator />
+                    <Menu>
+                      <MenuItem icon="close-circle-outline" label="Tirar prazo" onPress={() => { close(); update({ deadline: null }); }} />
+                    </Menu>
+                  </>
+                )}
+              </>
+            )}
+          </Anchored>
 
-        <Anchored width={300} trigger={(open) => <Pill icon="flag-outline" label={task.deadline ? deadlineLabel(task.deadline) : 'Prazo'} active={!!task.deadline} onPress={open} />}>
-          {(close) => (
-            <>
-              <View style={{ padding: space[3] }}>
-                <DatePicker value={task.deadline ? new Date(task.deadline) : null} onChange={(d) => { close(); update({ deadline: startOfDay(d).toISOString() }); }} />
-              </View>
-              {task.deadline && (
-                <>
-                  <Separator />
-                  <Menu>
-                    <MenuItem icon="close-circle-outline" label="Tirar prazo" onPress={() => { close(); update({ deadline: null }); }} />
-                  </Menu>
-                </>
-              )}
-            </>
-          )}
-        </Anchored>
-
-        <Anchored width={240} trigger={(open) => <Pill icon="repeat-outline" label={task.recurrence ? recurrenceName(task.recurrence) : 'Repetir'} active={!!task.recurrence} onPress={open} />}>
-          {(close) => (
-            <Menu>
-              {repeatOptions(whenDate ?? today).map((r) => (
-                <MenuItem
-                  key={r ? r.kind : 'none'}
-                  label={r ? recurrenceName(r) : 'Não repete'}
-                  checked={r ? task.recurrence?.kind === r.kind : !task.recurrence}
-                  onPress={() => {
-                    update({ recurrence: r, ...(r && !task.when_date ? when.today() : {}) });
-                    close();
-                  }}
-                />
-              ))}
-            </Menu>
-          )}
-        </Anchored>
-
-        <Anchored width={260} trigger={(open) => <Pill icon="folder-outline" label={folder ? (heading ? `${folder.name} › ${heading.title || 'Secção'}` : folder.name) : 'Pasta'} active={!!folder} onPress={open} />}>
-          {(close) => (
-            <ScrollView style={{ maxHeight: 360 }}>
+          <Anchored width={240} trigger={(open) => <ToolChip icon="repeat-outline" label={task.recurrence ? recurrenceName(task.recurrence) : 'Repetir'} active={!!task.recurrence} onPress={open} />}>
+            {(close) => (
               <Menu>
-                <MenuItem icon="file-tray-outline" label="Entrada (sem pasta)" checked={!task.folder_id} onPress={() => { update({ folder_id: null, heading_id: null }); close(); }} />
-                {folders.map((f) => (
-                  <View key={f.id}>
-                    <MenuItem icon={folderIcon(f)} label={f.name || 'Sem nome'} checked={task.folder_id === f.id && !task.heading_id} onPress={() => { update({ folder_id: f.id, heading_id: null }); close(); }} />
-                    {store.headings
-                      .filter((h) => h.folder_id === f.id)
-                      .sort((a, b) => a.sort_order - b.sort_order)
-                      .map((h) => (
-                        <View key={h.id} style={{ paddingLeft: 20 }}>
-                          <MenuItem label={h.title || 'Secção'} checked={task.heading_id === h.id} onPress={() => { update({ folder_id: f.id, heading_id: h.id }); close(); }} />
-                        </View>
-                      ))}
-                  </View>
+                {repeatOptions(whenDate ?? today).map((r) => (
+                  <MenuItem
+                    key={r ? r.kind : 'none'}
+                    label={r ? recurrenceName(r) : 'Não repete'}
+                    checked={r ? task.recurrence?.kind === r.kind : !task.recurrence}
+                    onPress={() => {
+                      update({ recurrence: r, ...(r && !task.when_date ? when.today() : {}) });
+                      close();
+                    }}
+                  />
                 ))}
               </Menu>
-            </ScrollView>
-          )}
-        </Anchored>
+            )}
+          </Anchored>
 
-        <Anchored width={220} trigger={(open) => <Pill icon="ellipsis-horizontal" label={task.priority < 4 ? `P${task.priority}` : ''} active={task.priority < 4} onPress={open} />}>
-          {(close) => (
-            <Menu>
-              {([1, 2, 3, 4] as Priority[]).map((p) => (
-                <MenuItem key={p} icon="flag-outline" label={p === 4 ? 'Sem prioridade' : `Prioridade ${p}`} checked={task.priority === p} onPress={() => { update({ priority: p }); close(); }} />
-              ))}
-            </Menu>
-          )}
-        </Anchored>
+          <Anchored width={260} trigger={(open) => <ToolChip folder icon="folder-outline" label={folder ? (heading ? `${folder.name} › ${heading.title || 'Secção'}` : folder.name) : 'Sem pasta'} onPress={open} />}>
+            {(close) => (
+              <ScrollView style={{ maxHeight: 360 }}>
+                <Menu>
+                  <MenuItem icon="file-tray-outline" label="Entrada (sem pasta)" checked={!task.folder_id} onPress={() => { update({ folder_id: null, heading_id: null }); close(); }} />
+                  {folders.map((f) => (
+                    <View key={f.id}>
+                      <MenuItem icon={folderIcon(f)} label={f.name || 'Sem nome'} checked={task.folder_id === f.id && !task.heading_id} onPress={() => { update({ folder_id: f.id, heading_id: null }); close(); }} />
+                      {store.headings
+                        .filter((h) => h.folder_id === f.id)
+                        .sort((a, b) => a.sort_order - b.sort_order)
+                        .map((h) => (
+                          <View key={h.id} style={{ paddingLeft: 20 }}>
+                            <MenuItem label={h.title || 'Secção'} checked={task.heading_id === h.id} onPress={() => { update({ folder_id: f.id, heading_id: h.id }); close(); }} />
+                          </View>
+                        ))}
+                    </View>
+                  ))}
+                </Menu>
+              </ScrollView>
+            )}
+          </Anchored>
+        </View>
 
-        <View style={{ marginLeft: 'auto' }}>
-          <IconButton icon="trash-outline" label="Apagar" color="textTertiary" onPress={onTrash} />
+        <View style={styles.footActions}>
+          <Anchored width={164} trigger={(open) => <ToolIconButton icon="ellipsis-horizontal" label="Mais opções" onPress={open} />}>
+            {(close) => <PriorityMenu value={task.priority} onPick={(p) => { update({ priority: p }); close(); }} />}
+          </Anchored>
+          <ToolIconButton danger icon="trash-outline" label="Apagar tarefa" onPress={onTrash} />
         </View>
       </View>
     </>
   );
 
-  if (inline) return <View style={[styles.editor, { padding: space[4] }]}>{body}</View>;
+  if (inline) return <View style={styles.cardInner}>{body}</View>;
   return (
     <ScrollView contentContainerStyle={styles.editor} keyboardShouldPersistTaps="handled">
       {body}
@@ -554,11 +688,28 @@ const styles = StyleSheet.create({
   addRing: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   hints: { flexDirection: 'row', gap: 4 },
   hint: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.sm },
-  editor: { padding: space[5], gap: space[3] },
-  card: { marginVertical: space[3], marginHorizontal: -space[2], borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
-  editorHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space[3] },
-  step: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 32 },
-  gutterIcon: { width: 18, alignItems: 'center' },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2 },
+  // A tarefa aberta: o cartão do Juice, com 16/18/14 por dentro e 12 entre o
+  // cabeçalho, o corpo e a barra; no telemóvel, a mesma ordem numa folha.
+  editor: { padding: space[5], gap: 12 },
+  card: { marginVertical: 14, marginHorizontal: -4, borderRadius: radius.md, borderWidth: 1 },
+  cardInner: { paddingTop: 16, paddingHorizontal: 18, paddingBottom: 14, gap: 12 },
+  editorHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
+  cardTitle: { ...font('600'), fontSize: 14.5, lineHeight: 19.5, letterSpacing: -0.2, paddingVertical: 2 },
+  editorBody: { gap: 10 },
+  notes: { minHeight: 22 },
+  notesWide: { fontSize: 12.5, lineHeight: 18.75 },
+  steps: { gap: 4 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 26, paddingVertical: 2, paddingHorizontal: 4, marginHorizontal: -4, borderRadius: radius.xs },
+  stepText: { fontSize: 12.5, lineHeight: 17 },
+  stepRemove: { width: 20, height: 20, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
+  stepAdd: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 26, paddingVertical: 2 },
+  stepIcon: { width: 13, height: 13, alignItems: 'center', justifyContent: 'center' },
+  editorFoot: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 11, borderTopWidth: 1 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, flexShrink: 1 },
+  footActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  priorityMenu: { padding: 5, gap: 2 },
+  priorityLabel: { textTransform: 'uppercase', letterSpacing: 0.42, paddingTop: 4, paddingHorizontal: 8, paddingBottom: 3 },
+  priorityItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 28, paddingHorizontal: 8 },
+  priorityText: { fontSize: 12 },
 });
 

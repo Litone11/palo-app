@@ -363,6 +363,14 @@ function GestureRow({ task, section, wide, canDrag, editing, active, offset, ani
       return;
     }
     if (before === next) return;
+    // A tarefa aberta no sítio toma logo a altura nova, sem cortar nada: o
+    // cartão é mais largo do que a linha e tem sombra, e uma caixa a crescer
+    // com o resto escondido cortava-lhe as pontas. Quem anima é o cartão.
+    if (editing) {
+      moving.set(false);
+      height.set(next);
+      return;
+    }
     moving.set(true);
     height.set(withTiming(next, timing.standard, (done) => done && moving.set(false)));
     if (before < 0) fade.set(withTiming(1, timing.standard));

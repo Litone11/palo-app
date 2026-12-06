@@ -26,6 +26,26 @@ const ramps = {
   /** O botão discreto ("Começar revisão"). */
   chip: ['#E8EAEE', '#2C2E31'],
   chipHover: ['#DCDFE5', '#36383C'],
+
+  // A tarefa aberta: um cartão com um contorno mais claro, botões discretos que
+  // acendem a azul quando têm valor, e a pasta sempre a azul.
+  /** O contorno do cartão de uma tarefa aberta. */
+  raisedBorder: ['#DCDFE4', '#333538'],
+  /** Um botão da barra da tarefa aberta, sem valor ("Prazo"). */
+  chipQuiet: ['#0F172A09', '#FFFFFF09'],
+  /** O mesmo botão com valor ("Hoje", "Sex, 31 out"). */
+  chipOn: ['#267FD424', '#3694E724'],
+  chipOnBorder: ['#267FD440', '#3694E740'],
+  chipOnText: ['#1A5EB8', '#8CC0FF'],
+  /** A pasta da tarefa aberta. */
+  folderChip: ['#267FD41F', '#3694E71F'],
+  folderChipHover: ['#267FD433', '#3694E733'],
+  folderChipText: ['#1F6EB9', '#7EB8F5'],
+  folderChipTextHover: ['#1A5EB8', '#A4D0FF'],
+  /** Um passo com o rato por cima. */
+  hoverSoft: ['#0F172A06', '#FFFFFF08'],
+  /** O botão de apagar com o rato por cima. */
+  dangerHover: ['#D9483B24', '#ED6A5E24'],
   hover: ['#0000000A', '#FFFFFF0A'],
   pressed: ['#00000012', '#FFFFFF12'],
   selected: ['#ECEDF0', '#252629'],
