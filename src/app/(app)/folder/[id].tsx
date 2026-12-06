@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 
+import { useFrame } from '@/components/editing';
 import { NewTaskButton, useCapture } from '@/components/Shell';
 import { TaskSection, useSticky } from '@/components/TaskList';
 import { formatShortDate, relativeAge } from '@/lib/dates';
@@ -12,8 +14,9 @@ import { isActiveProject, useCompleteProject } from '@/lib/projects';
 import { byOrder, live, noteTitle, useStore } from '@/lib/store';
 import { ParaCategory, ProjectStatus, folderColors, statusName, type Folder, type Heading, type Note, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
-import { spring } from '@/theme/motion';
-import { radius, space, tabular } from '@/theme/tokens';
+import { webData } from '@/lib/web';
+import { spring, timing } from '@/theme/motion';
+import { elevation, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Anchored, Button, Empty, Field, Icon, IconButton, Menu, MenuItem, Page, ProgressPie, Separator, Text, Touchable, useIsWide, type IconName } from '@/ui';
 
@@ -216,9 +219,7 @@ function FolderPage({ folder }: { folder: Folder }) {
               zone={{ id: `${folder.id}:loose`, patch: { folder_id: folder.id, heading_id: null }, empty: headings.length && wide ? 'Sem tarefas fora das secções' : undefined }}
             />
           </View>
-          {headings.map((h) => (
-            <HeadingBlock key={h.id} heading={h} tasks={open.filter((t) => t.heading_id === h.id)} />
-          ))}
+          <Headings headings={headings} open={open} />
           {done.length > 0 && (
             <View style={styles.tasksFooter}>
               <SectionAction label={showDone ? 'Esconder feitas' : `Mostrar feitas (${done.length})`} onPress={() => setShowDone(!showDone)} />
@@ -454,18 +455,160 @@ function NotesList({ notes, withFolder }: { notes: Note[]; withFolder: boolean }
   );
 }
 
+// O espaço entre duas secções: conta no lugar que uma abre ao passar.
+const HEADING_GAP = 26;
+
+type HeadingDrag = { id: string; from: number; target: number; size: number };
+
 /**
- * Uma secção dentro do projeto: o título edita-se no sítio, e o menu dela
- * só tem "Apagar" — as tarefas ficam no projeto, sem secção.
+ * As secções do projeto, por ordem. No computador, cada uma arrasta-se pela
+ * pega à esquerda do título e leva as tarefas consigo; as outras abrem-lhe lugar.
  */
-function HeadingBlock({ heading, tasks }: { heading: Heading; tasks: Task[] }) {
+function Headings({ headings, open }: { headings: Heading[]; open: Task[] }) {
+  const store = useStore();
+  const [drag, setDrag] = useState<HeadingDrag | null>(null);
+  const rects = useRef<{ top: number; h: number }[]>([]);
+  const latest = useRef(drag);
+  const put = (d: HeadingDrag | null) => {
+    latest.current = d;
+    setDrag(d);
+  };
+
+  // Troca de lugar assim que a ponta da arrastada passa o meio da vizinha.
+  const targetFor = (from: number, dy: number) => {
+    const me = rects.current[from];
+    let target = from;
+    rects.current.forEach((r, i) => {
+      const mid = r.top + r.h / 2;
+      if (i < from && me.top + dy < mid) target = Math.min(target, i);
+      if (i > from && me.top + me.h + dy > mid) target = Math.max(target, i);
+    });
+    return target;
+  };
+  // Quanto a secção `i` anda para abrir (ou fechar) lugar à arrastada.
+  const shift = (i: number) => {
+    if (!drag || i === drag.from) return 0;
+    const size = drag.size;
+    if (drag.from < drag.target && i > drag.from && i <= drag.target) return -size;
+    if (drag.target < drag.from && i >= drag.target && i < drag.from) return size;
+    return 0;
+  };
+  // Onde a arrastada fica, contado do sítio de onde saiu.
+  const landing = (d: HeadingDrag) => {
+    const span = (a: number, b: number) => rects.current.slice(a, b).reduce((sum, r) => sum + r.h + HEADING_GAP, 0);
+    return d.target > d.from ? span(d.from + 1, d.target + 1) : -span(d.target, d.from);
+  };
+
+  const handlers = {
+    start: (id: string) => {
+      rects.current = headings.map((h) => {
+        const r = document.querySelector(`[data-heading="${h.id}"]`)?.getBoundingClientRect();
+        return { top: r?.top ?? 0, h: r?.height ?? 0 };
+      });
+      const from = headings.findIndex((h) => h.id === id);
+      put({ id, from, target: from, size: rects.current[from].h + HEADING_GAP });
+    },
+    move: (dy: number) => {
+      const d = latest.current;
+      if (!d) return;
+      const target = targetFor(d.from, dy);
+      if (target !== d.target) put({ ...d, target });
+    },
+    end: () => {
+      const d = latest.current;
+      if (!d) return 0;
+      return landing(d);
+    },
+    commit: () => {
+      const d = latest.current;
+      if (d && d.target !== d.from) {
+        const ids = headings.map((h) => h.id);
+        const [moved] = ids.splice(d.from, 1);
+        ids.splice(d.target, 0, moved);
+        ids.forEach((id, i) => store.updateHeading(id, { sort_order: i }));
+      }
+      put(null);
+    },
+  };
+
+  return (
+    <>
+      {headings.map((h, i) => (
+        <HeadingBlock
+          key={h.id}
+          heading={h}
+          tasks={open.filter((t) => t.heading_id === h.id)}
+          offset={shift(i)}
+          dragging={drag?.id === h.id}
+          moving={!!drag}
+          handlers={handlers}
+        />
+      ))}
+    </>
+  );
+}
+
+type HeadingHandlers = { start: (id: string) => void; move: (dy: number) => void; end: () => number; commit: () => void };
+
+/**
+ * Uma secção dentro do projeto: o título edita-se no sítio, o + cria uma
+ * tarefa nela, e o menu só tem "Apagar" — as tarefas ficam no projeto, sem secção.
+ */
+function HeadingBlock({ heading, tasks, offset, dragging, moving, handlers }: { heading: Heading; tasks: Task[]; offset: number; dragging: boolean; moving: boolean; handlers: HeadingHandlers }) {
   const c = useColors();
   const store = useStore();
+  const wide = useIsWide();
+  const { open } = useFrame();
   const [fresh] = useState(!heading.title);
+  const [hover, setHover] = useState(false);
+  const ty = useSharedValue(0);
+  const latest = useRef(handlers);
+  useEffect(() => {
+    latest.current = handlers;
+  });
+
+  // As outras abrem lugar a deslizar; quando a ordem nova assenta, voltam ao sítio sem animar.
+  useLayoutEffect(() => {
+    if (dragging) return;
+    ty.set(moving ? withTiming(offset, timing.standard) : offset);
+  }, [offset, moving, dragging, ty]);
+
+  const pan = usePanGesture({
+    enabled: wide && Platform.OS === 'web',
+    minDistance: 3,
+    runOnJS: true,
+    onActivate: () => latest.current.start(heading.id),
+    onUpdate: (e: { translationY: number }) => {
+      ty.set(e.translationY);
+      latest.current.move(e.translationY);
+    },
+    onFinalize: () => {
+      const to = latest.current.end();
+      ty.set(withTiming(to, timing.fast));
+      setTimeout(() => {
+        latest.current.commit();
+        ty.set(0);
+      }, timing.fast.duration);
+    },
+  });
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: ty.get() }] }));
+
+  const addTask = () => {
+    const task = store.addTask({ folder_id: heading.folder_id, heading_id: heading.id });
+    open(task.id, { discardIfEmpty: true });
+  };
+
   // O título vai dentro da secção: largar uma tarefa por cima dele também a põe lá.
   const head = (
     <>
-      <View style={styles.headingRow}>
+      <View style={styles.headingRow} onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)}>
+        {wide && Platform.OS === 'web' && (
+          <GestureDetector gesture={pan}>
+            <View accessibilityLabel="Arrastar secção" style={[styles.grip, { opacity: hover || dragging ? 1 : 0, cursor: dragging ? 'grabbing' : 'grab' } as object]}>
+              <Icon name="reorder-two-outline" size={15} color="textQuaternary" />
+            </View>
+          </GestureDetector>
+        )}
         <Field
           bare
           variant="rowStrong"
@@ -475,6 +618,7 @@ function HeadingBlock({ heading, tasks }: { heading: Heading; tasks: Task[] }) {
           autoFocus={fresh}
           style={{ flex: 1, color: c.textSecondary }}
         />
+        <IconButton icon="add" label="Nova tarefa nesta secção" size={17} color="textTertiary" onPress={addTask} />
         <Anchored width={220} trigger={(open) => <IconButton icon="ellipsis-horizontal" label="Mais" size={15} color="textTertiary" onPress={open} />}>
           {(close) => (
             <Menu>
@@ -487,9 +631,11 @@ function HeadingBlock({ heading, tasks }: { heading: Heading; tasks: Task[] }) {
     </>
   );
   return (
-    <View style={{ marginTop: 26 }}>
+    <Animated.View
+      {...webData({ heading: heading.id })}
+      style={[{ marginTop: HEADING_GAP }, style, dragging && [styles.headingLifted, { backgroundColor: c.bg, ...elevation(3, c) }]]}>
       <TaskSection tasks={tasks} context="folder" head={head} zone={{ id: heading.id, patch: { folder_id: heading.folder_id, heading_id: heading.id }, empty: 'Arrasta tarefas para aqui' }} />
-    </View>
+    </Animated.View>
   );
 }
 
@@ -529,4 +675,7 @@ const styles = StyleSheet.create({
   noteItem: { minHeight: 34, paddingVertical: 6, paddingHorizontal: 8, marginHorizontal: -4, borderRadius: radius.button, borderBottomWidth: 0 },
   noteCol: { flex: 1, minWidth: 0 },
   headingRow: { flexDirection: 'row', alignItems: 'center', minHeight: 28, marginBottom: 6, gap: space[2] },
+  // A pega fica na margem, à esquerda do título, para o título não sair do alinhamento.
+  grip: { position: 'absolute', left: -26, top: 0, bottom: 0, width: 22, alignItems: 'center', justifyContent: 'center', borderRadius: radius.xs },
+  headingLifted: { zIndex: 10, borderRadius: radius.md, marginHorizontal: -12, paddingHorizontal: 12, paddingBottom: 6 },
 });
