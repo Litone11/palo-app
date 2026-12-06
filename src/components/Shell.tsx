@@ -6,16 +6,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { folderTasks, progress } from '@/lib/folders';
 import { isInbox, isToday, listName, listPath, type SystemList } from '@/lib/lists';
-import { byOrder, live, useStore } from '@/lib/store';
+import { useListOrder } from '@/lib/prefs';
+import { useCompleteProject } from '@/lib/projects';
+import { byName, byOrder, live, useStore } from '@/lib/store';
+import { useTrash } from '@/lib/useTrash';
 import { macShell, webData } from '@/lib/web';
 import { ParaCategory, type Folder } from '@/lib/types';
 import { elevation, layout, radius, space, tabular } from '@/theme/tokens';
 import { timing } from '@/theme/motion';
 import { useColors } from '@/theme/theme';
-import { Anchored, Button, Icon, Menu, MenuItem, ProgressPie, Text, Touchable, Wordmark, type IconName } from '@/ui';
+import { Anchored, Button, Icon, Menu, MenuItem, ProgressPie, Separator, Text, Touchable, Wordmark, type IconName } from '@/ui';
+
+import { ContextMenu } from './ContextMenu';
 
 import { FrameProvider, useFrame, type DropTarget } from './editing';
 import { KeyboardShortcuts, SearchPalette, SelectionBar, TaskMenuHost } from './interaction';
+import { ReorderItem, useReorder } from './Reorder';
 import { TaskEditor } from './tasks';
 
 // ── Abrir uma tarefa e criar uma nova ────────────────────────────────────────
@@ -109,8 +115,11 @@ export function useNavGroups(): Nav[][] {
 /** As pastas pela árvore: projetos soltos, depois cada área com os seus. */
 export function useFolderTree() {
   const { folders } = useStore();
+  const order = useListOrder();
   // Os projetos concluídos saem daqui: vivem no Registo.
-  const all = live(folders).filter((f) => !f.completed_at).sort(byOrder);
+  const all = live(folders)
+    .filter((f) => !f.completed_at)
+    .sort(order === 'alpha' ? byName : byOrder);
   const areas = all.filter((f) => f.category === ParaCategory.Areas);
   const projects = all.filter((f) => f.category === ParaCategory.Projects);
   return {
@@ -166,7 +175,11 @@ export function Sidebar() {
   const path = usePathname();
   const groups = useNavGroups();
   const tree = useFolderTree();
-  const { dropHover, setSearchOpen } = useFrame();
+  const { setSearchOpen } = useFrame();
+  const manual = useListOrder() === 'manual';
+  const loose = useReorderFolders('loose', tree.loose, manual);
+  const areas = useReorderFolders('area', tree.areas.map((a) => a.area), manual);
+  const lifted = [{ backgroundColor: c.sidebar, borderRadius: radius.sm }, elevation(2, c)];
 
   return (
     <View style={[styles.sidebar, { backgroundColor: c.sidebar, borderRightColor: c.border }]}>
@@ -189,30 +202,18 @@ export function Sidebar() {
         ))}
 
         {tree.loose.length > 0 && <SideLabel>Projetos</SideLabel>}
-        {tree.loose.map((p) => <ProjectLink key={p.id} folder={p} active={path === `/folder/${p.id}`} />)}
+        {tree.loose.map((p, i) => (
+          <ReorderItem key={p.id} slot={loose(i)} lifted={lifted}>
+            {(grip) => grip(<ContextMenu menu={(close) => <FolderMenu folder={p} close={close} />}><ProjectLink folder={p} active={path === `/folder/${p.id}`} /></ContextMenu>)}
+          </ReorderItem>
+        ))}
 
         {tree.areas.length > 0 && <SideLabel>Áreas</SideLabel>}
-        {tree.areas.map(({ area, projects }) => {
-          const hovered = dropHover === `folder:${area.id}`;
-          return (
-            <View key={area.id} style={{ marginBottom: 4 }}>
-              <Touchable
-                onPress={() => router.navigate(`/folder/${area.id}`)}
-                selected={path === `/folder/${area.id}` || hovered}
-                rounded={radius.sm}
-                style={[styles.area, hovered && { backgroundColor: c.accentSoft }]}
-                accessibilityRole="link"
-                accessibilityLabel={area.name || 'Sem nome'}
-                {...webData({ drop: `folder:${area.id}` })}>
-                <View style={[styles.areaDot, { backgroundColor: area.color_hex || c.accentText }]} />
-                <Text variant="rowStrong" numberOfLines={1} style={{ flex: 1 }}>{area.name || 'Sem nome'}</Text>
-              </Touchable>
-              <View style={styles.subProjects}>
-                {projects.map((p) => <SubProjectLink key={p.id} folder={p} active={path === `/folder/${p.id}`} />)}
-              </View>
-            </View>
-          );
-        })}
+        {tree.areas.map(({ area, projects }, i) => (
+          <ReorderItem key={area.id} slot={areas(i)} style={{ marginBottom: 4 }} lifted={lifted}>
+            {(grip) => <AreaBlock area={area} projects={projects} grip={grip} manual={manual} />}
+          </ReorderItem>
+        ))}
 
         <SideLabel>Biblioteca</SideLabel>
         <SideItem icon="archive-outline" label="Arquivo" active={path.startsWith('/archive')} onPress={() => router.navigate('/archive')} />
@@ -224,6 +225,85 @@ export function Sidebar() {
         <SideItem icon="settings-outline" label="Definições" active={path.startsWith('/settings')} onPress={() => router.navigate('/settings')} />
       </View>
     </View>
+  );
+}
+
+/** A ordem à mão de um grupo de pastas da sidebar, guardada no `sort_order`. */
+function useReorderFolders(group: string, list: Folder[], enabled: boolean) {
+  const { updateFolder } = useStore();
+  return useReorder(
+    group,
+    list.map((f) => f.id),
+    (ids) => ids.forEach((id, i) => list.find((f) => f.id === id)?.sort_order !== i && updateFolder(id, { sort_order: i })),
+    enabled,
+  );
+}
+
+/** Uma área na sidebar: o nome (por onde se arrasta) e os projetos dela, que também se arrastam. */
+function AreaBlock({ area, projects, grip, manual }: { area: Folder; projects: Folder[]; grip: (node: ReactNode) => ReactNode; manual: boolean }) {
+  const c = useColors();
+  const path = usePathname();
+  const { dropHover } = useFrame();
+  const subs = useReorderFolders(`sub:${area.id}`, projects, manual);
+  const hovered = dropHover === `folder:${area.id}`;
+  const lifted = [{ backgroundColor: c.sidebar, borderRadius: radius.xs }, elevation(2, c)];
+  return (
+    <>
+      {grip(
+        <ContextMenu menu={(close) => <FolderMenu folder={area} close={close} />}>
+          <Touchable
+            onPress={() => router.navigate(`/folder/${area.id}`)}
+            selected={path === `/folder/${area.id}` || hovered}
+            rounded={radius.sm}
+            style={[styles.area, hovered && { backgroundColor: c.accentSoft }]}
+            accessibilityRole="link"
+            accessibilityLabel={area.name || 'Sem nome'}
+            {...webData({ drop: `folder:${area.id}` })}>
+            <View style={[styles.areaDot, { backgroundColor: area.color_hex || c.accentText }]} />
+            <Text variant="rowStrong" numberOfLines={1} style={{ flex: 1 }}>{area.name || 'Sem nome'}</Text>
+          </Touchable>
+        </ContextMenu>,
+      )}
+      <View style={styles.subProjects}>
+        {projects.map((p, i) => (
+          <ReorderItem key={p.id} slot={subs(i)} lifted={lifted}>
+            {(subGrip) => subGrip(<ContextMenu menu={(close) => <FolderMenu folder={p} close={close} />}><SubProjectLink folder={p} active={path === `/folder/${p.id}`} /></ContextMenu>)}
+          </ReorderItem>
+        ))}
+      </View>
+    </>
+  );
+}
+
+/** O menu do clique direito numa área ou num projeto da sidebar. */
+function FolderMenu({ folder, close }: { folder: Folder; close: () => void }) {
+  const store = useStore();
+  const { open } = useFrame();
+  const trash = useTrash();
+  const completeProject = useCompleteProject();
+  const isProject = folder.category === ParaCategory.Projects;
+  const go = () => router.navigate(`/folder/${folder.id}`);
+  return (
+    <>
+      <Menu>
+        <MenuItem icon="open-outline" label="Abrir" onPress={() => { close(); go(); }} />
+        <MenuItem icon="add" label="Nova tarefa" onPress={() => {
+          close();
+          go();
+          const task = store.addTask({ folder_id: folder.id });
+          setTimeout(() => open(task.id, { discardIfEmpty: true }), 50);
+        }} />
+      </Menu>
+      <Separator />
+      <Menu>
+        {isProject && <MenuItem icon="checkmark-circle-outline" label="Concluir projeto" onPress={() => { close(); completeProject(folder); }} />}
+        <MenuItem icon="archive-outline" label="Arquivar" onPress={() => { close(); store.updateFolder(folder.id, { category: ParaCategory.Archive, is_archived: true }); }} />
+      </Menu>
+      <Separator />
+      <Menu>
+        <MenuItem icon="trash-outline" label="Apagar" destructive onPress={() => { close(); trash('folders', folder.id); }} />
+      </Menu>
+    </>
   );
 }
 

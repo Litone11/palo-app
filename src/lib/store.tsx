@@ -315,6 +315,8 @@ export function useStore(): Store {
 export const live = <T extends { deleted_at: string | null }>(rows: T[]) => rows.filter((r) => !r.deleted_at);
 
 export const byOrder = (a: Folder, b: Folder) => a.sort_order - b.sort_order || a.name.localeCompare(b.name);
+/** Pelo nome, como num dicionário: sem olhar a maiúsculas nem a acentos. */
+export const byName = (a: Folder, b: Folder) => a.name.localeCompare(b.name, 'pt', { sensitivity: 'base' }) || a.sort_order - b.sort_order;
 
 export const noteTitle = (note: Note) => note.title.trim() || 'Nota sem título';
 

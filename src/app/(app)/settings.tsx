@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { Platform, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
+import { setListOrder, useListOrder, type ListOrder } from '@/lib/prefs';
 import { supabase } from '@/lib/supabase';
 import { space } from '@/theme/tokens';
 import { useTheme, type Appearance } from '@/theme/theme';
@@ -18,6 +19,7 @@ const shortcuts: [string, string][] = [
 export default function Settings() {
   const { session } = useAuth();
   const { appearance, setAppearance } = useTheme();
+  const listOrder = useListOrder();
 
   return (
     <Page title="Definições" icon={<TitleIcon name="settings-outline" />}>
@@ -32,6 +34,21 @@ export default function Settings() {
             { value: 'dark', label: 'Escuro' },
           ]}
         />
+      </View>
+
+      <SectionHeader title="Áreas e projetos" />
+      <View style={{ paddingVertical: space[3], gap: space[2] }}>
+        <Segmented<ListOrder>
+          value={listOrder}
+          onChange={setListOrder}
+          options={[
+            { value: 'manual', label: 'Manual' },
+            { value: 'alpha', label: 'Alfabética' },
+          ]}
+        />
+        <Text variant="meta" color="textTertiary">
+          {listOrder === 'manual' ? 'Na barra lateral, arrasta as áreas e os projetos para os pores pela ordem que quiseres.' : 'Na barra lateral, as áreas e os projetos ficam por ordem alfabética.'}
+        </Text>
       </View>
 
       <SectionHeader title="Conta" />
