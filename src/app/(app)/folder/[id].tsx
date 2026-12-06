@@ -7,7 +7,7 @@ import { ContextMenu } from '@/components/ContextMenu';
 import { FolderGlyph, FolderLook, Swatches, folderGlyph } from '@/components/FolderLook';
 import { useFrame } from '@/components/editing';
 import { ReorderItem, useReorder, type ReorderSlot } from '@/components/Reorder';
-import { FolderMenu, NewTaskButton, useCapture } from '@/components/Shell';
+import { AreaMenu, FolderMenu, NewTaskButton, useCapture } from '@/components/Shell';
 import { TaskSection, useSticky } from '@/components/TaskList';
 import { formatShortDate, relativeAge } from '@/lib/dates';
 import { folderNotes, folderTasks, progress } from '@/lib/folders';
@@ -71,7 +71,7 @@ function FolderPage({ folder }: { folder: Folder }) {
     completeFolder(f);
   };
   const [showDone, setShowDone] = useState(false);
-  const [menuPage, setMenuPage] = useState<'menu' | 'look'>('menu');
+  const [menuPage, setMenuPage] = useState<'menu' | 'look' | 'area'>('menu');
   const [fresh] = useState(!folder.name);
 
   const update = (patch: Partial<Folder>) => store.updateFolder(folder.id, patch);
@@ -143,13 +143,16 @@ function FolderPage({ folder }: { folder: Folder }) {
       subtitle={completed ? `Projeto concluído a ${formatShortDate(folder.completed_at!)}` : undefined}
       actions={
         <>
-          <Anchored width={menuPage === 'look' ? 290 : 220} trigger={(openMenu) => <GhostIcon icon="ellipsis-horizontal" label="Mais" onPress={(e) => { setMenuPage('menu'); openMenu(e); }} />}>
+          <Anchored width={menuPage === 'look' ? 290 : 240} trigger={(openMenu) => <GhostIcon icon="ellipsis-horizontal" label="Mais" onPress={(e) => { setMenuPage('menu'); openMenu(e); }} />}>
             {(close) => menuPage === 'look' ? (
               <FolderLook folder={folder} onChange={update} onDone={close} />
+            ) : menuPage === 'area' ? (
+              <AreaMenu folder={folder} close={close} />
             ) : (
               <>
                 <Menu>
                   {!archived && <MenuItem icon="happy-outline" label={isArea ? 'Cor e símbolo…' : 'Símbolo…'} onPress={() => setMenuPage('look')} />}
+                  {isProject && areas.length > 0 && <MenuItem icon="cube-outline" label="Mudar de área…" detail={area?.name || 'Nenhuma'} onPress={() => setMenuPage('area')} />}
                   <MenuItem icon={other === ParaCategory.Areas ? 'cube-outline' : 'ellipse-outline'} label={`Tornar ${singular[other].toLowerCase()}`} onPress={() => { update({ category: other, ...(other !== ParaCategory.Projects ? { parent_area_id: null } : {}) }); close(); }} />
                   {isProject &&
                     (completed ? (
@@ -170,21 +173,9 @@ function FolderPage({ folder }: { folder: Folder }) {
         </>
       }>
       <View style={{ gap: isArea ? 30 : 26 }}>
-        {/* As propriedades do projeto: cada uma diz o que é e o que tem. */}
-        {(isProject || archived) && (
+        {/* Arquivado ou concluído: o botão para o trazer de volta. */}
+        {(completed || archived) && (
           <View style={styles.props}>
-            {isProject && areas.length > 0 && (
-              <Anchored width={260} trigger={(openMenu) => <PropChip dot={area?.color_hex} label="Área" value={area?.name || 'Nenhuma'} onPress={openMenu} />}>
-                {(close) => (
-                  <Menu>
-                    <MenuItem icon="remove-circle-outline" label="Nenhuma" checked={!folder.parent_area_id} onPress={() => { update({ parent_area_id: null }); close(); }} />
-                    {areas.map((a) => (
-                      <MenuItem key={a.id} icon="cube-outline" label={a.name || 'Sem nome'} checked={folder.parent_area_id === a.id} onPress={() => { update({ parent_area_id: a.id }); close(); }} />
-                    ))}
-                  </Menu>
-                )}
-              </Anchored>
-            )}
             {archived && <Button kind="secondary" title="Tirar do arquivo" icon="arrow-undo-outline" onPress={() => update({ category: ParaCategory.Projects, is_archived: false })} />}
             {completed && <Button kind="secondary" title="Reabrir" icon="arrow-undo-outline" onPress={() => update({ completed_at: null })} />}
           </View>
@@ -293,25 +284,6 @@ function LookButton({ label, onPress, children }: { label: string; onPress: (e: 
       hitSlop={6}
       style={(state) => [styles.lookButton, smooth, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.well }]}>
       {children}
-    </Pressable>
-  );
-}
-
-/** Uma propriedade do projeto: o nome a apagado, o valor a cheio, e às vezes um ponto de cor. */
-function PropChip({ label, value, dot, onPress }: { label: string; value: string; dot?: string; onPress: (e: GestureResponderEvent) => void }) {
-  const c = useColors();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}: ${value}`}
-      style={(state) => {
-        const on = (state as Hover).hovered || state.pressed;
-        return [styles.chip, smooth, { backgroundColor: on ? c.well : c.surface, borderColor: on ? c.borderHover : c.border }];
-      }}>
-      {dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
-      <Text variant="meta" color="textQuaternary">{label}</Text>
-      <Text variant="meta" style={{ fontWeight: '500' }}>{value}</Text>
     </Pressable>
   );
 }

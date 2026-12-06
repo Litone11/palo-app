@@ -22,7 +22,7 @@ import { FolderGlyph, FolderLook } from './FolderLook';
 
 import { FrameProvider, useFrame, type DropTarget } from './editing';
 import { KeyboardShortcuts, SearchPalette, SelectionBar, TaskMenuHost } from './interaction';
-import { ReorderItem, useReorder } from './Reorder';
+import { ReorderItem, useReorder, type DropOut } from './Reorder';
 import { TaskEditor } from './tasks';
 
 // ── Abrir uma tarefa e criar uma nova ────────────────────────────────────────
@@ -178,7 +178,8 @@ export function Sidebar() {
   const tree = useFolderTree();
   const { setSearchOpen } = useFrame();
   const manual = useListOrder() === 'manual';
-  const loose = useReorderFolders('loose', tree.loose, manual);
+  const move = useMoveProject();
+  const loose = useReorderFolders('loose', tree.loose, manual, move);
   const areas = useReorderFolders('area', tree.areas.map((a) => a.area), manual);
   const lifted = [{ backgroundColor: c.sidebar, borderRadius: radius.sm }, elevation(2, c)];
 
@@ -202,7 +203,7 @@ export function Sidebar() {
           </View>
         ))}
 
-        {tree.loose.length > 0 && <SideLabel>Projetos</SideLabel>}
+        {tree.loose.length > 0 && <View {...webData({ loose: '1' })}><SideLabel>Projetos</SideLabel></View>}
         {tree.loose.map((p, i) => (
           <ReorderItem key={p.id} slot={loose(i)} lifted={lifted}>
             {(grip) => grip(<ContextMenu width={290} menu={(close) => <FolderMenu folder={p} close={close} />}><ProjectLink folder={p} active={path === `/folder/${p.id}`} /></ContextMenu>)}
@@ -230,13 +231,66 @@ export function Sidebar() {
 }
 
 /** A ordem à mão de um grupo de pastas da sidebar, guardada no `sort_order`. */
-function useReorderFolders(group: string, list: Folder[], enabled: boolean) {
+function useReorderFolders(group: string, list: Folder[], enabled: boolean, out?: DropOut) {
   const { updateFolder } = useStore();
   return useReorder(
     group,
     list.map((f) => f.id),
     (ids) => ids.forEach((id, i) => list.find((f) => f.id === id)?.sort_order !== i && updateFolder(id, { sort_order: i })),
     enabled,
+    out,
+  );
+}
+
+/**
+ * Um projeto arrastado para fora do seu grupo na sidebar: por cima de outra
+ * área, passa para ela (e vai para o fim); por cima dos projetos soltos, sai
+ * da área. A área por baixo acende-se enquanto se arrasta.
+ */
+function useMoveProject(): DropOut {
+  const { folders, updateFolder } = useStore();
+  const { setDropHover } = useFrame();
+  const targetAt = (id: string, x: number, y: number): string | null | undefined => {
+    if (x < 0) return undefined;
+    const el = document.elementsFromPoint(x, y).find((e) => !e.closest(`[data-reorder$=":${id}"]`));
+    const box = el?.closest('[data-reorder^="area:"], [data-reorder^="loose:"], [data-loose]');
+    if (!box) return undefined;
+    const key = box.getAttribute('data-reorder');
+    return key?.startsWith('area:') ? key.slice('area:'.length) : null;
+  };
+  return {
+    over: (id, x, y) => {
+      const to = targetAt(id, x, y);
+      const from = folders.find((f) => f.id === id)?.parent_area_id ?? null;
+      setDropHover(to && to !== from ? `folder:${to}` : null);
+    },
+    drop: (id, x, y) => {
+      setDropHover(null);
+      const to = targetAt(id, x, y);
+      const project = folders.find((f) => f.id === id);
+      if (to === undefined || !project || to === (project.parent_area_id ?? null)) return false;
+      const siblings = live(folders).filter((f) => f.category === ParaCategory.Projects && (f.parent_area_id ?? null) === to);
+      updateFolder(id, { parent_area_id: to, sort_order: siblings.reduce((m, f) => Math.max(m, f.sort_order), -1) + 1 });
+      return true;
+    },
+  };
+}
+
+/** Escolher a área de um projeto: nenhuma, ou uma das áreas. */
+export function AreaMenu({ folder, close }: { folder: Folder; close: () => void }) {
+  const { folders, updateFolder } = useStore();
+  const areas = live(folders).filter((f) => f.category === ParaCategory.Areas && !f.completed_at).sort(byOrder);
+  const pick = (parent_area_id: string | null) => {
+    updateFolder(folder.id, { parent_area_id });
+    close();
+  };
+  return (
+    <Menu>
+      <MenuItem icon="remove-circle-outline" label="Nenhuma" checked={!folder.parent_area_id} onPress={() => pick(null)} />
+      {areas.map((a) => (
+        <MenuItem key={a.id} icon="cube-outline" label={a.name || 'Sem nome'} checked={folder.parent_area_id === a.id} onPress={() => pick(a.id)} />
+      ))}
+    </Menu>
   );
 }
 
@@ -245,7 +299,8 @@ function AreaBlock({ area, projects, grip, manual }: { area: Folder; projects: F
   const c = useColors();
   const path = usePathname();
   const { dropHover } = useFrame();
-  const subs = useReorderFolders(`sub:${area.id}`, projects, manual);
+  const move = useMoveProject();
+  const subs = useReorderFolders(`sub:${area.id}`, projects, manual, move);
   const hovered = dropHover === `folder:${area.id}`;
   const lifted = [{ backgroundColor: c.sidebar, borderRadius: radius.xs }, elevation(2, c)];
   return (
@@ -281,18 +336,20 @@ function AreaBlock({ area, projects, grip, manual }: { area: Folder; projects: F
 /** O menu do clique direito numa área ou num projeto (na sidebar, nos cartões). */
 export function FolderMenu({ folder, close }: { folder: Folder; close: () => void }) {
   const store = useStore();
-  const [page, setPage] = useState<'menu' | 'look'>('menu');
+  const [page, setPage] = useState<'menu' | 'look' | 'area'>('menu');
   const { open } = useFrame();
   const trash = useTrash();
   const completeProject = useCompleteProject();
   const isProject = folder.category === ParaCategory.Projects;
   const go = () => router.navigate(`/folder/${folder.id}`);
+  if (page === 'area') return <AreaMenu folder={folder} close={close} />;
   if (page === 'look') return <FolderLook folder={folder} onChange={(patch) => store.updateFolder(folder.id, patch)} onDone={close} />;
   return (
     <>
       <Menu>
         <MenuItem icon="open-outline" label="Abrir" onPress={() => { close(); go(); }} />
         <MenuItem icon="happy-outline" label={isProject ? 'Símbolo…' : 'Cor e símbolo…'} onPress={() => setPage('look')} />
+        {isProject && <MenuItem icon="cube-outline" label="Mudar de área…" onPress={() => setPage('area')} />}
         <MenuItem icon="add" label="Nova tarefa" onPress={() => {
           close();
           go();

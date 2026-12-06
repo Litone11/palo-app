@@ -7,7 +7,13 @@ import { webData } from '@/lib/web';
 import { timing } from '@/theme/motion';
 
 type Drag = { id: string; from: number; target: number; size: number };
-type Handlers = { start: (id: string) => void; move: (dy: number) => void; end: () => number; commit: () => void };
+type Handlers = { start: (id: string) => void; move: (dy: number, x: number, y: number) => void; end: (x: number, y: number) => number | null; commit: () => void; cancel: () => void };
+
+/**
+ * Largar fora do grupo: `over` diz, enquanto se arrasta, por cima de quê se
+ * está (para o acender); `drop` decide se ficou lá (true) ou se volta ao grupo.
+ */
+export type DropOut = { over: (id: string, x: number, y: number) => void; drop: (id: string, x: number, y: number) => boolean };
 
 /** O que cada elemento de um grupo arrastável precisa de saber. */
 export type ReorderSlot = { id: string; group: string; offset: number; dragging: boolean; moving: boolean; enabled: boolean; handlers: Handlers };
@@ -17,7 +23,7 @@ export type ReorderSlot = { id: string; group: string; offset: number; dragging:
  * as outras abrem-lhe lugar, a deslizar; ao largar, `onCommit` recebe a ordem
  * nova. Cada elemento é um `ReorderItem` com o `slot(i)` dele.
  */
-export function useReorder(group: string, ids: string[], onCommit: (ids: string[]) => void, enabled = true) {
+export function useReorder(group: string, ids: string[], onCommit: (ids: string[]) => void, enabled = true, out?: DropOut) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const latest = useRef(drag);
   const rects = useRef<{ top: number; h: number }[]>([]);
@@ -51,16 +57,23 @@ export function useReorder(group: string, ids: string[], onCommit: (ids: string[
       const from = ids.indexOf(id);
       put({ id, from, target: from, size: size(from) });
     },
-    move: (dy) => {
+    move: (dy, x, y) => {
       const d = latest.current;
       if (!d) return;
+      out?.over(d.id, x, y);
       const target = targetFor(d.from, dy);
       if (target !== d.target) put({ ...d, target });
     },
     // Quanto a arrastada ainda tem de andar até ao lugar onde fica.
-    end: () => {
+    end: (x, y) => {
       const d = latest.current;
       if (!d) return 0;
+      // Fora da caixa do grupo, e aceite lá: sai do grupo, não muda de lugar nele.
+      const first = rects.current[0];
+      const last = rects.current[rects.current.length - 1];
+      const outside = y < first.top - 4 || y > last.top + last.h + 4;
+      if (out && outside && out.drop(d.id, x, y)) return null;
+      out?.over(d.id, -1, -1);
       let to = 0;
       if (d.target > d.from) for (let i = d.from + 1; i <= d.target; i++) to += size(i);
       else for (let i = d.target; i < d.from; i++) to -= size(i);
@@ -76,6 +89,7 @@ export function useReorder(group: string, ids: string[], onCommit: (ids: string[
       }
       put(null);
     },
+    cancel: () => put(null),
   };
 
   const shift = (i: number) => {
@@ -143,16 +157,21 @@ export function ReorderItem({
       active.current = true;
       latest.current.start(id);
     },
-    onUpdate: (e: { translationY: number }) => {
+    onUpdate: (e: { translationY: number; absoluteX: number; absoluteY: number }) => {
       if (!active.current) return;
       ty.set(e.translationY);
-      latest.current.move(e.translationY);
+      latest.current.move(e.translationY, e.absoluteX, e.absoluteY);
     },
-    onFinalize: () => {
+    onFinalize: (e: { absoluteX: number; absoluteY: number }) => {
       if (!active.current) return;
       active.current = false;
       swallowNextClick();
-      const to = latest.current.end();
+      const to = latest.current.end(e.absoluteX, e.absoluteY);
+      if (to === null) {
+        ty.set(0);
+        latest.current.cancel();
+        return;
+      }
       ty.set(withTiming(to, timing.fast));
       setTimeout(() => {
         latest.current.commit();
