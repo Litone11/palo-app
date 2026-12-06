@@ -6,20 +6,21 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 import { addDays, isWeekend, sameDay, startOfDay } from '@/lib/dates';
 import { haptic } from '@/lib/haptics';
 import { useStore } from '@/lib/store';
+import { webData } from '@/lib/web';
 import { elevation, radius, tabular, withAlpha } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Icon, Text } from '@/ui';
 
 import { EventChip, RESIZE_EDGE, Ring, useEntryGesture } from './Chip';
 import { measure, rectNow, useCalendar, type Rect, type Target } from './context';
-import { clock, dayKey, daysBetween, DEFAULT_SPAN, layoutTimed, useCalendarDays, type Entry } from './model';
+import { clicks, clock, dayKey, daysBetween, DEFAULT_SPAN, layoutTimed, useCalendarDays, type Entry } from './model';
 
 export const HOUR = 52;
 const GUTTER = 54;
 const SNAP = 15;
 const TOP = 10;
 const ALL_DAY_ROWS = 3;
-const DOUBLE_MS = 350;
+const DOUBLE_MS = 500;
 const weekdayShort = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** O nome do dia em maiúsculas pequenas, como nos cabeçalhos de tabela. */
 const caps = { textTransform: 'uppercase', letterSpacing: 0.44 } as const;
@@ -168,7 +169,8 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
   const tapAllDay = (d: Date, e: GestureResponderEvent) => {
     const key = dayKey(d);
     const at = e.timeStamp;
-    const double = lastTap.current?.key === key && at - lastTap.current.at < DOUBLE_MS;
+    const n = clicks(e);
+    const double = n ? n === 2 : lastTap.current?.key === key && at - lastTap.current.at < DOUBLE_MS;
     lastTap.current = double ? null : { key, at };
     select(d);
     if (double) measure(e.currentTarget).then((r) => create(d, null, r));
@@ -253,6 +255,7 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
                 <Pressable
                   key={d.toISOString()}
                   onPress={(e) => tapAllDay(d, e)}
+                  {...webData({ day: dayKey(d) })}
                   style={[
                     styles.allDayCell,
                     { width: colWidth, borderRightColor: c.gridLine },

@@ -14,9 +14,9 @@ import { useTrash } from '@/lib/useTrash';
 import { spring, timing } from '@/theme/motion';
 import { font, layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors, useDense } from '@/theme/theme';
-import { Anchored, Field, Icon, IconButton, Menu, MenuItem, Sheet, Text, ToolChip, ToolIconButton, Touchable, useIsWide, type IconName } from '@/ui';
+import { Anchored, Field, Icon, Menu, MenuItem, Sheet, Text, ToolChip, ToolIconButton, Touchable, useIsWide, type IconName } from '@/ui';
 
-import { WhenButton, WhenPicker, whenText } from './WhenPicker';
+import { WhenPicker, whenText } from './WhenPicker';
 import { useFrame } from './editing';
 
 /**
@@ -492,8 +492,9 @@ function BarIcon({ icon, label, active, onPress }: { icon: IconName; label: stri
 }
 
 /**
- * A tarefa aberta. `inline` é o cartão na lista; `pop` é o do calendário: o
- * título e o quando, e uma barra de ícones no fundo. As notas e os passos só
+ * A tarefa aberta, igual em todo o lado: o título e o quando, e uma barra de
+ * ícones no fundo. `inline` é o cartão na lista, `pop` o do calendário; sem
+ * nenhum, a folha do telemóvel. As notas e os passos só
  * aparecem quando se pedem (ou quando já os há), para não parecerem obrigatórios.
  */
 export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean; pop?: boolean }) {
@@ -564,229 +565,139 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
             );
   const folderLabel = folder ? (heading ? `${folder.name} › ${heading.title || 'Secção'}` : folder.name) : 'Sem pasta';
 
-  const body = (
-    <>
-      <View style={styles.editorHead}>
-        <View style={{ paddingTop: inline ? 4 : 3 }}>
-          <Checkbox
-            size={check}
-            checked={task.is_completed}
-            label={task.title || 'Nova tarefa'}
-            onPress={() => {
-              if (!task.is_completed) linger(task.id);
-              store.toggleTask(task);
-            }}
-          />
-        </View>
-        <Field
-          bare
-          variant={inline ? 'row' : 'headline'}
-          value={task.title}
-          onChangeText={(title) => update({ title })}
-          placeholder="Nome da tarefa"
-          multiline
-          {...oneRow}
-          ref={titleRef}
-          style={[{ flex: 1 }, inline && styles.cardTitle, done]}
-          autoFocus={!task.title || inline}
-        />
-        {!inline && <IconButton icon="close" label="Fechar" onPress={onClose} />}
-      </View>
-
-      <View style={[styles.editorBody, { paddingLeft: indent }]}>
-        <Field
-          bare
-          value={task.notes}
-          onChangeText={(notes) => update({ notes })}
-          placeholder="Notas"
-          multiline
-          {...oneRow}
-          ref={notesRef}
-          style={[styles.notes, inline && styles.notesWide, { color: c.textSecondary }]}
-        />
-
-        <View style={styles.steps}>
-          {steps.map((s) => (
-            <StepRow key={s.id} item={s} inline={inline} />
-          ))}
-          <View style={styles.stepAdd}>
-            <View style={styles.stepIcon}>
-              <Icon name="add" size={13} color="textQuaternary" />
-            </View>
-            <Field
-              bare
-              value={step}
-              onChangeText={setStep}
-              placeholder="Passo"
-              submitBehavior="submit"
-              onSubmitEditing={() => {
-                if (!step.trim()) return;
-                store.addChecklistItem(task.id, step.trim());
-                setStep('');
+  const whenLabel = whenText(task);
+  const whenIcon: IconName = task.when_bucket === 'evening' ? 'moon-outline' : task.has_when_time ? 'time-outline' : 'calendar-outline';
+  const notesOpen = showNotes || !!task.notes;
+  const stepsOpen = showSteps || steps.length > 0;
+  const meta = [whenLabel, task.recurrence ? recurrenceName(task.recurrence) : null].filter(Boolean).join(' · ');
+  const card = (
+    <View>
+      <View style={styles.popMain}>
+        <View style={styles.editorHead}>
+          <View style={{ paddingTop: 3 }}>
+            <Checkbox
+              size={check}
+              checked={task.is_completed}
+              label={task.title || 'Nova tarefa'}
+              onPress={() => {
+                if (!task.is_completed) linger(task.id);
+                store.toggleTask(task);
               }}
-              style={[{ flex: 1 }, inline && styles.stepText]}
             />
           </View>
+          <Field
+            bare
+            value={task.title}
+            onChangeText={(title) => update({ title })}
+            placeholder="Nome da tarefa"
+            multiline
+            {...oneRow}
+            ref={titleRef}
+            style={[{ flex: 1 }, inline ? styles.cardTitle : styles.popTitle, done]}
+            autoFocus={!task.title || inline}
+          />
         </View>
+
+        {(meta || notesOpen || stepsOpen) && (
+          <View style={[styles.popBody, { paddingLeft: indent }]}>
+            {meta ? (
+              <Anchored width={300} trigger={(open) => (
+                <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Quando: ${meta}`} style={styles.popWhen}>
+                  <Icon name={whenIcon} size={12} color="chipOnText" />
+                  <Text variant="meta" color="chipOnText" numberOfLines={1}>{meta}</Text>
+                </Pressable>
+              )}>
+                {(close) => <WhenPicker value={task} onChange={update} onClose={close} />}
+              </Anchored>
+            ) : null}
+            {notesOpen && (
+              <Field
+                bare
+                value={task.notes}
+                onChangeText={(notes) => update({ notes })}
+                onBlur={() => !task.notes.trim() && setShowNotes(false)}
+                placeholder="Notas"
+                multiline
+                {...oneRow}
+                ref={notesRef}
+                style={[styles.notes, styles.notesWide, { color: c.textSecondary }]}
+              />
+            )}
+            {stepsOpen && (
+              <View style={styles.steps}>
+                {steps.map((s) => (
+                  <StepRow key={s.id} item={s} inline />
+                ))}
+                <View style={styles.stepAdd}>
+                  <View style={styles.stepIcon}>
+                    <Icon name="add" size={13} color="textQuaternary" />
+                  </View>
+                  <Field
+                    bare
+                    ref={stepRef}
+                    value={step}
+                    onChangeText={setStep}
+                    onBlur={() => !step.trim() && setShowSteps(false)}
+                    placeholder="Passo"
+                    submitBehavior="submit"
+                    onSubmitEditing={() => {
+                      if (!step.trim()) return;
+                      store.addChecklistItem(task.id, step.trim());
+                      setStep('');
+                    }}
+                    style={[{ flex: 1 }, styles.stepText]}
+                  />
+                </View>
+              </View>
+            )}
+          </View>
+        )}
       </View>
 
-      <View style={[styles.editorFoot, { borderTopColor: c.border }]}>
-        <View style={styles.chips}>
-          <WhenButton task={task} onChange={update} />
-
-          <Anchored width={240} trigger={(open) => <ToolChip icon="repeat-outline" label={task.recurrence ? recurrenceName(task.recurrence) : 'Repetir'} active={!!task.recurrence} onPress={open} />}>
-            {repeatMenu}
-          </Anchored>
-
-          <Anchored width={260} trigger={(open) => <ToolChip folder icon="folder-outline" label={folderLabel} onPress={open} />}>
-            {folderMenu}
-          </Anchored>
-        </View>
-
-        <View style={styles.footActions}>
-          <Anchored width={164} trigger={(open) => <ToolIconButton icon="ellipsis-horizontal" label="Mais opções" onPress={open} />}>
-            {(close) => <PriorityMenu value={task.priority} onPick={(p) => { update({ priority: p }); close(); }} />}
-          </Anchored>
-          <ToolIconButton danger icon="trash-outline" label="Apagar tarefa" onPress={onTrash} />
-        </View>
+      <View style={[styles.popBar, { backgroundColor: c.bar, borderTopColor: c.border }]}>
+        <Anchored width={300} trigger={(open) => <BarIcon icon={whenIcon} label={whenLabel ? `Quando: ${whenLabel}` : 'Quando'} active={!!whenLabel} onPress={open} />}>
+          {(close) => <WhenPicker value={task} onChange={update} onClose={close} />}
+        </Anchored>
+        <Anchored width={240} trigger={(open) => <BarIcon icon="repeat-outline" label={task.recurrence ? recurrenceName(task.recurrence) : 'Repetir'} active={!!task.recurrence} onPress={open} />}>
+          {repeatMenu}
+        </Anchored>
+        <BarIcon
+          icon="reader-outline"
+          label="Notas"
+          active={!!task.notes}
+          onPress={() => {
+            focusNext.current = 'notes';
+            if (notesOpen) notesRef.current?.focus();
+            else setShowNotes(true);
+          }}
+        />
+        <BarIcon
+          icon="checkbox-outline"
+          label="Passos"
+          active={steps.length > 0}
+          onPress={() => {
+            focusNext.current = 'steps';
+            if (stepsOpen) stepRef.current?.focus();
+            else setShowSteps(true);
+          }}
+        />
+        <View style={[styles.barRule, { backgroundColor: c.border }]} />
+        <Anchored width={260} trigger={(open) => <ToolChip icon="folder-outline" label={folderLabel} active={!!folder} onPress={open} />}>
+          {folderMenu}
+        </Anchored>
+        <View style={{ flex: 1 }} />
+        <Anchored width={164} trigger={(open) => <ToolIconButton icon="ellipsis-horizontal" label="Mais opções" onPress={open} />}>
+          {(close) => <PriorityMenu value={task.priority} onPick={(p) => { update({ priority: p }); close(); }} />}
+        </Anchored>
+        <ToolIconButton danger icon="trash-outline" label="Apagar tarefa" onPress={onTrash} />
       </View>
-    </>
+    </View>
   );
 
-  if (pop) {
-    const whenLabel = whenText(task);
-    const whenIcon: IconName = task.when_bucket === 'evening' ? 'moon-outline' : task.has_when_time ? 'time-outline' : 'calendar-outline';
-    const notesOpen = showNotes || !!task.notes;
-    const stepsOpen = showSteps || steps.length > 0;
-    const meta = [whenLabel, task.recurrence ? recurrenceName(task.recurrence) : null].filter(Boolean).join(' · ');
-    return (
-      <View>
-        <View style={styles.popMain}>
-          <View style={styles.editorHead}>
-            <View style={{ paddingTop: 3 }}>
-              <Checkbox
-                size={check}
-                checked={task.is_completed}
-                label={task.title || 'Nova tarefa'}
-                onPress={() => {
-                  if (!task.is_completed) linger(task.id);
-                  store.toggleTask(task);
-                }}
-              />
-            </View>
-            <Field
-              bare
-              value={task.title}
-              onChangeText={(title) => update({ title })}
-              placeholder="Nome da tarefa"
-              multiline
-              {...oneRow}
-              ref={titleRef}
-              style={[{ flex: 1 }, styles.popTitle, done]}
-              autoFocus={!task.title}
-            />
-          </View>
-
-          {(meta || notesOpen || stepsOpen) && (
-            <View style={[styles.popBody, { paddingLeft: indent }]}>
-              {meta ? (
-                <Anchored width={300} trigger={(open) => (
-                  <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Quando: ${meta}`} style={styles.popWhen}>
-                    <Icon name={whenIcon} size={12} color="chipOnText" />
-                    <Text variant="meta" color="chipOnText" numberOfLines={1}>{meta}</Text>
-                  </Pressable>
-                )}>
-                  {(close) => <WhenPicker value={task} onChange={update} onClose={close} />}
-                </Anchored>
-              ) : null}
-              {notesOpen && (
-                <Field
-                  bare
-                  value={task.notes}
-                  onChangeText={(notes) => update({ notes })}
-                  onBlur={() => !task.notes.trim() && setShowNotes(false)}
-                  placeholder="Notas"
-                  multiline
-                  {...oneRow}
-                  ref={notesRef}
-                  style={[styles.notes, styles.notesWide, { color: c.textSecondary }]}
-                />
-              )}
-              {stepsOpen && (
-                <View style={styles.steps}>
-                  {steps.map((s) => (
-                    <StepRow key={s.id} item={s} inline />
-                  ))}
-                  <View style={styles.stepAdd}>
-                    <View style={styles.stepIcon}>
-                      <Icon name="add" size={13} color="textQuaternary" />
-                    </View>
-                    <Field
-                      bare
-                      ref={stepRef}
-                      value={step}
-                      onChangeText={setStep}
-                      onBlur={() => !step.trim() && setShowSteps(false)}
-                      placeholder="Passo"
-                      submitBehavior="submit"
-                      onSubmitEditing={() => {
-                        if (!step.trim()) return;
-                        store.addChecklistItem(task.id, step.trim());
-                        setStep('');
-                      }}
-                      style={[{ flex: 1 }, styles.stepText]}
-                    />
-                  </View>
-                </View>
-              )}
-            </View>
-          )}
-        </View>
-
-        <View style={[styles.popBar, { backgroundColor: c.bar, borderTopColor: c.border }]}>
-          <Anchored width={300} trigger={(open) => <BarIcon icon={whenIcon} label={whenLabel ? `Quando: ${whenLabel}` : 'Quando'} active={!!whenLabel} onPress={open} />}>
-            {(close) => <WhenPicker value={task} onChange={update} onClose={close} />}
-          </Anchored>
-          <Anchored width={240} trigger={(open) => <BarIcon icon="repeat-outline" label={task.recurrence ? recurrenceName(task.recurrence) : 'Repetir'} active={!!task.recurrence} onPress={open} />}>
-            {repeatMenu}
-          </Anchored>
-          <BarIcon
-            icon="reader-outline"
-            label="Notas"
-            active={!!task.notes}
-            onPress={() => {
-              focusNext.current = 'notes';
-              if (notesOpen) notesRef.current?.focus();
-              else setShowNotes(true);
-            }}
-          />
-          <BarIcon
-            icon="checkbox-outline"
-            label="Passos"
-            active={steps.length > 0}
-            onPress={() => {
-              focusNext.current = 'steps';
-              if (stepsOpen) stepRef.current?.focus();
-              else setShowSteps(true);
-            }}
-          />
-          <View style={[styles.barRule, { backgroundColor: c.border }]} />
-          <Anchored width={260} trigger={(open) => <ToolChip icon="folder-outline" label={folderLabel} active={!!folder} onPress={open} />}>
-            {folderMenu}
-          </Anchored>
-          <View style={{ flex: 1 }} />
-          <Anchored width={164} trigger={(open) => <ToolIconButton icon="ellipsis-horizontal" label="Mais opções" onPress={open} />}>
-            {(close) => <PriorityMenu value={task.priority} onPick={(p) => { update({ priority: p }); close(); }} />}
-          </Anchored>
-          <ToolIconButton danger icon="trash-outline" label="Apagar tarefa" onPress={onTrash} />
-        </View>
-      </View>
-    );
-  }
-  if (inline) return <View style={styles.cardInner}>{body}</View>;
+  if (inline || pop) return card;
   return (
-    <ScrollView contentContainerStyle={styles.editor} keyboardShouldPersistTaps="handled">
-      {body}
+    <ScrollView keyboardShouldPersistTaps="handled">
+      {card}
     </ScrollView>
   );
 }
@@ -811,15 +722,11 @@ const styles = StyleSheet.create({
   addRing: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   hints: { flexDirection: 'row', gap: 4 },
   hint: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.sm },
-  // A tarefa aberta: o cartão do Juice, com 16/18/14 por dentro e 12 entre o
-  // cabeçalho, o corpo e a barra; no telemóvel, a mesma ordem numa folha.
-  editor: { padding: space[5], gap: 12 },
-  card: { marginVertical: 14, marginHorizontal: -4, borderRadius: radius.md, borderWidth: 1 },
-  cardInner: { paddingTop: 16, paddingHorizontal: 18, paddingBottom: 14, gap: 12 },
+  // A tarefa aberta no sítio, na lista: o mesmo cartão do calendário, com a barra no fundo.
+  card: { marginVertical: 14, marginHorizontal: -4, borderRadius: radius.md, borderWidth: 1, overflow: 'hidden' },
   editorHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
   cardTitle: { ...font('400'), fontSize: 14.5, lineHeight: 19.5, letterSpacing: -0.1, paddingVertical: 2 },
-  editorBody: { gap: 10 },
-  // O cartão do calendário: o título e o que já há; por baixo, a barra.
+  // A tarefa aberta (na lista, no calendário, na folha do telemóvel): o título e o que já há; por baixo, a barra.
   popMain: { paddingTop: 16, paddingHorizontal: 18, paddingBottom: 16, gap: 8 },
   popTitle: { ...font('500'), fontSize: 15.5, lineHeight: 21, letterSpacing: -0.2, paddingVertical: 1 },
   popBody: { gap: 10 },
@@ -835,9 +742,6 @@ const styles = StyleSheet.create({
   stepRemove: { width: 20, height: 20, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   stepAdd: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 26, paddingVertical: 2 },
   stepIcon: { width: 13, height: 13, alignItems: 'center', justifyContent: 'center' },
-  editorFoot: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 11, borderTopWidth: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, flexShrink: 1 },
-  footActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   priorityMenu: { padding: 5, gap: 2 },
   priorityLabel: { textTransform: 'uppercase', letterSpacing: 0.42, paddingTop: 4, paddingHorizontal: 8, paddingBottom: 3 },
   priorityItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 28, paddingHorizontal: 8 },

@@ -2,13 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent, type ScrollViewInstance } from 'react-native';
 
 import { addDays, isWeekend, sameDay, startOfDay } from '@/lib/dates';
+import { webData } from '@/lib/web';
 import { radius, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Icon, Text } from '@/ui';
 
 import { CHIP_HEIGHT, EventChip } from './Chip';
 import { measure, rectNow, useCalendar, type Rect } from './context';
-import { dayKey, daysBetween, useCalendarDays, weekOf } from './model';
+import { clicks, dayKey, daysBetween, useCalendarDays, weekOf } from './model';
 
 const weekdayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const smooth = Platform.OS === 'web' ? ({ transitionProperty: 'background-color', transitionDuration: '120ms' } as object) : null;
@@ -18,7 +19,7 @@ const HEAD = 20;
 const GAP = 4;
 const PAD = 6;
 /** Dois cliques seguidos no mesmo dia, até este intervalo, criam uma tarefa. */
-const DOUBLE_MS = 350;
+const DOUBLE_MS = 500;
 
 /** Quantas semanas há de cada lado do que se vê; perto da ponta, a janela anda. */
 const WINDOW_WEEKS = 52;
@@ -133,7 +134,7 @@ export function MonthGrid({ anchor, onVisible }: { anchor: Date; onVisible: (mon
   });
   const tap = (d: Date, e: GestureResponderEvent) => {
     select(d);
-    if (isDouble(dayKey(d), e.timeStamp)) measure(e.currentTarget).then((r) => create(d, null, r));
+    if (clicks(e) === 2 || (clicks(e) === 0 && isDouble(dayKey(d), e.timeStamp))) measure(e.currentTarget).then((r) => create(d, null, r));
   };
 
   // Quantas entradas cabem numa célula, com a linha do número em cima. As
@@ -173,6 +174,7 @@ export function MonthGrid({ anchor, onVisible }: { anchor: Date; onVisible: (mon
                   <Pressable
                     key={i}
                     onPress={(e) => tap(d, e)}
+                    {...webData({ day: dayKey(d) })}
                     // Uma célula da grelha, não um botão: tem botões lá dentro.
                     role="cell"
                     aria-selected={isSelected}

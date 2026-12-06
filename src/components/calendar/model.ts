@@ -139,3 +139,12 @@ export function layoutTimed(entries: Entry[]): Map<string, { col: number; cols: 
 
 /** Quantos dias vão de `a` a `b` (negativo se `b` vem antes). */
 export const daysBetween = (a: Date, b: Date) => Math.round((startOfDay(b).getTime() - startOfDay(a).getTime()) / 86_400_000);
+
+/**
+ * Na web, quantos cliques seguidos o sistema contou num clique, com o tempo
+ * de duplo clique que a pessoa escolheu no sistema; 0 se não se souber.
+ */
+export const clicks = (e: { nativeEvent: unknown }) => {
+  const n = (e.nativeEvent as { detail?: number }).detail;
+  return typeof n === 'number' ? n : 0;
+};

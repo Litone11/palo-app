@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { spring, timing } from '@/theme/motion';
@@ -54,18 +54,71 @@ export function Anchored({
 const EXIT_MS = 120;
 
 /**
+ * Depois de um duplo clique fora que abriu outra coisa (`onDoubleOutside`),
+ * o click desse gesto não chega a mais nada: chegava ao fundo do popover
+ * e fechava logo o que acabou de abrir.
+ */
+let eatClick = false;
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!eatClick) return;
+      eatClick = false;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    true,
+  );
+}
+
+/**
  * Um painel pequeno que nasce do botão que o abriu: escolher "Quando", uma
  * pasta, uma cor. No telemóvel não há onde o pendurar, e vira uma folha.
  * Com `beside`, abre ao lado (à direita, ou à esquerda se não couber), como
  * os eventos num calendário: assim não tapa o que está por cima e por baixo.
  */
-export function Popover({ anchor, onClose, children, width = 280, beside }: { anchor: Rect | null; onClose: () => void; children: ReactNode; width?: number; beside?: boolean }) {
+export function Popover({
+  anchor,
+  onClose,
+  onDoubleOutside,
+  children,
+  width = 280,
+  beside,
+}: {
+  anchor: Rect | null;
+  onClose: () => void;
+  /** Um duplo clique fora, no ponto `(x, y)` da janela: o primeiro fechou o popover, o segundo é para o que está por baixo. Devolve se fez alguma coisa. */
+  onDoubleOutside?: (x: number, y: number) => boolean;
+  children: ReactNode;
+  width?: number;
+  beside?: boolean;
+}) {
   const c = useColors();
   const window = useWindowDimensions();
   const wide = window.width >= layout.wideBreakpoint;
   const [shown, setShown] = useState<Rect | null>(anchor);
   const [height, setHeight] = useState(0);
   const progress = useSharedValue(0);
+  // Fechado com um clique fora: sai logo, sem animar, para o clique seguinte
+  // (o segundo de um duplo clique) chegar ao que está por baixo.
+  const instant = useRef(false);
+  // O segundo clique de um duplo clique fora: o primeiro fechou o popover
+  // (que ainda está a sair), este vai para quem está por baixo. No
+  // calendário, dois cliques num dia criam lá uma tarefa com outra aberta.
+  const backdrop = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !shown || !onDoubleOutside) return;
+    const onDown = (e: MouseEvent) => {
+      if (e.detail < 2 || !backdrop.current || e.target !== backdrop.current) return;
+      if (!onDoubleOutside(e.clientX, e.clientY)) return;
+      e.stopPropagation();
+      e.preventDefault();
+      eatClick = true;
+    };
+    document.addEventListener('mousedown', onDown, true);
+    return () => document.removeEventListener('mousedown', onDown, true);
+  }, [shown, onDoubleOutside]);
   // Fica com a última posição enquanto a saída anima.
   if (anchor && anchor !== shown) setShown(anchor);
 
@@ -75,7 +128,15 @@ export function Popover({ anchor, onClose, children, width = 280, beside }: { an
   useEffect(() => {
     if (!wide) return;
     if (anchor) {
+      instant.current = false;
       if (measured) progress.set(withSpring(1, spring.snappy));
+      return;
+    }
+    if (instant.current) {
+      instant.current = false;
+      progress.set(0);
+      setShown(null);
+      setHeight(0);
       return;
     }
     progress.set(withTiming(0, { ...timing.fast, duration: EXIT_MS }));
@@ -111,7 +172,17 @@ export function Popover({ anchor, onClose, children, width = 280, beside }: { an
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fechar" />
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        ref={(n: unknown) => {
+          backdrop.current = n as HTMLElement | null;
+        }}
+        onPress={() => {
+          instant.current = true;
+          onClose();
+        }}
+        accessibilityLabel="Fechar"
+      />
       <Animated.View
         onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
         style={[styles.popover, { left, top, width, backgroundColor: c.raised, borderColor: c.border, ...elevation(2, c) }, style]}>

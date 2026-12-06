@@ -219,6 +219,22 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
     [selected, pop, openEntry, openDay, create, drag, dragStart, dragMove, dragEnd, registerGrid, hidden],
   );
 
+  // Dois cliques num dia com uma tarefa aberta: o primeiro fechou-a, o
+  // segundo (que cai no fundo do popover) cria a tarefa nesse dia.
+  const doubleOutside = useCallback(
+    (x: number, y: number) => {
+      if (Platform.OS !== 'web') return false;
+      const cell = document.elementsFromPoint(x, y).find((el) => !el.closest('[aria-modal]'))?.closest('[data-day]');
+      const key = cell?.getAttribute('data-day');
+      if (!cell || !key) return false;
+      const [year, month, day] = key.split('-').map(Number);
+      const r = cell.getBoundingClientRect();
+      create(new Date(year, month, day), null, { x: r.left, y: r.top, width: r.width, height: r.height });
+      return true;
+    },
+    [create],
+  );
+
   const closePop = () => {
     if (pop?.kind === 'task' && pop.fresh) {
       const task = store.tasks.find((t) => t.id === pop.id);
@@ -334,10 +350,10 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
         )}
       </View>
 
-      <Popover anchor={pop?.kind === 'task' && popTask ? pop.anchor : null} onClose={closePop} width={400} beside={!(pop?.kind === 'task' && pop.below)}>
+      <Popover anchor={pop?.kind === 'task' && popTask ? pop.anchor : null} onClose={closePop} onDoubleOutside={doubleOutside} width={400} beside={!(pop?.kind === 'task' && pop.below)}>
         {popTask && <EditorBody pop task={popTask} onClose={closePop} onTrash={() => { trash('tasks', popTask.id); setPop(null); }} />}
       </Popover>
-      <Popover anchor={pop?.kind === 'day' ? pop.anchor : null} onClose={closePop} width={280} beside>
+      <Popover anchor={pop?.kind === 'day' ? pop.anchor : null} onClose={closePop} onDoubleOutside={doubleOutside} width={280} beside>
         {pop?.kind === 'day' && <DayList day={pop.day} />}
       </Popover>
     </CalendarContext.Provider>

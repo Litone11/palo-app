@@ -22,7 +22,7 @@ const ramps = {
   /** Fundos discretos: a faixa da revisão, o botão secundário. */
   surface: ['#F6F7F9', '#202124'],
   /** A barra de botões no fundo do cartão de uma tarefa, no calendário. */
-  bar: ['#F6F7F9', '#1B1C1E'],
+  bar: ['#F1F3F6', '#1B1C1E'],
   /** Fundo de um campo ou de um controlo segmentado. */
   well: ['#ECEDF0', '#252629'],
   /** O botão discreto ("Começar revisão"). */
