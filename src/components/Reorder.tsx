@@ -32,13 +32,15 @@ export function useReorder(group: string, ids: string[], onCommit: (ids: string[
     latest.current = d;
     setDrag(d);
   };
-  const size = (i: number) => rects.current[i].h + gap.current;
+  // Um elemento que não está no ecrã (escondido) não ocupa lugar.
+  const size = (i: number) => (rects.current[i].h ? rects.current[i].h + gap.current : 0);
 
   // Troca de lugar assim que a ponta da arrastada passa o meio da vizinha.
   const targetFor = (from: number, dy: number) => {
     const me = rects.current[from];
     let target = from;
     rects.current.forEach((r, i) => {
+      if (!r.h) return;
       const mid = r.top + r.h / 2;
       if (i < from && me.top + dy < mid) target = Math.min(target, i);
       if (i > from && me.top + me.h + dy > mid) target = Math.max(target, i);
@@ -52,7 +54,7 @@ export function useReorder(group: string, ids: string[], onCommit: (ids: string[
         const r = document.querySelector(`[data-reorder="${group}:${x}"]`)?.getBoundingClientRect();
         return { top: r?.top ?? 0, h: r?.height ?? 0 };
       });
-      const [a, b] = rects.current;
+      const [a, b] = rects.current.filter((r) => r.h);
       gap.current = a && b ? Math.max(0, b.top - a.top - a.h) : 0;
       const from = ids.indexOf(id);
       put({ id, from, target: from, size: size(from) });
@@ -69,8 +71,9 @@ export function useReorder(group: string, ids: string[], onCommit: (ids: string[
       const d = latest.current;
       if (!d) return 0;
       // Fora da caixa do grupo, e aceite lá: sai do grupo, não muda de lugar nele.
-      const first = rects.current[0];
-      const last = rects.current[rects.current.length - 1];
+      const shown = rects.current.filter((r) => r.h);
+      const first = shown[0];
+      const last = shown[shown.length - 1];
       const outside = y < first.top - 4 || y > last.top + last.h + 4;
       if (out && outside && out.drop(d.id, x, y)) return null;
       out?.over(d.id, -1, -1);

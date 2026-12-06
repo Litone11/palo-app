@@ -9,7 +9,7 @@ import type { Note, Task } from '@/lib/types';
 import { webData } from '@/lib/web';
 import { elevation, radius, space, tabular, type TypeScale } from '@/theme/tokens';
 import { useColors, useType } from '@/theme/theme';
-import { Icon, Text, type IconName } from '@/ui';
+import { Icon, Text, useToast, type IconName } from '@/ui';
 
 import { ReorderItem, useReorder } from './Reorder';
 
@@ -116,6 +116,18 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
   );
 
   const taskOf = (b: Block) => (b.taskId ? store.tasks.find((t) => t.id === b.taskId && !t.deleted_at) : undefined);
+  // A linha de uma tarefa apagada não se mostra: fica no texto, escondida, e
+  // volta ao mesmo sítio se a tarefa sair do lixo.
+  const hidden = blocks.map((b) => b.kind === 'check' && !!b.taskId && !taskOf(b));
+  const prevShown = (i: number) => {
+    for (let j = i - 1; j >= 0; j--) if (!hidden[j]) return j;
+    return -1;
+  };
+  const nextShown = (i: number) => {
+    for (let j = i + 1; j < blocks.length; j++) if (!hidden[j]) return j;
+    return -1;
+  };
+  const toast = useToast();
   const createTask = (b: Block) =>
     store.addTask({
       title: b.text.trim(),
@@ -260,24 +272,39 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
       }
     }
     if (k === 'Backspace' && at.start === 0 && at.end === 0) {
-      if (b.kind !== 'p') {
+      const task = taskOf(b);
+      const p = prevShown(i);
+      if (b.kind === 'check' && task) {
+        // Uma tarefa da app sai da nota inteira, e continua a existir na app.
+        const before = note.body;
+        const next = [...lines.slice(0, i), ...lines.slice(i + 1)];
+        if (task.note_id === note.id) store.updateTask(task.id, { note_id: null });
+        commit(next.length ? next : [''], p >= 0 ? { i: p, at: blocks[p].text.length } : { i: 0, at: 0 });
+        toast('Tarefa tirada da nota', { label: 'Desfazer', onPress: () => store.updateNote(note.id, { body: before }) });
+      } else if (b.kind !== 'p') {
         commit(replace(i, b.text), { i, at: 0 });
-      } else if (i > 0) {
-        const prev = blocks[i - 1];
-        const merged = { ...prev, text: prev.text + b.text };
-        rename(prev, merged);
-        commit([...lines.slice(0, i - 1), serialize(merged), ...lines.slice(i + 1)], { i: i - 1, at: prev.text.length });
+      } else if (p >= 0) {
+        const prev = blocks[p];
+        if (prev.kind === 'check' && taskOf(prev)) {
+          // Por cima está uma tarefa: não se junta o texto a ela, só se sobe.
+          if (b.text) focusAt(inputs.current[p], prev.text.length);
+          else commit(replace(i), { i: p, at: prev.text.length });
+        } else {
+          const merged = { ...prev, text: prev.text + b.text };
+          rename(prev, merged);
+          commit([...lines.slice(0, p), serialize(merged), ...lines.slice(p + 1, i), ...lines.slice(i + 1)], { i: p, at: prev.text.length });
+        }
       } else return;
       e.preventDefault();
     } else if (k === 'Tab' && suggest(i).length) {
       e.preventDefault();
       link(i, suggest(i)[0]);
-    } else if (web && k === 'ArrowUp' && at.start === 0 && i > 0) {
+    } else if (web && k === 'ArrowUp' && at.start === 0 && prevShown(i) >= 0) {
       e.preventDefault();
-      focusAt(inputs.current[i - 1], blocks[i - 1].text.length);
-    } else if (web && k === 'ArrowDown' && at.end === b.text.length && i < blocks.length - 1) {
+      focusAt(inputs.current[prevShown(i)], blocks[prevShown(i)].text.length);
+    } else if (web && k === 'ArrowDown' && at.end === b.text.length && nextShown(i) >= 0) {
       e.preventDefault();
-      focusAt(inputs.current[i + 1], 0);
+      focusAt(inputs.current[nextShown(i)], 0);
     }
   };
 
@@ -313,6 +340,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
   return (
     <View>
       {blocks.map((b, i) => {
+        if (hidden[i]) return null;
         const task = taskOf(b);
         const done = b.kind === 'check' && (task ? task.is_completed : b.checked);
         const style = variantOf(b, type);
