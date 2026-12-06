@@ -10,7 +10,7 @@ import { folderTasks, progress } from '@/lib/folders';
 import { byListOrder, isToday, isUpcoming, when } from '@/lib/lists';
 import { isActiveProject } from '@/lib/projects';
 import { byOrder, live, noteTitle, useStore } from '@/lib/store';
-import { ParaCategory, ProjectStatus, statusName, type Folder, type Note } from '@/lib/types';
+import { ParaCategory, type Folder, type Note } from '@/lib/types';
 import { layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Button, Icon, Page, Text, TitleIcon, Touchable, useIsWide } from '@/ui';
@@ -199,8 +199,6 @@ function Upcoming() {
   );
 }
 
-const statusTone = (s: ProjectStatus): 'statusActive' | 'statusReview' | 'statusIdle' =>
-  s === ProjectStatus.InProgress ? 'statusActive' : s === ProjectStatus.Review ? 'statusReview' : 'statusIdle';
 
 /** Os projetos ativos em cartões: o nome, a área, o estado e o progresso. */
 function Projects() {
@@ -230,14 +228,12 @@ function Projects() {
 
 function ProjectCard({ project, area, ratio }: { project: Folder; area?: Folder; ratio: number }) {
   const c = useColors();
-  const tone = statusTone(project.status);
-  const fill = project.status === ProjectStatus.InProgress ? c.accentText : c[tone];
   const pct = Math.round(ratio * 100);
   return (
     <Pressable
       onPress={() => router.navigate(`/folder/${project.id}`)}
       accessibilityRole="link"
-      accessibilityLabel={`${project.name || 'Novo projeto'}, ${statusName[project.status]}, ${pct}% feito`}
+      accessibilityLabel={`${project.name || 'Novo projeto'}, ${pct}% feito`}
       style={(state) => {
         const on = (state as { hovered?: boolean }).hovered || state.pressed;
         return [styles.card, { backgroundColor: on ? c.surface : c.card, borderColor: on ? c.borderHover : c.border }];
@@ -246,13 +242,9 @@ function ProjectCard({ project, area, ratio }: { project: Folder; area?: Folder;
         <Text variant="rowStrong" numberOfLines={2}>{project.name || 'Novo projeto'}</Text>
         <Text variant="small" color="textTertiary" numberOfLines={1} style={{ marginTop: 2 }}>{area?.name || 'Sem área'}</Text>
       </View>
-      <View style={styles.status}>
-        <View style={[styles.statusDot, { backgroundColor: c[tone] }]} />
-        <Text variant="small" color="textSecondary">{statusName[project.status]}</Text>
-      </View>
       <View style={styles.progress}>
         <View style={[styles.track, { backgroundColor: c.track }]}>
-          <View style={{ width: `${pct}%`, height: '100%', borderRadius: 2, backgroundColor: fill }} />
+          <View style={{ width: `${pct}%`, height: '100%', borderRadius: 2, backgroundColor: c.accentText }} />
         </View>
         <Text variant="small" color="textTertiary" style={[tabular, styles.pct]}>{pct}%</Text>
       </View>
@@ -329,8 +321,6 @@ const styles = StyleSheet.create({
   eventBar: { width: 2.5, height: 14, borderRadius: 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   card: { padding: 14, gap: 10, borderWidth: 1, borderRadius: radius.md, minHeight: 118 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  statusDot: { width: 6, height: 6, borderRadius: 3 },
   progress: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 'auto' },
   track: { flex: 1, height: 3, borderRadius: 2, overflow: 'hidden' },
   pct: { minWidth: 26, textAlign: 'right' },

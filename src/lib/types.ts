@@ -10,6 +10,7 @@ export enum ParaCategory {
   Archive = 3,
 }
 
+/** Já não se mostra nem se escolhe: fica só porque a coluna `status` ainda existe na base de dados. */
 export enum ProjectStatus {
   NotStarted = 0,
   InProgress = 1,
@@ -114,12 +115,6 @@ export const categoryName: Record<ParaCategory, string> = {
   [ParaCategory.Areas]: 'Áreas',
   [ParaCategory.Resources]: 'Recursos',
   [ParaCategory.Archive]: 'Arquivo',
-};
-
-export const statusName: Record<ProjectStatus, string> = {
-  [ProjectStatus.NotStarted]: 'Por começar',
-  [ProjectStatus.InProgress]: 'Em curso',
-  [ProjectStatus.Review]: 'Em revisão',
 };
 
 export const recurrenceName = (rule: Recurrence): string =>

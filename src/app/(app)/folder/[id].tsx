@@ -14,7 +14,7 @@ import { folderNotes, folderTasks, progress } from '@/lib/folders';
 import { byListOrder } from '@/lib/lists';
 import { isActiveProject, useCompleteProject } from '@/lib/projects';
 import { byOrder, live, noteTitle, useStore } from '@/lib/store';
-import { ParaCategory, ProjectStatus, folderColors, statusName, type Folder, type Heading, type Note, type Task } from '@/lib/types';
+import { ParaCategory, folderColors, type Folder, type Heading, type Note, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { spring } from '@/theme/motion';
 import { elevation, radius, space, tabular } from '@/theme/tokens';
@@ -175,17 +175,6 @@ function FolderPage({ folder }: { folder: Folder }) {
         {/* As propriedades do projeto: cada uma diz o que é e o que tem. */}
         {(isProject || archived) && (
           <View style={styles.props}>
-            {isProject && (
-              <Anchored width={220} trigger={(openMenu) => <PropChip dot={c[statusTone(folder.status)]} label="Estado" value={statusName[folder.status]} onPress={openMenu} />}>
-                {(close) => (
-                  <Menu>
-                    {[ProjectStatus.NotStarted, ProjectStatus.InProgress, ProjectStatus.Review].map((st) => (
-                      <MenuItem key={st} label={statusName[st]} checked={folder.status === st} onPress={() => { update({ status: st }); close(); }} />
-                    ))}
-                  </Menu>
-                )}
-              </Anchored>
-            )}
             {isProject && areas.length > 0 && (
               <Anchored width={260} trigger={(openMenu) => <PropChip dot={area?.color_hex} label="Área" value={area?.name || 'Nenhuma'} onPress={openMenu} />}>
                 {(close) => (
@@ -270,8 +259,6 @@ function FolderPage({ folder }: { folder: Folder }) {
 const smooth = Platform.OS === 'web' ? ({ transitionProperty: 'background-color, border-color', transitionDuration: '150ms' } as object) : null;
 type Hover = { pressed: boolean; hovered?: boolean };
 
-const statusTone = (s: ProjectStatus): 'statusIdle' | 'statusActive' | 'statusReview' =>
-  s === ProjectStatus.InProgress ? 'statusActive' : s === ProjectStatus.Review ? 'statusReview' : 'statusIdle';
 
 /** Divide uma lista em filas de `n`, a última completa com vazios. */
 function pairs<T>(list: T[], n: number): (T | null)[][] {
@@ -378,7 +365,7 @@ function ProjectCard({ project }: { project: Folder }) {
     <Pressable
       onPress={() => router.navigate(`/folder/${project.id}`)}
       accessibilityRole="link"
-      accessibilityLabel={`${project.name || 'Novo projeto'}, ${statusName[project.status]}, ${pct}% feito`}
+      accessibilityLabel={`${project.name || 'Novo projeto'}, ${pct}% feito`}
       style={(state) => {
         const on = (state as Hover).hovered || state.pressed;
         return [styles.card, smooth, { backgroundColor: on ? c.surface : c.card, borderColor: on ? c.borderHover : c.border }];
@@ -388,15 +375,11 @@ function ProjectCard({ project }: { project: Folder }) {
         <Text variant="body" numberOfLines={1} style={{ flex: 1, fontWeight: '500' }}>{project.name || 'Novo projeto'}</Text>
       </View>
       <View style={styles.cardMeta}>
-        <View style={styles.status}>
-          <View style={[styles.dot, { backgroundColor: c[statusTone(project.status)] }]} />
-          <Text variant="meta" color="textSecondary">{statusName[project.status]}</Text>
-        </View>
         <Text variant="meta" color="textTertiary" style={tabular}>{left ? `${left} tarefa${left > 1 ? 's' : ''} por fazer` : 'Nada por fazer'}</Text>
       </View>
       <View style={styles.progress}>
         <View style={[styles.track, { backgroundColor: c.track }]}>
-          <View style={{ width: `${pct}%`, height: '100%', borderRadius: 2, backgroundColor: project.status === ProjectStatus.Review ? c.statusReview : c.accentText }} />
+          <View style={{ width: `${pct}%`, height: '100%', borderRadius: 2, backgroundColor: c.accentText }} />
         </View>
         <Text variant="small" color="textTertiary" style={[tabular, styles.pct]}>{pct}%</Text>
       </View>
@@ -573,7 +556,6 @@ const styles = StyleSheet.create({
   card: { flex: 1, flexBasis: 0, minWidth: 0, padding: 15, paddingHorizontal: 16, gap: 12, borderRadius: radius.md, borderWidth: 1 },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   cardMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   progress: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   track: { flex: 1, height: 3, borderRadius: 2, overflow: 'hidden' },
   pct: { minWidth: 28, textAlign: 'right' },
