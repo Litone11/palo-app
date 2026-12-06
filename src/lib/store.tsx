@@ -178,7 +178,6 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
         has_when_time: false,
         when_bucket: null,
         duration: null,
-        deadline: null,
         priority: 4,
         is_completed: false,
         completed_at: null,
@@ -240,10 +239,15 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
           for (const item of data.checklist_items.filter((c) => c.task_id === task.id)) addChecklistItem(clone.id, item.title);
         }
       },
+      // As tarefas trocam entre si os lugares que já tinham: a mesma tarefa
+      // aparece noutras listas (Hoje, o projeto), e aí a ordem não se baralha.
+      // Lugares repetidos afastam-se, para a ordem nova ficar mesmo assim.
       reorderTasks: (ids) => {
-        ids.forEach((id, i) => {
-          const t = data.tasks.find((x) => x.id === id);
-          if (t && t.sort_order !== i) patchRow('tasks', id, { sort_order: i });
+        const rows = ids.map((id) => data.tasks.find((x) => x.id === id)).filter((t): t is Task => !!t);
+        const slots = rows.map((t) => t.sort_order).sort((a, b) => a - b);
+        for (let i = 1; i < slots.length; i++) if (slots[i] <= slots[i - 1]) slots[i] = slots[i - 1] + 1;
+        rows.forEach((t, i) => {
+          if (t.sort_order !== slots[i]) patchRow('tasks', t.id, { sort_order: slots[i] });
         });
       },
       addFolder: (fields) => {
@@ -255,7 +259,6 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
           is_archived: false,
           category: ParaCategory.Projects,
           status: ProjectStatus.NotStarted,
-          deadline: null,
           parent_area_id: null,
           notes: '',
           completed_at: null,
@@ -268,7 +271,7 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
       },
       updateFolder: (id, patch) => patchRow('folders', id, patch),
       addNote: (fields = {}) => {
-        const note: Note = { id: randomUUID(), title: '', body: '', deadline: null, owner: '', folder_id: null, deleted_at: null, ...stamp(), ...fields };
+        const note: Note = { id: randomUUID(), title: '', body: '', owner: '', folder_id: null, deleted_at: null, ...stamp(), ...fields };
         insertRow('notes', note);
         return note;
       },

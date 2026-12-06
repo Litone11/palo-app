@@ -1,28 +1,25 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useCapture } from '@/components/editing';
 import { TaskSection } from '@/components/TaskList';
-import { QuickAdd } from '@/components/tasks';
 import { formatDue, monthGrid, monthLong, sameDay, startOfDay, weekdayLetters } from '@/lib/dates';
 import { byListOrder, when } from '@/lib/lists';
-import { live, noteTitle, useStore } from '@/lib/store';
+import { useStore } from '@/lib/store';
 import { radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Button, Empty, IconButton, ListRow, Icon, SectionHeader, Text, useIsWide } from '@/ui';
+import { Button, Empty, IconButton, SectionHeader, Text, useIsWide } from '@/ui';
 
 const weekdayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
 /**
- * "Em breve" vista como mês: o que cai em cada dia, tarefas com data e prazos
- * de notas e projetos. Tocar num dia mostra-o por baixo, e o que se escreve
- * aí fica para esse dia.
+ * "Em breve" vista como mês: as tarefas marcadas para cada dia. Tocar num
+ * dia mostra-o por baixo, e o que se escreve aí fica para esse dia.
  */
 export function MonthView() {
   const c = useColors();
   const wide = useIsWide();
-  const { tasks, notes, folders } = useStore();
+  const { tasks } = useStore();
   const today = startOfDay(new Date());
   const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() });
   const [selected, setSelected] = useState(today);
@@ -31,16 +28,11 @@ export function MonthView() {
 
   const dated = tasks.filter((t) => !t.deleted_at && t.when_date);
   const onDay = (d: Date) => dated.filter((t) => sameDay(new Date(t.when_date!), d));
-  const deadlines = (d: Date) => [
-    ...live(notes).filter((n) => n.deadline && sameDay(new Date(n.deadline), d)).map((n) => ({ id: n.id, label: noteTitle(n), href: `/note/${n.id}`, color: c.textTertiary })),
-    ...live(folders).filter((f) => f.deadline && sameDay(new Date(f.deadline), d)).map((f) => ({ id: f.id, label: f.name, href: `/folder/${f.id}`, color: c.textTertiary })),
-  ];
   const shift = (n: number) => {
     const d = new Date(cursor.year, cursor.month + n, 1);
     setCursor({ year: d.getFullYear(), month: d.getMonth() });
   };
   const selectedTasks = onDay(selected).sort(byListOrder);
-  const selectedDeadlines = deadlines(selected);
   const month = monthLong[cursor.month];
 
   const isCurrent = cursor.year === today.getFullYear() && cursor.month === today.getMonth();
@@ -64,14 +56,10 @@ export function MonthView() {
         ))}
         {days.map((d) => {
           const items = onDay(d);
-          const extra = deadlines(d);
           const outside = d.getMonth() !== cursor.month;
           const isToday = sameDay(d, today);
           const isSel = sameDay(d, selected);
-          const entries = [
-            ...extra.map((e) => ({ key: e.id, label: e.label, color: e.color, done: false })),
-            ...items.map((t) => ({ key: t.id, label: t.title, color: t.is_completed ? c.textQuaternary : c.textSecondary, done: t.is_completed })),
-          ];
+          const entries = items.map((t) => ({ key: t.id, label: t.title, color: t.is_completed ? c.textQuaternary : c.textSecondary, done: t.is_completed }));
           return (
             <Pressable
               key={d.toISOString()}
@@ -108,13 +96,8 @@ export function MonthView() {
       </View>
 
       <SectionHeader title={formatDue(selected.toISOString(), false)} />
-      {selectedDeadlines.map((e) => (
-        <ListRow key={e.id} leading={<Icon name="flag-outline" size={16} color="textSecondary" />} title={`Prazo · ${e.label}`} onPress={() => router.navigate(e.href as never)} />
-      ))}
-      <TaskSection tasks={selectedTasks} context="upcoming">
-        {wide && <QuickAdd key={selected.toISOString()} defaults={when.on(selected)} />}
-      </TaskSection>
-      {selectedTasks.length === 0 && selectedDeadlines.length === 0 && <Empty icon="calendar-clear-outline" />}
+      <TaskSection tasks={selectedTasks} context="upcoming" />
+      {selectedTasks.length === 0 && <Empty icon="calendar-clear-outline" />}
     </>
   );
 }

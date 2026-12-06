@@ -3,8 +3,8 @@ import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponde
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 
 import { folderIcon } from '@/lib/folders';
-import { formatDue, sameDay, startOfDay } from '@/lib/dates';
-import { deadlineLabel, isOverdue, isToday, when } from '@/lib/lists';
+import { formatDue, startOfDay } from '@/lib/dates';
+import { isToday, when } from '@/lib/lists';
 import { haptic } from '@/lib/haptics';
 import { parseQuickAdd } from '@/lib/quickAdd';
 import { webData } from '@/lib/web';
@@ -14,9 +14,8 @@ import { useTrash } from '@/lib/useTrash';
 import { spring, timing } from '@/theme/motion';
 import { font, layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors, useDense } from '@/theme/theme';
-import { Anchored, Field, Icon, IconButton, Menu, MenuItem, Separator, Sheet, Text, ToolChip, ToolIconButton, Touchable, useIsWide } from '@/ui';
+import { Anchored, Field, Icon, IconButton, Menu, MenuItem, Sheet, Text, ToolChip, ToolIconButton, Touchable, useIsWide } from '@/ui';
 
-import { DatePicker } from './DatePicker';
 import { WhenButton } from './WhenPicker';
 import { useFrame } from './editing';
 
@@ -77,28 +76,12 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
   );
 }
 
-/** Um prazo que passou ou que é hoje: a etiqueta vermelha do Juice. */
-export function OverdueTag({ label }: { label: string }) {
-  const c = useColors();
-  return (
-    <View style={[styles.tag, { backgroundColor: c.dangerSoft }]}>
-      <Text variant="badge" color="danger" style={[tabular, font('500')]} numberOfLines={1}>{label}</Text>
-    </View>
-  );
-}
-
 /**
  * Onde a linha está a ser mostrada. Diz o que é redundante e não vale a pena
  * repetir: em "Hoje" não se escreve "Hoje", num projeto não se escreve o nome
  * do projeto.
  */
 export type RowContext = 'inbox' | 'today' | 'upcoming' | 'logbook' | 'folder' | 'note';
-
-/**
- * Uma tarefa numa lista. Sem bordas nem caixas: o visto, o título, e à
- * direita só o que ajuda a decidir.
- */
-const spokenDeadline = (label: string) => (/^prazo/i.test(label) ? label.toLowerCase() : `prazo ${label.toLowerCase()}`);
 
 /** O que uma linha faz quando se lhe toca. Um só objeto, estável, partilhado pelas linhas de uma secção. */
 export type RowHandlers = {
@@ -145,7 +128,6 @@ export const TaskRow = memo(function TaskRow({
   const showStar = today && (context === 'folder' || context === 'note');
   const showWhen = !!task.when_date && !today && !task.is_completed && context !== 'upcoming' && context !== 'logbook';
   const folder = wide ? folderName : undefined;
-  const urgent = !!task.deadline && (isOverdue(task) || sameDay(new Date(task.deadline), new Date()));
   const rowLine = useColors().rowLine;
 
   // Nos ecrãs largos a tarefa abre no sítio, como um cartão no meio da lista.
@@ -158,7 +140,6 @@ export const TaskRow = memo(function TaskRow({
     task.is_completed ? 'concluída' : null,
     today && !task.is_completed ? (task.when_bucket === 'evening' ? 'esta noite' : 'hoje') : null,
     showWhen ? formatDue(task.when_date!, task.has_when_time) : null,
-    task.deadline && !task.is_completed ? spokenDeadline(deadlineLabel(task.deadline)) : null,
     folderName ?? null,
     stepsTotal ? `${stepsDone} de ${stepsTotal} passos` : null,
     task.notes ? 'com notas' : null,
@@ -209,16 +190,6 @@ export const TaskRow = memo(function TaskRow({
             {task.has_when_time && today && task.when_date && (
               <Text variant="meta" color="textTertiary" style={[tabular, { flexShrink: 0 }]}>{formatDue(task.when_date, true).split(', ')[1]}</Text>
             )}
-            {task.deadline && !task.is_completed && (urgent ? (
-              <OverdueTag label={deadlineLabel(task.deadline)} />
-            ) : (
-              <View style={styles.deadline}>
-                <Icon name="flag-outline" size={12} color="textTertiary" />
-                <Text variant="meta" color="textTertiary" numberOfLines={1} style={tabular}>
-                  {deadlineLabel(task.deadline)}
-                </Text>
-              </View>
-            ))}
             {!task.is_completed && <PriorityBadge priority={task.priority} />}
           </View>
         </View>
@@ -396,7 +367,7 @@ function TaskCard({ task }: { task: Task }) {
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
-    // Um popover aberto (quando, prazo, pasta) é um diálogo à parte: um clique
+    // Um popover aberto (quando, repetir, pasta) é um diálogo à parte: um clique
     // ou um Esc lá dentro é dele, não do cartão.
     const inDialog = (target: EventTarget | null) => target instanceof Element && !!target.closest('[aria-modal="true"]');
     const dialogOpen = () => !!document.querySelector('[aria-modal="true"]');
@@ -535,7 +506,7 @@ export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onC
         </View>
         <Field
           bare
-          variant={inline ? 'rowStrong' : 'headline'}
+          variant={inline ? 'row' : 'headline'}
           value={task.title}
           onChangeText={(title) => update({ title })}
           placeholder="Nome da tarefa"
@@ -588,24 +559,6 @@ export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onC
       <View style={[styles.editorFoot, { borderTopColor: c.border }]}>
         <View style={styles.chips}>
           <WhenButton task={task} onChange={update} />
-
-          <Anchored width={300} trigger={(open) => <ToolChip icon="flag-outline" label={task.deadline ? deadlineLabel(task.deadline) : 'Prazo'} active={!!task.deadline} onPress={open} />}>
-            {(close) => (
-              <>
-                <View style={{ padding: space[3] }}>
-                  <DatePicker value={task.deadline ? new Date(task.deadline) : null} onChange={(d) => { close(); update({ deadline: startOfDay(d).toISOString() }); }} />
-                </View>
-                {task.deadline && (
-                  <>
-                    <Separator />
-                    <Menu>
-                      <MenuItem icon="close-circle-outline" label="Tirar prazo" onPress={() => { close(); update({ deadline: null }); }} />
-                    </Menu>
-                  </>
-                )}
-              </>
-            )}
-          </Anchored>
 
           <Anchored width={240} trigger={(open) => <ToolChip icon="repeat-outline" label={task.recurrence ? recurrenceName(task.recurrence) : 'Repetir'} active={!!task.recurrence} onPress={open} />}>
             {(close) => (
@@ -684,7 +637,6 @@ const styles = StyleSheet.create({
   title: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 80 },
   areaDot: { width: 7, height: 7, borderRadius: 3.5 },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginLeft: 'auto', flexShrink: 1, maxWidth: '55%', justifyContent: 'flex-end' },
-  deadline: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 0 },
   addRing: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   hints: { flexDirection: 'row', gap: 4 },
   hint: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.sm },
@@ -694,7 +646,7 @@ const styles = StyleSheet.create({
   card: { marginVertical: 14, marginHorizontal: -4, borderRadius: radius.md, borderWidth: 1 },
   cardInner: { paddingTop: 16, paddingHorizontal: 18, paddingBottom: 14, gap: 12 },
   editorHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
-  cardTitle: { ...font('600'), fontSize: 14.5, lineHeight: 19.5, letterSpacing: -0.2, paddingVertical: 2 },
+  cardTitle: { ...font('400'), fontSize: 14.5, lineHeight: 19.5, letterSpacing: -0.1, paddingVertical: 2 },
   editorBody: { gap: 10 },
   notes: { minHeight: 22 },
   notesWide: { fontSize: 12.5, lineHeight: 18.75 },

@@ -3,12 +3,11 @@ import { useRef } from 'react';
 import { Platform, ScrollView, StyleSheet, View, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DatePicker } from '@/components/DatePicker';
 import { NoteBody, type NoteBodyHandle } from '@/components/NoteBody';
 import { TaskSection } from '@/components/TaskList';
 import { QuickAdd } from '@/components/tasks';
 import { folderIcon } from '@/lib/folders';
-import { formatDue, relativeAge } from '@/lib/dates';
+import { relativeAge } from '@/lib/dates';
 import { byListOrder } from '@/lib/lists';
 import { linkedTaskIds } from '@/lib/markdown';
 import { byOrder, live, useStore } from '@/lib/store';
@@ -16,11 +15,11 @@ import { ParaCategory, type Note } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { layout, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Anchored, Empty, Field, IconButton, Menu, MenuItem, Page, Pill, SectionHeader, Separator, Text, useIsWide } from '@/ui';
+import { Anchored, Empty, Field, IconButton, Menu, MenuItem, Page, Pill, SectionHeader, Text, useIsWide } from '@/ui';
 
 /**
- * Uma nota é uma página: o título grande e o texto, escritos no sítio. A pasta,
- * o prazo e o responsável ficam numa linha discreta por cima; as tarefas que
+ * Uma nota é uma página: o título grande e o texto, escritos no sítio. A pasta
+ * e o responsável ficam numa linha discreta por cima; as tarefas que
  * nasceram da nota, por baixo.
  */
 export default function NoteScreen() {
@@ -71,23 +70,6 @@ function NoteEditor({ note }: { note: Note }) {
                   <MenuItem key={f.id} icon={folderIcon(f)} label={f.name || 'Sem nome'} checked={note.folder_id === f.id} onPress={() => { update({ folder_id: f.id }); close(); }} />
                 ))}
               </Menu>
-            )}
-          </Anchored>
-          <Anchored width={300} trigger={(open) => <Pill icon="flag-outline" label={note.deadline ? `Prazo ${formatDue(note.deadline, false)}` : 'Prazo'} color={note.deadline ? 'text' : 'textSecondary'} onPress={open} />}>
-            {(close) => (
-              <>
-                <View style={{ padding: space[3] }}>
-                  <DatePicker value={note.deadline ? new Date(note.deadline) : null} onChange={(d) => { update({ deadline: d.toISOString() }); close(); }} />
-                </View>
-                {note.deadline && (
-                  <>
-                    <Separator />
-                    <Menu>
-                      <MenuItem icon="close-circle-outline" label="Tirar prazo" onPress={() => { update({ deadline: null }); close(); }} />
-                    </Menu>
-                  </>
-                )}
-              </>
             )}
           </Anchored>
           <View style={styles.owner}>

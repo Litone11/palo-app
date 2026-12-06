@@ -181,7 +181,7 @@ export function TimeGrid({ anchor, count, scrollRef, onVisible }: { anchor: Date
   const limit = single ? 6 : ALL_DAY_ROWS;
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
   const nowTop = TOP + (nowMinutes / 60) * HOUR;
-  const preview = drag?.entry.task && drag.target?.minutes != null ? drag.target : null;
+  const preview = drag && drag.target?.minutes != null ? drag.target : null;
   const todayShown = days.slice(firstShown, firstShown + count).some((d) => sameDay(d, today));
   const stripWidth = span * colWidth;
 
@@ -466,20 +466,20 @@ function TimedBlock({ entry, slot, wide }: { entry: Entry; slot: { col: number; 
       return;
     }
     setStretch(null);
-    if (entry.task && next !== base) {
+    if (next !== base) {
       haptic('drop');
       store.updateTask(entry.task.id, { duration: next });
     }
   };
-  const { ref, pan, press, dragging, open } = useEntryGesture(entry, entry.task ? resize : undefined);
+  const { ref, pan, press, dragging, open } = useEntryGesture(entry, resize);
   const span = stretch ?? base;
   const box = blockBox(entry.minutes!, span);
   const tall = box.height >= TALL;
-  const fg = open ? 'onAccent' : entry.overdue ? 'overdueText' : entry.done ? 'doneText' : 'text';
+  const fg = open ? 'onAccent' : entry.done ? 'doneText' : 'text';
   // Com área, a cor dela; sem área, o azul de sempre.
   const area = entry.color;
   const soft = open ? 'onAccent' : area ? 'textSecondary' : 'eventTime';
-  const folder = entry.task?.folder_id;
+  const folder = entry.task.folder_id;
   const title = (
     <Text variant="control" color={fg} numberOfLines={tall ? Math.max(1, Math.floor((box.height - 25) / 15)) : 1} style={[styles.blockTitle, entry.done && styles.done]}>
       {entry.title || 'Nova tarefa'}
@@ -518,7 +518,6 @@ function TimedBlock({ entry, slot, wide }: { entry: Entry; slot: { col: number; 
             <View style={styles.blockHead}>
               <View style={{ paddingTop: 1 }}><Ring entry={entry} light={open} /></View>
               {title}
-              {entry.due && <Icon name="flag" size={10} color={open ? 'onAccent' : entry.overdue ? 'danger' : 'statusReview'} />}
             </View>
             <Text variant="small" color={soft} numberOfLines={1} style={[styles.blockRange, tabular]}>{range(entry.minutes!, span)}</Text>
           </>
@@ -526,12 +525,11 @@ function TimedBlock({ entry, slot, wide }: { entry: Entry; slot: { col: number; 
           <>
             <Ring entry={entry} light={open} />
             {title}
-            {entry.due && <Icon name="flag" size={10} color={open ? 'onAccent' : entry.overdue ? 'danger' : 'statusReview'} />}
             <Text variant="small" color={soft} style={[styles.blockTime, tabular]}>{wide ? range(entry.minutes!, span) : clock(entry.minutes!)}</Text>
           </>
         )}
         {/* O fundo, por onde se estica. */}
-        {entry.task && <View style={[styles.handle, web && ({ cursor: 'ns-resize' } as object)]} />}
+        <View style={[styles.handle, web && ({ cursor: 'ns-resize' } as object)]} />
       </Pressable>
     </GestureDetector>
   );

@@ -35,7 +35,6 @@ export type Folder = {
   is_archived: boolean;
   category: ParaCategory;
   status: ProjectStatus;
-  deadline: string | null;
   parent_area_id: string | null;
   /** O que o projeto é, escrito por baixo do título. */
   notes: string;
@@ -59,8 +58,6 @@ export type Task = {
   when_bucket: WhenBucket | null;
   /** Quanto tempo leva, em minutos, nas tarefas com hora. Sem valor, meia hora. */
   duration: number | null;
-  /** Até quando tem de estar feita. Independente do "quando". */
-  deadline: string | null;
   priority: Priority;
   is_completed: boolean;
   completed_at: string | null;
@@ -99,7 +96,6 @@ export type Note = {
   id: string;
   title: string;
   body: string;
-  deadline: string | null;
   owner: string;
   folder_id: string | null;
   created_at: string;

@@ -1,12 +1,10 @@
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { DatePicker } from '@/components/DatePicker';
-import { QuickAdd } from '@/components/tasks';
 import { monthLong, sameDay, startOfDay } from '@/lib/dates';
-import { when } from '@/lib/lists';
 import { radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Icon, Text } from '@/ui';
+import { Text } from '@/ui';
 
 import { Ring } from './Chip';
 import { measure, useCalendar } from './context';
@@ -57,7 +55,6 @@ export function Agenda({ month, onMonth, onPick }: { month: Date; onMonth: (n: n
         ) : (
           entries.map((e) => <AgendaRow key={e.key} entry={e} />)
         )}
-        <QuickAdd key={selected.toISOString()} defaults={when.on(selected)} placeholder={isToday ? 'Nova tarefa para hoje' : `Nova tarefa para ${weekdayLong[selected.getDay()].toLowerCase()}`} />
       </View>
     </ScrollView>
   );
@@ -78,19 +75,17 @@ function AgendaRow({ entry }: { entry: Entry }) {
         accessibilityLabel={entry.title || 'Nova tarefa'}
         style={(state) => [styles.row, smooth, { backgroundColor: active ? c.selected : (state as { hovered?: boolean }).hovered ? c.hover : 'transparent' }]}>
         <View style={styles.mark}>
-          {entry.kind === 'deadline' ? <Icon name="flag-outline" size={12} color={entry.overdue ? 'danger' : 'textTertiary'} /> : <Ring entry={entry} />}
+          <Ring entry={entry} />
         </View>
         <Text
           variant="row"
-          color={entry.done ? 'doneText' : entry.overdue ? 'danger' : 'text'}
+          color={entry.done ? 'doneText' : 'text'}
           numberOfLines={1}
           style={[{ flex: 1 }, entry.done && { textDecorationLine: 'line-through' }]}>
           {entry.title || 'Nova tarefa'}
         </Text>
         {timed ? (
           <Text variant="small" color="textTertiary" style={tabular}>{`${clock(entry.minutes!)}–${end >= 24 * 60 ? '24:00' : clock(end)}`}</Text>
-        ) : entry.kind === 'deadline' ? (
-          <Text variant="small" color={entry.overdue ? 'danger' : 'textTertiary'}>Prazo</Text>
         ) : null}
       </Pressable>
     </View>

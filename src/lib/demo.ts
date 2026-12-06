@@ -29,11 +29,11 @@ export function demoData(): Data {
 
   const folder = (name: string, category: ParaCategory, color: string, extra: Partial<Folder> = {}): Folder => ({
     id: id(), name, category, color_hex: color, icon_name: 'folder', sort_order: n, is_archived: false,
-    status: ProjectStatus.NotStarted, deadline: null, parent_area_id: null, notes: '', completed_at: null, created_at: stamp, updated_at: stamp, deleted_at: null, ...extra,
+    status: ProjectStatus.NotStarted, parent_area_id: null, notes: '', completed_at: null, created_at: stamp, updated_at: stamp, deleted_at: null, ...extra,
   });
   const casa = folder('Casa', ParaCategory.Areas, '#5E9478');
   const trabalho = folder('Trabalho', ParaCategory.Areas, '#5B74C4');
-  const mudanca = folder('Mudança de casa', ParaCategory.Projects, '#B08A3E', { parent_area_id: casa.id, status: ProjectStatus.InProgress, deadline: iso(addDays(today, 18)) });
+  const mudanca = folder('Mudança de casa', ParaCategory.Projects, '#B08A3E', { parent_area_id: casa.id, status: ProjectStatus.InProgress });
   const site = folder('Novo site do estúdio', ParaCategory.Projects, '#3F8C94', {
     parent_area_id: trabalho.id,
     status: ProjectStatus.InProgress,
@@ -49,7 +49,7 @@ export function demoData(): Data {
   const [design, conteudo] = headings;
 
   const task = (title: string, extra: Partial<Task> = {}): Task => ({
-    id: id(), title, notes: '', when_date: null, has_when_time: false, when_bucket: null, duration: null, deadline: null, priority: 4,
+    id: id(), title, notes: '', when_date: null, has_when_time: false, when_bucket: null, duration: null, priority: 4,
     is_completed: false, completed_at: null, sort_order: 0, recurrence: null, folder_id: null, heading_id: null, note_id: null,
     created_at: stamp, updated_at: stamp, deleted_at: null, ...extra,
   });
@@ -59,8 +59,8 @@ export function demoData(): Data {
     task('Responder ao email da Ana', { when_date: iso(new Date(today.getFullYear(), today.getMonth(), today.getDate(), 15)), has_when_time: true, duration: 45 }),
     task('Ir ao ginásio', { when_date: iso(today), recurrence: { kind: 'weekdays' } }),
     task('Ler um capítulo', { when_date: iso(today), when_bucket: 'evening' }),
-    task('Enviar faturas de novembro', { deadline: iso(addDays(today, -2)), folder_id: trabalho.id }),
-    task('Wireframes da página inicial', { when_date: iso(addDays(today, 1)), folder_id: site.id, heading_id: design.id, deadline: iso(addDays(today, 5)) }),
+    task('Enviar faturas de novembro', { when_date: iso(addDays(today, -2)), folder_id: trabalho.id }),
+    task('Wireframes da página inicial', { when_date: iso(addDays(today, 1)), folder_id: site.id, heading_id: design.id }),
     task('Escolher tipografia', { when_date: iso(addDays(today, 3)), folder_id: site.id, heading_id: design.id }),
     task('Escrever textos da secção Sobre', { folder_id: site.id, heading_id: conteudo.id }),
     task('Pedir fotografias à equipa', { folder_id: site.id, heading_id: conteudo.id }),
@@ -83,7 +83,6 @@ export function demoData(): Data {
           sort_order: i,
           // Um oitavo para hoje, outro para os próximos dias, um feito; o resto sem data.
           when_date: kind === 0 ? iso(today) : kind === 1 ? iso(addDays(today, 1 + (i % 40))) : null,
-          deadline: i % 13 === 0 ? iso(addDays(today, (i % 20) - 5)) : null,
           is_completed: kind === 2,
           completed_at: kind === 2 ? iso(addDays(now, -(i % 30))) : null,
           notes: i % 5 === 0 ? 'Notas de ensaio.' : '',
@@ -97,7 +96,7 @@ export function demoData(): Data {
   ];
 
   const note = (title: string, body: string, folderId: string | null, ago: number): Note => ({
-    id: id(), title, body, deadline: null, owner: '', folder_id: folderId,
+    id: id(), title, body, owner: '', folder_id: folderId,
     created_at: stamp, updated_at: new Date(now.getTime() - ago * 60000).toISOString(), deleted_at: null,
   });
   const notes = [

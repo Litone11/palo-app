@@ -1,4 +1,4 @@
-import { addDays, daysFrom, startOfDay } from './dates';
+import { addDays, startOfDay } from './dates';
 import type { Task } from './types';
 
 /**
@@ -29,9 +29,8 @@ const onOrBefore = (iso: string | null, now: Date) => !!iso && startOfDay(new Da
 /** Ainda ninguém decidiu nada: sem pasta e sem data. */
 export const isInbox = (t: Task) => open(t) && !t.folder_id && !t.when_date;
 
-/** Marcada para hoje (ou um dia que já passou), ou com o prazo a chegar hoje. */
-export const isToday = (t: Task, now = new Date()) =>
-  open(t) && (onOrBefore(t.when_date, now) || onOrBefore(t.deadline, now));
+/** Marcada para hoje, ou para um dia que já passou. */
+export const isToday = (t: Task, now = new Date()) => open(t) && onOrBefore(t.when_date, now);
 
 export const isEvening = (t: Task, now = new Date()) => isToday(t, now) && t.when_bucket === 'evening';
 
@@ -48,19 +47,6 @@ export function inList(t: Task, list: SystemList, now = new Date()): boolean {
     case 'upcoming': return isUpcoming(t, now);
     case 'logbook': return isLogbook(t);
   }
-}
-
-/** O prazo já passou. */
-export const isOverdue = (t: Task, now = new Date()) => open(t) && !!t.deadline && daysFrom(t.deadline, now) < 0;
-
-/** "Hoje", "faltam 3 dias", "há 2 dias" — o prazo dito como se diz. */
-export function deadlineLabel(iso: string, now = new Date()): string {
-  const d = daysFrom(iso, now);
-  if (d === 0) return 'Prazo hoje';
-  if (d === 1) return 'Prazo amanhã';
-  if (d > 1) return `Faltam ${d} dias`;
-  if (d === -1) return 'Prazo ontem';
-  return `Prazo há ${-d} dias`;
 }
 
 /** Valores para pôr uma tarefa em "Hoje", "Esta noite" ou "Amanhã", ou tirar-lhe a data. */

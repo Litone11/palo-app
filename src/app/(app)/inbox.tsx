@@ -1,6 +1,5 @@
-import { useCapture } from '@/components/Shell';
+import { NewTaskButton, useCapture } from '@/components/Shell';
 import { TaskSection, useSticky } from '@/components/TaskList';
-import { QuickAdd } from '@/components/tasks';
 import { byListOrder, isInbox, listName } from '@/lib/lists';
 import { useStore } from '@/lib/store';
 import { Empty, Page, TitleIcon, useIsWide } from '@/ui';
@@ -12,10 +11,8 @@ export default function Inbox() {
   useCapture({});
   const shown = useSticky(tasks.filter(isInbox)).sort(byListOrder);
   return (
-    <Page title={listName.inbox} icon={<TitleIcon name="file-tray-outline" />}>
-      <TaskSection tasks={shown} context="inbox">
-        {wide && <QuickAdd />}
-      </TaskSection>
+    <Page title={listName.inbox} icon={<TitleIcon name="file-tray-outline" />} actions={wide ? <NewTaskButton /> : undefined}>
+      <TaskSection tasks={shown} context="inbox" />
       {shown.length === 0 && <Empty icon="file-tray-outline" />}
     </Page>
   );

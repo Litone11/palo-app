@@ -18,9 +18,8 @@ const smooth = Platform.OS === 'web' ? ({ transitionProperty: 'background-color,
 export const RESIZE_EDGE = 7;
 
 /**
- * Tocar abre, arrastar muda de dia (ou de hora). Só as tarefas se arrastam:
- * os prazos de notas e projetos levam à nota ou ao projeto. Com `onResize`,
- * agarrar pelo fundo estica a tarefa: recebe quanto o rato desceu, e `done`
+ * Tocar abre, arrastar muda de dia (ou de hora). Com `onResize`, agarrar
+ * pelo fundo estica a tarefa: recebe quanto o rato desceu, e `done`
  * ao largar.
  */
 export function useEntryGesture(entry: Entry, onResize?: (dy: number, done: boolean) => void) {
@@ -72,7 +71,6 @@ export function useEntryGesture(entry: Entry, onResize?: (dy: number, done: bool
     },
   }));
   const pan = usePanGesture({
-    enabled: !!entry.task,
     minDistance: 4,
     runOnJS: true,
     onBegin: handlers.onBegin,
@@ -92,7 +90,6 @@ export function Ring({ entry, light }: { entry: Entry; light?: boolean }) {
   const c = useColors();
   const store = useStore();
   const task = entry.task;
-  if (!task) return null;
   // Por marcar: a cor da área, quando a tarefa tem uma; a prioridade não se
   // sobrepõe a ela. Sem área: o azul da prioridade, ou o contorno cinzento.
   // Feita: o verde.
@@ -121,40 +118,26 @@ export function Ring({ entry, light }: { entry: Entry; light?: boolean }) {
   );
 }
 
-/** A bandeira de um prazo: âmbar enquanto vem aí, vermelha quando passou. */
-function Flag({ entry, light }: { entry: Entry; light?: boolean }) {
-  return (
-    <View style={styles.flag}>
-      <Icon name="flag" size={11} color={light ? 'onAccent' : entry.overdue ? 'danger' : 'statusReview'} />
-    </View>
-  );
-}
-
 /**
  * Uma entrada do calendário, na linha "dia todo" da semana ou num dia do mês:
- * uma caixa com o visto (ou a bandeira de um prazo), o nome e, por baixo, o
- * projeto, se repete e quando. Os prazos vão em âmbar e, já passados, a
- * vermelho. `compact` deixa só uma linha, para as células do mês.
+ * uma caixa com o visto, o nome e, por baixo, o projeto, se repete e quando.
+ * `compact` deixa só uma linha, para as células do mês.
  */
 export function EventChip({ entry, compact }: { entry: Entry; compact?: boolean }) {
   const c = useColors();
   const { folders } = useStore();
   const { ref, pan, press, dragging, open } = useEntryGesture(entry);
   const timed = entry.minutes !== undefined;
-  const deadline = entry.kind === 'deadline';
   const task = entry.task;
-  const folder = task?.folder_id ? folders.find((f) => f.id === task.folder_id && !f.deleted_at) : undefined;
-  const title = open ? 'onAccent' : entry.overdue ? 'overdueText' : entry.done ? 'doneText' : 'text';
+  const folder = task.folder_id ? folders.find((f) => f.id === task.folder_id && !f.deleted_at) : undefined;
+  const title = open ? 'onAccent' : entry.done ? 'doneText' : 'text';
   const soft = open ? 'onAccent' : 'textTertiary';
   const faint = open ? 'onAccent' : 'textQuaternary';
   const span = timed ? `${clock(entry.minutes!)}–${clock(Math.min(24 * 60, entry.minutes! + (entry.span ?? DEFAULT_SPAN)))}` : null;
-  // Por baixo do nome, o que ajuda a reconhecer: o prazo passado, o projeto, a repetição.
+  // Por baixo do nome, o que ajuda a reconhecer: a hora, o projeto, a repetição.
   const meta = compact
     ? []
     : [
-        entry.overdue && (
-          <Text key="late" variant="small" color={open ? 'onAccent' : 'danger'} style={[styles.meta, { fontWeight: '500' }]}>Prazo vencido</Text>
-        ),
         span && <Text key="time" variant="small" color={soft} style={[styles.meta, tabular]}>{span}</Text>,
         folder && (
           <View key="folder" style={styles.folder}>
@@ -162,12 +145,12 @@ export function EventChip({ entry, compact }: { entry: Entry; compact?: boolean 
             <Text variant="small" color={soft} numberOfLines={1} style={[styles.meta, { flexShrink: 1 }]}>{folder.name}</Text>
           </View>
         ),
-        task?.recurrence ? (
+        task.recurrence ? (
           <View key="repeat" style={styles.folder}>
             <Icon name="repeat" size={10} color={faint} />
             <Text variant="small" color={faint} style={styles.meta}>{recurrenceName(task.recurrence)}</Text>
           </View>
-        ) : task?.when_bucket === 'evening' && !deadline ? (
+        ) : task.when_bucket === 'evening' ? (
           <Text key="evening" variant="small" color={faint} style={styles.meta}>Esta noite</Text>
         ) : null,
       ].filter(Boolean);
@@ -177,28 +160,23 @@ export function EventChip({ entry, compact }: { entry: Entry; compact?: boolean 
         ref={ref}
         onPress={press}
         accessibilityRole="button"
-        accessibilityLabel={[deadline ? `Prazo: ${entry.title}` : entry.title || 'Nova tarefa', span, entry.done ? 'feita' : null].filter(Boolean).join(', ')}
+        accessibilityLabel={[entry.title || 'Nova tarefa', span, entry.done ? 'feita' : null].filter(Boolean).join(', ')}
         style={(state) => {
           const hovered = (state as { hovered?: boolean }).hovered && !open;
-          // Um prazo passado é vermelho e um por vir é âmbar, seja de que área for;
-          // o resto leva a cor da área, com um filete à esquerda como as que têm hora.
+          // A cor da área, com um filete à esquerda como as que têm hora.
           const look = open
             ? { backgroundColor: c.accent, borderColor: c.accent }
-            : entry.overdue
-              ? { backgroundColor: hovered ? c.overdueFillHover : c.overdueFill, borderColor: c.overdueBorder }
-              : deadline && !entry.done
-                ? { backgroundColor: hovered ? c.deadlineFillHover : c.deadlineFill, borderColor: c.deadlineBorder }
-                : entry.color
-                  ? {
-                      backgroundColor: withAlpha(entry.color, (c.dark ? 0.16 : 0.1) + (hovered ? 0.08 : 0)),
-                      borderColor: withAlpha(entry.color, hovered ? 0.5 : c.dark ? 0.34 : 0.3),
-                      borderLeftColor: entry.color,
-                    }
-                  : { backgroundColor: hovered ? c.well : c.surface, borderColor: hovered ? c.borderHover : c.border };
-          const bar = !open && !entry.overdue && !(deadline && !entry.done) && !!entry.color;
+            : entry.color
+              ? {
+                  backgroundColor: withAlpha(entry.color, (c.dark ? 0.16 : 0.1) + (hovered ? 0.08 : 0)),
+                  borderColor: withAlpha(entry.color, hovered ? 0.5 : c.dark ? 0.34 : 0.3),
+                  borderLeftColor: entry.color,
+                }
+              : { backgroundColor: hovered ? c.well : c.surface, borderColor: hovered ? c.borderHover : c.border };
+          const bar = !open && !!entry.color;
           return [styles.chip, bar && styles.bar, smooth, look, { opacity: dragging ? 0.35 : entry.done && !open ? 0.58 : 1 }];
         }}>
-        {deadline ? <Flag entry={entry} light={open} /> : <View style={styles.lead}><Ring entry={entry} light={open} /></View>}
+        <View style={styles.lead}><Ring entry={entry} light={open} /></View>
         <View style={styles.body}>
           <View style={styles.titleRow}>
             <Text
@@ -209,7 +187,6 @@ export function EventChip({ entry, compact }: { entry: Entry; compact?: boolean 
               {entry.title || 'Nova tarefa'}
             </Text>
             {compact && span && <Text variant="small" color={soft} style={[styles.meta, styles.time, tabular]}>{clock(entry.minutes!)}</Text>}
-            {entry.due && !deadline && <Icon name="flag" size={10} color={open ? 'onAccent' : entry.overdue ? 'danger' : 'statusReview'} />}
           </View>
           {meta.length > 0 && <View style={styles.metaRow}>{meta}</View>}
         </View>
@@ -227,7 +204,6 @@ const styles = StyleSheet.create({
   /** Com a cor da área: o filete de 3 à esquerda, e a folga a descontar. */
   bar: { borderLeftWidth: 3, paddingLeft: 5 },
   lead: { paddingTop: 1 },
-  flag: { width: 14, height: 14, marginTop: 1, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, minWidth: 0, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
   title: { flexShrink: 1, flexGrow: 1 },

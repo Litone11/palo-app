@@ -107,7 +107,7 @@ export function Field({ bare, variant = 'row', style, ...props }: TextInputProps
 
 const noOutline = { outlineStyle: 'none' } as unknown;
 
-/** Um botão com texto e ícone que parece metadado até se passar por cima: "Quando", "Prazo", "Pasta". */
+/** Um botão com texto e ícone que parece metadado até se passar por cima: "Quando", "Pasta". */
 export function Pill({ icon, label, onPress, active, color = 'textSecondary' }: { icon?: IconName; label: string; onPress: (e: GestureResponderEvent) => void; active?: boolean; color?: ColorName }) {
   const c = useColors();
   return (
@@ -122,7 +122,7 @@ type Hover = { pressed: boolean; hovered?: boolean };
 const smooth = Platform.OS === 'web' ? ({ transitionProperty: 'background-color, border-color', transitionDuration: '140ms' } as object) : null;
 
 /**
- * Um botão da barra de uma tarefa aberta ("Quando", "Prazo", "Repetir"): um
+ * Um botão da barra de uma tarefa aberta ("Quando", "Repetir", "Área"): um
  * chip discreto que acende a azul quando tem valor. `folder` é a pasta da
  * tarefa, sempre a azul.
  */

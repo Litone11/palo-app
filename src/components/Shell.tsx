@@ -5,14 +5,14 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { folderTasks, progress } from '@/lib/folders';
-import { isInbox, isOverdue, isToday, listName, listPath, type SystemList } from '@/lib/lists';
+import { isInbox, isToday, listName, listPath, type SystemList } from '@/lib/lists';
 import { byOrder, live, useStore } from '@/lib/store';
 import { macShell, webData } from '@/lib/web';
 import { ParaCategory, type Folder } from '@/lib/types';
 import { elevation, layout, radius, space, tabular } from '@/theme/tokens';
 import { timing } from '@/theme/motion';
 import { useColors } from '@/theme/theme';
-import { Anchored, Icon, Menu, MenuItem, ProgressPie, Text, Touchable, Wordmark, type IconName } from '@/ui';
+import { Anchored, Button, Icon, Menu, MenuItem, ProgressPie, Text, Touchable, Wordmark, type IconName } from '@/ui';
 
 import { FrameProvider, useFrame, type DropTarget } from './editing';
 import { KeyboardShortcuts, SearchPalette, SelectionBar, TaskMenuHost } from './interaction';
@@ -62,9 +62,20 @@ export function AddButton() {
   );
 }
 
+/**
+ * O botão "Nova tarefa" no topo de uma página, no ecrã largo. Cria a tarefa
+ * onde a página diz (`useCapture`: hoje, a pasta, a Entrada) e abre-a já a
+ * escrever; se sair sem título, desaparece.
+ */
+export function NewTaskButton() {
+  const { addTask } = useStore();
+  const { open, defaults } = useFrame();
+  return <Button kind="primary" icon="add" title="Nova tarefa" onPress={() => open(addTask(defaults).id, { discardIfEmpty: true })} />;
+}
+
 // ── Navegação ───────────────────────────────────────────────────────────────
 
-type Nav = { href: string; label: string; icon: IconName; match: (p: string) => boolean; count?: number; alert?: number; drop?: DropTarget };
+type Nav = { href: string; label: string; icon: IconName; match: (p: string) => boolean; count?: number; drop?: DropTarget };
 
 /** As listas, pela ordem. Ícones em contorno e todos do mesmo cinzento: distinguem-se pela forma. */
 export function useNavGroups(): Nav[][] {
@@ -84,7 +95,7 @@ export function useNavGroups(): Nav[][] {
       list('inbox', 'file-tray-outline', { count: tasks.filter(isInbox).length, drop: 'inbox' }),
     ],
     [
-      list('today', 'star-outline', { drop: 'today', count: today.length, alert: today.filter((t) => isOverdue(t, now) || (t.deadline && new Date(t.deadline) <= now)).length }),
+      list('today', 'star-outline', { drop: 'today', count: today.length }),
       list('upcoming', 'calendar-outline', { match: (p) => p === '/upcoming' || p === '/calendar' }),
     ],
     [list('logbook', 'checkmark-done-circle-outline')],
@@ -231,25 +242,14 @@ export function NewListButton() {
   );
 }
 
-/** O contador de atrasadas: a etiqueta vermelha suave do Juice. */
-function AlertCount({ n }: { n: number }) {
-  const c = useColors();
-  return (
-    <View style={[styles.alert, { backgroundColor: c.dangerSoft }]}>
-      <Text variant="badge" color="danger" style={tabular}>{n}</Text>
-    </View>
-  );
-}
-
 export function NavLink({ nav, active, large }: { nav: Nav; active: boolean; large?: boolean }) {
   const c = useColors();
   const { dropHover } = useFrame();
   // Uma tarefa arrastada por cima: a lista acende-se para dizer "larga aqui".
   const hovered = !!nav.drop && dropHover === nav.drop;
-  const label = [nav.label, nav.alert ? `${nav.alert} com prazo ultrapassado` : null, nav.count ? `${nav.count}` : null].filter(Boolean).join(', ');
+  const label = [nav.label, nav.count ? `${nav.count}` : null].filter(Boolean).join(', ');
   const counts = (
     <>
-      {nav.alert ? <AlertCount n={nav.alert} /> : null}
       {nav.count ? <Text variant={large ? 'meta' : 'small'} color="textQuaternary" style={tabular}>{nav.count}</Text> : null}
     </>
   );
@@ -355,7 +355,6 @@ const styles = StyleSheet.create({
   subProjects: { paddingLeft: 16, marginTop: 1, gap: 1 },
   sub: { height: 25, paddingHorizontal: 10, justifyContent: 'center' },
   footer: { padding: 10, gap: 2, borderTopWidth: 1 },
-  alert: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.xs },
   link: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32, paddingHorizontal: space[2] },
   linkLarge: { minHeight: 46, gap: 14 },
   fab: { position: 'absolute', right: space[5], width: 56, height: 56, borderRadius: 28 },

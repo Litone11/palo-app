@@ -11,7 +11,7 @@ const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /**
  * Um calendário de mês desenhado à mão, igual em todas as plataformas e em
- * toda a app: no "Quando", nos prazos e no painel do calendário. O dia
+ * toda a app: no "Quando" e no painel do calendário. O dia
  * escolhido vai a azul cheio, hoje a azul só no número. `marks` põe um ponto
  * nos dias com coisas; `month` e `onMonth` deixam quem o usa mandar no mês.
  */

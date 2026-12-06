@@ -1,6 +1,5 @@
-import { useCapture } from '@/components/Shell';
+import { NewTaskButton, useCapture } from '@/components/Shell';
 import { TaskSection, useSticky } from '@/components/TaskList';
-import { QuickAdd } from '@/components/tasks';
 import { byListOrder, isToday, listName, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
 import { Empty, Icon, Page, TitleIcon, useIsWide } from '@/ui';
@@ -20,11 +19,13 @@ export default function Today() {
   const day = all.filter((t) => t.when_bucket !== 'evening');
 
   return (
-    <Page title={listName.today} icon={<TitleIcon name="star-outline" />} subtitle={`${weekdays[now.getDay()]}, ${now.getDate()} de ${months[now.getMonth()]}`}>
-      <TaskSection tasks={day} context="today">
-        {wide && <QuickAdd defaults={when.today()} placeholder="Nova tarefa para hoje" />}
-      </TaskSection>
-      {evening.length > 0 && <TaskSection title="Esta noite" trailing={<Icon name="moon-outline" size={15} color="textTertiary" />} tasks={evening} context="today" />}
+    <Page
+      title={listName.today}
+      icon={<TitleIcon name="star-outline" />}
+      subtitle={`${weekdays[now.getDay()]}, ${now.getDate()} de ${months[now.getMonth()]}`}
+      actions={wide ? <NewTaskButton /> : undefined}>
+      <TaskSection tasks={day} context="today" zone={{ id: 'today:day', patch: when.today() }} />
+      {evening.length > 0 && <TaskSection title="Esta noite" trailing={<Icon name="moon-outline" size={15} color="textTertiary" />} tasks={evening} context="today" zone={{ id: 'today:evening', patch: when.evening() }} />}
       {all.length === 0 && <Empty icon="star-outline" />}
     </Page>
   );

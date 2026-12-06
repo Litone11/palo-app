@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/tasks';
 import { relativeAge } from '@/lib/dates';
 import { folderIcon, folderNotes, folderTasks, lastActivity } from '@/lib/folders';
 import { haptic } from '@/lib/haptics';
-import { byListOrder, deadlineLabel, isInbox, isOverdue } from '@/lib/lists';
+import { byListOrder, isInbox } from '@/lib/lists';
 import { isActiveProject } from '@/lib/projects';
 import { byOrder, live, useStore } from '@/lib/store';
 import { ParaCategory, type Folder } from '@/lib/types';
@@ -22,13 +22,13 @@ const LAST_REVIEW = 'palo.review.last';
 const STALE_DAYS = 14;
 const DAY = 86_400_000;
 
-type StepId = 'inbox' | 'deadlines' | 'next' | 'stale' | 'areas';
+type StepId = 'inbox' | 'next' | 'stale' | 'areas';
 
 /**
- * A revisão semanal, passo a passo: esvaziar a Entrada, ver os prazos, dar a
- * cada projeto uma próxima ação, acordar ou largar os parados e passar pelas
- * áreas. Os passos que se resolvem sozinhos
- * (a Entrada vazia, nada atrasado) ficam feitos sem se tocar neles.
+ * A revisão semanal, passo a passo: esvaziar a Entrada, dar a cada projeto
+ * uma próxima ação, acordar ou largar os parados e passar pelas áreas. Os
+ * passos que se resolvem sozinhos (a Entrada vazia, nenhum projeto parado)
+ * ficam feitos sem se tocar neles.
  */
 export default function Review() {
   const c = useColors();
@@ -45,13 +45,11 @@ export default function Review() {
   }, []);
 
   const inbox = useSticky(tasks.filter(isInbox)).sort(byListOrder);
-  const overdue = useSticky(tasks.filter((t) => isOverdue(t, now))).sort((a, b) => (a.deadline ?? '').localeCompare(b.deadline ?? ''));
 
   const liveFolders = live(folders);
   const projects = liveFolders.filter((f) => f.category === ParaCategory.Projects && isActiveProject(f) && !f.is_archived).sort(byOrder);
   const areas = liveFolders.filter((f) => f.category === ParaCategory.Areas && !f.is_archived).sort(byOrder);
   const openIn = (f: Folder) => folderTasks(f, folders, tasks).filter((t) => !t.is_completed);
-  const dueSoon = projects.filter((p) => p.deadline && (new Date(p.deadline).getTime() - now.getTime()) / DAY < 7);
   const noNext = projects.filter((p) => openIn(p).length === 0);
   const stale = projects
     .map((p) => ({ p, idle: Math.floor((now.getTime() - new Date(lastActivity(p, folderTasks(p, folders, tasks), folderNotes(p, folders, notes))).getTime()) / DAY) }))
@@ -77,19 +75,6 @@ export default function Review() {
       count: inbox.length,
       auto: true,
       body: <TaskSection tasks={inbox} context="inbox" />,
-    },
-    {
-      id: 'deadlines',
-      title: 'Ver os prazos',
-      hint: 'O que já passou, e os projetos que acabam esta semana.',
-      count: overdue.length + dueSoon.length,
-      auto: true,
-      body: (
-        <>
-          {overdue.length > 0 && <TaskSection tasks={overdue} context="folder" />}
-          {dueSoon.map((p) => folderRow(p, `Prazo: ${deadlineLabel(p.deadline!, now).toLowerCase()}`))}
-        </>
-      ),
     },
     {
       id: 'next',

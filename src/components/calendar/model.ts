@@ -1,32 +1,25 @@
 import { NO_AREA } from '@/lib/areaFilter';
 import { addDays, startOfDay } from '@/lib/dates';
 import { areaOf } from '@/lib/folders';
-import { byListOrder, isOverdue } from '@/lib/lists';
-import { live, noteTitle, useStore } from '@/lib/store';
+import { byListOrder } from '@/lib/lists';
+import { useStore } from '@/lib/store';
 import type { Task } from '@/lib/types';
 
 /**
- * O que aparece num dia do calendário. Uma tarefa com hora vai para a grelha
- * das horas; sem hora, fica em cima, com o dia todo. Os prazos (de tarefas,
- * notas e projetos) aparecem como bandeiras no dia em que acabam.
+ * O que aparece num dia do calendário: uma tarefa, no dia do seu "Quando".
+ * Com hora, vai para a grelha das horas; sem hora, fica em cima, com o dia
+ * todo.
  */
 export type Entry = {
   key: string;
-  kind: 'task' | 'deadline';
   title: string;
-  /** A tarefa, quando a entrada é uma (abre-se e arrasta-se). */
-  task?: Task;
-  /** Para onde ir, nos prazos de notas e projetos. */
-  href?: string;
+  /** A tarefa (abre-se e arrasta-se). */
+  task: Task;
   /** Minutos desde a meia-noite, nas tarefas com hora. */
   minutes?: number;
   /** Quanto dura, em minutos, nas tarefas com hora. */
   span?: number;
   done: boolean;
-  /** O prazo já passou e a tarefa não está feita: a única coisa a vermelho. */
-  overdue: boolean;
-  /** A tarefa também acaba neste dia. */
-  due: boolean;
   /** A área de onde vem (a do projeto, se estiver num), ou `NO_AREA`. */
   area: string;
   /** A cor dessa área; sem área, nenhuma. */
@@ -52,8 +45,7 @@ export function weekOf(d: Date): Date[] {
  * leva a área de onde vem e a cor dela; as das áreas em `hidden` ficam de fora.
  */
 export function useCalendarDays(hidden?: ReadonlySet<string>) {
-  const { tasks, notes, folders } = useStore();
-  const now = new Date();
+  const { tasks, folders } = useStore();
   const map = new Map<string, Day>();
   const at = (d: Date) => {
     const k = dayKey(d);
@@ -74,42 +66,19 @@ export function useCalendarDays(hidden?: ReadonlySet<string>) {
   };
   const shown = (a: { area: string }) => !hidden?.has(a.area);
 
-  const liveTasks = tasks.filter((t) => !t.deleted_at);
-  for (const t of liveTasks) {
-    if (!t.when_date) continue;
+  for (const t of tasks) {
+    if (!t.when_date || t.deleted_at) continue;
     const a = areaFor(t.folder_id);
     if (!shown(a)) continue;
     const d = new Date(t.when_date);
-    const due = !!t.deadline && dayKey(new Date(t.deadline)) === dayKey(d);
-    const entry: Entry = { key: t.id, kind: 'task', title: t.title, task: t, done: t.is_completed, overdue: isOverdue(t, now), due, ...a };
+    const entry: Entry = { key: t.id, title: t.title, task: t, done: t.is_completed, ...a };
     if (t.has_when_time) at(d).timed.push({ ...entry, minutes: d.getHours() * 60 + d.getMinutes(), span: t.duration ?? DEFAULT_SPAN });
     else at(d).allDay.push(entry);
   }
-  for (const t of liveTasks) {
-    if (!t.deadline) continue;
-    const a = areaFor(t.folder_id);
-    if (!shown(a)) continue;
-    const d = new Date(t.deadline);
-    // Já aparece nesse dia como tarefa, com a bandeira ao lado.
-    if (t.when_date && dayKey(new Date(t.when_date)) === dayKey(d)) continue;
-    at(d).allDay.push({ key: `due:${t.id}`, kind: 'deadline', title: t.title, task: t, done: t.is_completed, overdue: isOverdue(t, now), due: true, ...a });
-  }
-  for (const n of live(notes)) {
-    if (!n.deadline) continue;
-    const a = areaFor(n.folder_id);
-    if (!shown(a)) continue;
-    at(new Date(n.deadline)).allDay.push({ key: `note:${n.id}`, kind: 'deadline', title: noteTitle(n), href: `/note/${n.id}`, done: false, overdue: false, due: true, ...a });
-  }
-  for (const f of live(folders)) {
-    if (!f.deadline) continue;
-    const a = areaFor(f.id);
-    if (!shown(a)) continue;
-    at(new Date(f.deadline)).allDay.push({ key: `folder:${f.id}`, kind: 'deadline', title: f.name || 'Sem nome', href: `/folder/${f.id}`, done: !!f.completed_at, overdue: false, due: true, ...a });
-  }
 
-  // Por fazer primeiro; os prazos no fim de cada dia; com hora, pela hora.
+  // Por fazer primeiro, depois pela ordem da lista; com hora, pela hora.
   for (const day of map.values()) {
-    day.allDay.sort((a, b) => Number(a.done) - Number(b.done) || Number(a.kind === 'deadline') - Number(b.kind === 'deadline') || (a.task && b.task ? byListOrder(a.task, b.task) : 0));
+    day.allDay.sort((a, b) => Number(a.done) - Number(b.done) || byListOrder(a.task, b.task));
     day.timed.sort((a, b) => a.minutes! - b.minutes! || a.title.localeCompare(b.title));
   }
   return (d: Date) => map.get(dayKey(d)) ?? EMPTY;

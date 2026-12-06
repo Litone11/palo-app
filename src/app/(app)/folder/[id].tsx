@@ -3,12 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
-import { DatePicker } from '@/components/DatePicker';
-import { useCapture, useOpenTask } from '@/components/Shell';
+import { NewTaskButton, useCapture } from '@/components/Shell';
 import { TaskSection, useSticky } from '@/components/TaskList';
-import { QuickAdd } from '@/components/tasks';
-import { formatDue, formatShortDate, relativeAge } from '@/lib/dates';
-import { folderNotes, folderTasks, lastActivity, progress } from '@/lib/folders';
+import { formatShortDate, relativeAge } from '@/lib/dates';
+import { folderNotes, folderTasks, progress } from '@/lib/folders';
 import { byListOrder } from '@/lib/lists';
 import { isActiveProject, useCompleteProject } from '@/lib/projects';
 import { byOrder, live, noteTitle, useStore } from '@/lib/store';
@@ -28,7 +26,7 @@ const singular: Record<ParaCategory, string> = {
 
 /**
  * A página de uma pasta. Área e projeto partilham-na: um projeto tem
- * estado e prazo, uma área lista os projetos que tem dentro.
+ * estado e área, uma área lista os projetos que tem dentro.
  */
 export default function FolderScreen() {
   const { id, category } = useLocalSearchParams<{ id: string; category?: string }>();
@@ -59,7 +57,6 @@ function FolderPage({ folder }: { folder: Folder }) {
   const c = useColors();
   const wide = useIsWide();
   const store = useStore();
-  const openTask = useOpenTask();
   useCapture({ folder_id: folder.id });
   const trash = useTrash();
   const completeFolder = useCompleteProject();
@@ -89,7 +86,6 @@ function FolderPage({ folder }: { folder: Folder }) {
   const areas = live(store.folders).filter((f) => f.category === ParaCategory.Areas && f.id !== folder.id);
   const area = areas.find((a) => a.id === folder.parent_area_id);
   const p = progress(all);
-  const newTask = () => openTask(store.addTask({ folder_id: folder.id }).id, { discardIfEmpty: true });
 
   // A área leva um ponto da cor dela, que abre as cores; o projeto, o círculo
   // do progresso, que também o conclui.
@@ -121,7 +117,7 @@ function FolderPage({ folder }: { folder: Folder }) {
       subtitle={
         completed
           ? `Projeto concluído a ${formatShortDate(folder.completed_at!)}`
-          : `${singular[folder.category]}${p.total ? `  ·  ${p.done} de ${p.total} feitas` : ''}  ·  mexido ${relativeAge(lastActivity(folder, all, notes))}`
+          : `${singular[folder.category]}${p.total ? `  ·  ${p.done} de ${p.total} feitas` : ''}`
       }
       actions={
         <>
@@ -145,7 +141,7 @@ function FolderPage({ folder }: { folder: Folder }) {
               </>
             )}
           </Anchored>
-          {wide && !archived && <Button kind="primary" icon="add" title="Nova tarefa" onPress={newTask} />}
+          {wide && !archived && <NewTaskButton />}
         </>
       }>
       <View style={{ gap: isArea ? 30 : 26 }}>
@@ -160,25 +156,6 @@ function FolderPage({ folder }: { folder: Folder }) {
                       <MenuItem key={st} label={statusName[st]} checked={folder.status === st} onPress={() => { update({ status: st }); close(); }} />
                     ))}
                   </Menu>
-                )}
-              </Anchored>
-            )}
-            {isProject && (
-              <Anchored width={300} trigger={(openMenu) => <PropChip label="Prazo" value={folder.deadline ? formatDue(folder.deadline, false) : 'Por definir'} onPress={openMenu} />}>
-                {(close) => (
-                  <>
-                    <View style={{ padding: space[3] }}>
-                      <DatePicker value={folder.deadline ? new Date(folder.deadline) : null} onChange={(d) => { update({ deadline: d.toISOString() }); close(); }} />
-                    </View>
-                    {folder.deadline && (
-                      <>
-                        <Separator />
-                        <Menu>
-                          <MenuItem icon="close-circle-outline" label="Tirar prazo" onPress={() => { update({ deadline: null }); close(); }} />
-                        </Menu>
-                      </>
-                    )}
-                  </>
                 )}
               </Anchored>
             )}
@@ -199,15 +176,6 @@ function FolderPage({ folder }: { folder: Folder }) {
           </View>
         )}
 
-        {/* As notas: no projeto, numa caixa; na área, texto solto por baixo do título. */}
-        {isArea ? (
-          <Field bare multiline value={folder.notes} onChangeText={(notes) => update({ notes })} placeholder="Notas" style={[styles.areaNotes, { color: c.textSecondary }]} />
-        ) : (
-          <View style={[styles.notesBox, { backgroundColor: c.card, borderColor: c.border }]}>
-            <Field bare multiline value={folder.notes} onChangeText={(notes) => update({ notes })} placeholder="Notas" style={styles.notesInput} />
-          </View>
-        )}
-
         {isArea && (
           <Section
             title="Projetos"
@@ -222,7 +190,7 @@ function FolderPage({ folder }: { folder: Folder }) {
               <View style={{ gap: 12 }}>
                 {pairs(children, wide ? 2 : 1).map((row) => (
                   <View key={row.map((r) => r?.id).join()} style={{ flexDirection: 'row', gap: 12 }}>
-                    {row.map((ch, i) => (ch ? <ProjectCard key={ch.id} project={ch} /> : <View key={i} style={{ flex: 1 }} />))}
+                    {row.map((ch, i) => (ch ? <ProjectCard key={ch.id} project={ch} /> : <View key={i} style={[styles.card, { borderColor: 'transparent' }]} />))}
                   </View>
                 ))}
               </View>
@@ -241,9 +209,12 @@ function FolderPage({ folder }: { folder: Folder }) {
         {/* As tarefas soltas primeiro, depois cada secção com as suas; as feitas, a pedido. */}
         <Section title="Tarefas" count={isArea ? open.length : undefined} action={<SectionAction icon="add" label="Nova secção" onPress={() => store.addHeading(folder.id)} />}>
           <View style={[styles.list, { borderTopColor: c.border }]}>
-            <TaskSection tasks={loose} context="folder">
-              {wide && <QuickAdd defaults={{ folder_id: folder.id }} />}
-            </TaskSection>
+            {/* Arrastar entre secções muda a tarefa de secção; aqui é "sem secção". */}
+            <TaskSection
+              tasks={loose}
+              context="folder"
+              zone={{ id: `${folder.id}:loose`, patch: { folder_id: folder.id, heading_id: null }, empty: headings.length && wide ? 'Sem tarefas fora das secções' : undefined }}
+            />
           </View>
           {headings.map((h) => (
             <HeadingBlock key={h.id} heading={h} tasks={open.filter((t) => t.heading_id === h.id)} />
@@ -412,7 +383,10 @@ function SectionAction({ icon, label, onPress }: { icon?: IconName; label: strin
   );
 }
 
-/** Um projeto dentro da área: nome e prazo, estado e o que falta, e a barra do progresso. */
+/**
+ * Um projeto dentro da área: o nome, o estado e o que falta, e a barra do
+ * progresso. O nome cabe numa linha, para os cartões terem todos a mesma altura.
+ */
 function ProjectCard({ project }: { project: Folder }) {
   const c = useColors();
   const store = useStore();
@@ -429,8 +403,7 @@ function ProjectCard({ project }: { project: Folder }) {
         return [styles.card, smooth, { backgroundColor: on ? c.surface : c.card, borderColor: on ? c.borderHover : c.border }];
       }}>
       <View style={styles.cardTop}>
-        <Text variant="body" numberOfLines={2} style={{ flex: 1, fontWeight: '500' }}>{project.name || 'Novo projeto'}</Text>
-        {project.deadline && <Text variant="small" color="textTertiary" style={[tabular, { paddingTop: 2 }]}>{formatShortDate(project.deadline)}</Text>}
+        <Text variant="body" numberOfLines={1} style={{ flex: 1, fontWeight: '500' }}>{project.name || 'Novo projeto'}</Text>
       </View>
       <View style={styles.cardMeta}>
         <View style={styles.status}>
@@ -487,11 +460,11 @@ function NotesList({ notes, withFolder }: { notes: Note[]; withFolder: boolean }
  */
 function HeadingBlock({ heading, tasks }: { heading: Heading; tasks: Task[] }) {
   const c = useColors();
-  const wide = useIsWide();
   const store = useStore();
   const [fresh] = useState(!heading.title);
-  return (
-    <View style={{ marginTop: 26 }}>
+  // O título vai dentro da secção: largar uma tarefa por cima dele também a põe lá.
+  const head = (
+    <>
       <View style={styles.headingRow}>
         <Field
           bare
@@ -510,11 +483,12 @@ function HeadingBlock({ heading, tasks }: { heading: Heading; tasks: Task[] }) {
           )}
         </Anchored>
       </View>
-      <View style={[styles.list, { borderTopColor: c.border }]}>
-        <TaskSection tasks={tasks} context="folder">
-          {wide && <QuickAdd defaults={{ folder_id: heading.folder_id, heading_id: heading.id }} />}
-        </TaskSection>
-      </View>
+      <View style={[styles.list, { borderTopColor: c.border }]} />
+    </>
+  );
+  return (
+    <View style={{ marginTop: 26 }}>
+      <TaskSection tasks={tasks} context="folder" head={head} zone={{ id: heading.id, patch: { folder_id: heading.folder_id, heading_id: heading.id }, empty: 'Arrasta tarefas para aqui' }} />
     </View>
   );
 }
@@ -533,15 +507,14 @@ const styles = StyleSheet.create({
   props: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginLeft: 36, marginTop: -12 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: 10, borderRadius: radius.sm, borderWidth: 1 },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  notesBox: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.banner, borderWidth: 1 },
-  notesInput: { minHeight: 44, fontSize: 13, lineHeight: 19.5 },
-  areaNotes: { marginLeft: 21, marginTop: -14, minHeight: 28, fontSize: 13, lineHeight: 20 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 8, marginRight: -8, borderRadius: radius.xs },
   list: { borderTopWidth: StyleSheet.hairlineWidth },
   tasksFooter: { flexDirection: 'row', marginTop: 12, marginLeft: -8 },
   empty: { paddingVertical: 16, paddingHorizontal: 4, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
-  card: { flex: 1, padding: 15, paddingHorizontal: 16, gap: 12, borderRadius: radius.md, borderWidth: 1 },
+  // A mesma largura em todas as filas: sem o minWidth, um nome comprido esticava o
+  // cartão dele. O vazio ao lado do último usa este estilo, para medir o mesmo.
+  card: { flex: 1, flexBasis: 0, minWidth: 0, padding: 15, paddingHorizontal: 16, gap: 12, borderRadius: radius.md, borderWidth: 1 },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   cardMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6 },

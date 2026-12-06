@@ -5,9 +5,8 @@ import { Calendar, type CalendarView } from '@/components/calendar/Calendar';
 import { MonthView } from '@/components/MonthView';
 import { useCapture } from '@/components/Shell';
 import { groupBy, TaskSection, useSticky } from '@/components/TaskList';
-import { QuickAdd } from '@/components/tasks';
 import { NO_AREA, useHiddenAreas } from '@/lib/areaFilter';
-import { addDays, daysFrom, monthLong, startOfDay } from '@/lib/dates';
+import { daysFrom, monthLong } from '@/lib/dates';
 import { areaOf } from '@/lib/folders';
 import { byListOrder, isUpcoming, listName, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
@@ -81,7 +80,6 @@ function UpcomingList() {
       {groups.map(([title, items], i) => (
         <TaskSection key={title} title={title} tasks={items} context="upcoming" first={i === 0} />
       ))}
-      {wide && <QuickAdd defaults={when.on(addDays(startOfDay(now), 1))} placeholder="Nova tarefa para amanhã" />}
       {shown.length === 0 && <Empty icon="calendar-outline" />}
     </>
   );

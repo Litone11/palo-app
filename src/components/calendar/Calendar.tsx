@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type ViewInstance } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -142,8 +141,7 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
   }, [shift, goToday, onView]);
 
   const openEntry = useCallback((entry: Entry, rect: Rect) => {
-    if (entry.task) setPop({ kind: 'task', id: entry.task.id, anchor: rect, fresh: false });
-    else if (entry.href) router.navigate(entry.href as never);
+    setPop({ kind: 'task', id: entry.task.id, anchor: rect, fresh: false });
   }, []);
   const openDay = useCallback((day: Date, rect: Rect) => setPop({ kind: 'day', day, anchor: rect }), []);
   const create = useCallback(
@@ -205,15 +203,11 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
     const task = d?.entry.task;
     const t = d?.target;
     if (!d || !task || !t) return;
-    if (d.entry.kind === 'deadline') {
-      store.updateTask(task.id, { deadline: startOfDay(t.day).toISOString() });
-    } else {
-      const minutes = t.keepTime ? (d.entry.minutes ?? null) : t.minutes;
-      const before = task.when_date ? new Date(task.when_date) : null;
-      const unchanged = before && sameDay(before, t.day) && (minutes === null ? !task.has_when_time : task.has_when_time && before.getHours() * 60 + before.getMinutes() === minutes);
-      if (unchanged) return;
-      store.updateTask(task.id, whenAt(t.day, minutes));
-    }
+    const minutes = t.keepTime ? (d.entry.minutes ?? null) : t.minutes;
+    const before = task.when_date ? new Date(task.when_date) : null;
+    const unchanged = before && sameDay(before, t.day) && (minutes === null ? !task.has_when_time : task.has_when_time && before.getHours() * 60 + before.getMinutes() === minutes);
+    if (unchanged) return;
+    store.updateTask(task.id, whenAt(t.day, minutes));
     haptic('drop');
   }, [store]);
   const registerGrid = useCallback((g: Grid | null) => {
@@ -249,7 +243,7 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
   const days = useCalendarDays(hidden);
   const monthOpen = view === 'month'
     ? Array.from({ length: new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0).getDate() }, (_, i) => days(new Date(anchor.getFullYear(), anchor.getMonth(), i + 1)))
-        .reduce((n, d) => n + [...d.allDay, ...d.timed].filter((e) => e.kind === 'task' && !e.done).length, 0)
+        .reduce((n, d) => n + [...d.allDay, ...d.timed].filter((e) => !e.done).length, 0)
     : 0;
   const subtitle =
     view === 'month'
@@ -333,7 +327,7 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
               { width: Math.max(drag.width, 120), height: drag.height, backgroundColor: c.raised, borderColor: c.borderHover, ...elevation(2, c) },
               ghost,
             ]}>
-            {drag.entry.kind === 'deadline' ? <Icon name="flag" size={11} color={drag.entry.overdue ? 'danger' : 'statusReview'} /> : <View style={[styles.ghostRing, { borderColor: c.control }]} />}
+            <View style={[styles.ghostRing, { borderColor: c.control }]} />
             <Text variant="control" numberOfLines={1} style={styles.ghostText}>{drag.entry.title || 'Nova tarefa'}</Text>
             {drag.entry.minutes !== undefined && <Text variant="small" color="textTertiary" style={styles.ghostText}>{clock(drag.entry.minutes)}</Text>}
           </Animated.View>

@@ -8,7 +8,7 @@ import { Platform, type TextStyle } from 'react-native';
 // ── Cor ───────────────────────────────────────────────────────────────────────
 // A paleta vem da direção do Juice: grafites neutros, um só azul para o que se
 // faz, e cor só onde quer dizer alguma coisa — prioridade, estado de um
-// projeto, um prazo que passou. O conteúdo assenta no fundo, a sidebar e a
+// projeto, a área. O conteúdo assenta no fundo, a sidebar e a
 // barra de topo são um tom abaixo, e só o que flutua sobe.
 const ramps = {
   bg: ['#FFFFFF', '#18191B'],
@@ -31,7 +31,7 @@ const ramps = {
   // acendem a azul quando têm valor, e a pasta sempre a azul.
   /** O contorno do cartão de uma tarefa aberta. */
   raisedBorder: ['#DCDFE4', '#333538'],
-  /** Um botão da barra da tarefa aberta, sem valor ("Prazo"). */
+  /** Um botão da barra da tarefa aberta, sem valor ("Repetir"). */
   chipQuiet: ['#0F172A09', '#FFFFFF09'],
   /** O mesmo botão com valor ("Hoje", "Sex, 31 out"). */
   chipOn: ['#267FD424', '#3694E724'],
@@ -88,7 +88,7 @@ const ramps = {
   success: ['#2E8564', '#52A886'],
 
   // As prioridades são três azuis, do mais forte ao mais calmo; o vermelho
-  // fica só para o que já passou do prazo.
+  // fica para o que se apaga.
   p1: ['#1A5EB8', '#8CC0FF'],
   p1Soft: ['#1F6FD61F', '#1F6FD638'],
   p2: ['#167399', '#7BD2F2'],
@@ -107,7 +107,7 @@ const ramps = {
   statusReview: ['#C99718', '#E0B53C'],
 
   // O calendário: hoje num azul quase nada, o "dia todo" um tom abaixo, as
-  // tarefas com hora num azul transparente, os prazos em âmbar e, passados, a vermelho.
+  // tarefas com hora num azul transparente (ou na cor da área).
   /** A linha "dia todo" da semana. */
   allDay: ['#FAFAFB', '#161719'],
   /** O dia de hoje: no cabeçalho e no mês, no "dia todo" e nas horas. */
@@ -129,15 +129,6 @@ const ramps = {
   eventBorder: ['#267FD440', '#3694E757'],
   eventBorderHover: ['#267FD466', '#3694E780'],
   eventTime: ['#1F6EB9', '#9EC9F5'],
-  /** Um prazo que já passou: fundo, contorno e o nome. */
-  overdueFill: ['#D9483B0F', '#ED6A5E1A'],
-  overdueFillHover: ['#D9483B1A', '#ED6A5E26'],
-  overdueBorder: ['#D9483B3D', '#ED6A5E47'],
-  overdueText: ['#C43D36', '#F49B93'],
-  /** Um prazo por vir. */
-  deadlineFill: ['#C997180F', '#E0B53C12'],
-  deadlineFillHover: ['#C997181A', '#E0B53C1C'],
-  deadlineBorder: ['#C9971838', '#E0B53C38'],
 
   scrim: ['#0F172A33', '#00000080'],
   shadow: ['#0F172A', '#000000'],
