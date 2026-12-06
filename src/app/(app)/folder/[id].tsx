@@ -138,11 +138,9 @@ function FolderPage({ folder }: { folder: Folder }) {
       indent={isArea ? 21 : 36}
       editTitle={{ onChange: (name) => update({ name }), placeholder: `Novo ${singular[folder.category].toLowerCase()}`, autoFocus: fresh }}
       icon={icon}
-      subtitle={
-        completed
-          ? `Projeto concluído a ${formatShortDate(folder.completed_at!)}`
-          : `${singular[folder.category]}${p.total ? `  ·  ${p.done} de ${p.total} feitas` : ''}`
-      }
+      // Só o título: nem "Área"/"Projeto" nem contagens. Um projeto concluído
+      // diz quando, que é o que o distingue dos outros.
+      subtitle={completed ? `Projeto concluído a ${formatShortDate(folder.completed_at!)}` : undefined}
       actions={
         <>
           <Anchored width={menuPage === 'look' ? 290 : 220} trigger={(openMenu) => <GhostIcon icon="ellipsis-horizontal" label="Mais" onPress={(e) => { setMenuPage('menu'); openMenu(e); }} />}>
