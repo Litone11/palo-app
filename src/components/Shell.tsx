@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
   // altura da barra de topo, e as definições num rodapé com um fio por cima.
   sidebar: { width: layout.sidebarWidth, borderRightWidth: 1 },
   sidebarTop: { height: 46, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },
-  sidebarTopMac: { paddingLeft: 84 },
+  sidebarTopMac: { paddingLeft: 98 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   nav: { paddingTop: 6, paddingBottom: 14, paddingHorizontal: 10, gap: 2 },
   group: { gap: 2, marginTop: 10 },
