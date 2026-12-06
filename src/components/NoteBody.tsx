@@ -320,7 +320,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
         const slash = slashFor(i);
         const s = slot(i);
         const heading = b.kind[0] === 'h' && i > 0 && blocks[i - 1].text !== '';
-        const padTop = embed ? 6 : heading ? space[4] : 2;
+        const padTop = embed ? 11 : heading ? space[5] : 4;
         return (
           <ReorderItem
             key={i}
@@ -403,7 +403,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
 
                 {/* O + e a pega, na margem: só com o rato por cima. */}
                 {s.enabled && (
-                  <View style={[styles.handles, { top: padTop + (embed ? 3 : 0), height: style.lineHeight, opacity: hover === i || s.dragging ? 1 : 0 }]}>
+                  <View style={[styles.handles, { top: padTop + (embed ? 8 : 0), height: style.lineHeight, opacity: hover === i || s.dragging ? 1 : 0 }]}>
                     <Pressable onPress={() => insertBelow(i)} accessibilityRole="button" accessibilityLabel="Novo bloco por baixo" style={(state) => [styles.handle, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
                       <Icon name="add" size={16} color="textQuaternary" />
                     </Pressable>
@@ -503,26 +503,26 @@ function TaskMeta({ task, onOpen }: { task: Task; onOpen: () => void }) {
 const webInput = { outlineStyle: 'none', fieldSizing: 'content', resize: 'none' } as unknown;
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 2 },
-  heading: { paddingTop: space[4] },
-  gutter: { width: 26, alignItems: 'flex-start', justifyContent: 'center' },
+  line: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 4 },
+  heading: { paddingTop: space[5] },
+  gutter: { width: 30, alignItems: 'flex-start', justifyContent: 'center' },
   dot: { width: 5, height: 5, borderRadius: 3, marginLeft: 6 },
   quote: { width: 3, alignSelf: 'stretch', borderRadius: 2, marginRight: space[3] },
   input: { flex: 1, padding: 0, paddingTop: 0, paddingBottom: 0, margin: 0, minWidth: 0 },
   done: { textDecorationLine: 'line-through' },
   // A tarefa no texto: uma linha com fundo, como um bloco metido na nota.
   // Com a margem negativa, a caixa fica alinhada com as caixas das outras linhas.
-  embed: { alignItems: 'center', marginVertical: 3, marginLeft: -space[2], paddingVertical: 6, paddingLeft: space[2], paddingRight: space[1], borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth },
+  embed: { alignItems: 'center', marginVertical: 8, marginLeft: -space[3], paddingVertical: 11, paddingLeft: space[3], paddingRight: space[2], borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   lifted: { borderRadius: radius.sm },
   handles: { position: 'absolute', left: -52, flexDirection: 'row', alignItems: 'center', gap: 2 },
   handle: { width: 22, height: 24, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
   slash: { position: 'absolute', top: '100%', left: 0, width: 280, marginTop: 2, padding: 4, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   slashItem: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 40, paddingHorizontal: space[2], borderRadius: radius.sm },
   slashIcon: { width: 28, height: 28, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginLeft: space[3], maxWidth: '55%' },
-  when: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space[3], marginLeft: space[4], maxWidth: '55%' },
+  when: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 },
   open: { width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  hints: { marginLeft: 26, marginTop: 2, marginBottom: space[2], padding: 4, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
+  hints: { marginLeft: 30, marginTop: 2, marginBottom: space[2], padding: 4, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   hintHead: { paddingHorizontal: space[2], paddingTop: 4, paddingBottom: 2 },
   hint: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 32, paddingHorizontal: space[2], borderRadius: radius.sm },
 });
