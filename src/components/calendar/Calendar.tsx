@@ -334,12 +334,8 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
         )}
       </View>
 
-      <Popover anchor={pop?.kind === 'task' && popTask ? pop.anchor : null} onClose={closePop} width={360} beside={!(pop?.kind === 'task' && pop.below)}>
-        {popTask && (
-          <View style={styles.editor}>
-            <EditorBody task={popTask} onClose={closePop} onTrash={() => { trash('tasks', popTask.id); setPop(null); }} />
-          </View>
-        )}
+      <Popover anchor={pop?.kind === 'task' && popTask ? pop.anchor : null} onClose={closePop} width={400} beside={!(pop?.kind === 'task' && pop.below)}>
+        {popTask && <EditorBody pop task={popTask} onClose={closePop} onTrash={() => { trash('tasks', popTask.id); setPop(null); }} />}
       </Popover>
       <Popover anchor={pop?.kind === 'day' ? pop.anchor : null} onClose={closePop} width={280} beside>
         {pop?.kind === 'day' && <DayList day={pop.day} />}
@@ -511,6 +507,5 @@ const styles = StyleSheet.create({
   ghost: { position: 'absolute', left: 0, top: 0, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 7, borderRadius: radius.sm, borderWidth: 1, zIndex: 20 },
   ghostRing: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5 },
   ghostText: { flexShrink: 1 },
-  editor: { padding: space[3] },
   dayList: { padding: space[2], gap: 2 },
 });

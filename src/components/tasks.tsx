@@ -14,9 +14,9 @@ import { useTrash } from '@/lib/useTrash';
 import { spring, timing } from '@/theme/motion';
 import { font, layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors, useDense } from '@/theme/theme';
-import { Anchored, Field, Icon, IconButton, Menu, MenuItem, Sheet, Text, ToolChip, ToolIconButton, Touchable, useIsWide } from '@/ui';
+import { Anchored, Field, Icon, IconButton, Menu, MenuItem, Sheet, Text, ToolChip, ToolIconButton, Touchable, useIsWide, type IconName } from '@/ui';
 
-import { WhenButton } from './WhenPicker';
+import { WhenButton, WhenPicker, whenText } from './WhenPicker';
 import { useFrame } from './editing';
 
 /**
@@ -469,13 +469,50 @@ function StepRow({ item, inline }: { item: ChecklistItem; inline?: boolean }) {
 
 const smoothBg = Platform.OS === 'web' ? ({ transitionProperty: 'background-color, opacity', transitionDuration: '120ms' } as object) : null;
 
-export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean }) {
+/** Um botão só com ícone na barra do cartão do calendário; acende a azul quando a tarefa tem aquilo. */
+function BarIcon({ icon, label, active, onPress }: { icon: IconName; label: string; active?: boolean; onPress: (e: GestureResponderEvent) => void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: !!active }}
+      {...(Platform.OS === 'web' ? ({ title: label } as object) : {})}
+      style={(state) => {
+        const { hovered, pressed } = state as { hovered?: boolean; pressed: boolean };
+        return [styles.barIcon, smoothBg, { backgroundColor: active ? c.chipOn : hovered || pressed ? c.chip : 'transparent' }];
+      }}>
+      {(state) => {
+        const hot = (state as { hovered?: boolean }).hovered || state.pressed;
+        return <Icon name={icon} size={15} color={active ? 'chipOnText' : hot ? 'text' : 'textSecondary'} />;
+      }}
+    </Pressable>
+  );
+}
+
+/**
+ * A tarefa aberta. `inline` é o cartão na lista; `pop` é o do calendário: o
+ * título e o quando, e uma barra de ícones no fundo. As notas e os passos só
+ * aparecem quando se pedem (ou quando já os há), para não parecerem obrigatórios.
+ */
+export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean; pop?: boolean }) {
   const c = useColors();
   const store = useStore();
   const { linger } = useFrame();
   const [step, setStep] = useState('');
   const titleRef = useGrow(task.title);
   const notesRef = useGrow(task.notes);
+  const stepRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const [showNotes, setShowNotes] = useState(false);
+  const [showSteps, setShowSteps] = useState(false);
+  const focusNext = useRef<'notes' | 'steps' | null>(null);
+  useEffect(() => {
+    const f = focusNext.current;
+    focusNext.current = null;
+    if (f === 'notes') notesRef.current?.focus();
+    if (f === 'steps') stepRef.current?.focus();
+  }, [showNotes, showSteps, notesRef]);
 
   const update = (patch: Partial<Task>) => store.updateTask(task.id, patch);
   const whenDate = task.when_date ? new Date(task.when_date) : null;
@@ -489,6 +526,43 @@ export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onC
   const check = inline ? 16 : 18;
   const indent = check + 11;
   const done = task.is_completed && { color: c.doneText, textDecorationLine: 'line-through' as const };
+
+  const repeatMenu = (close: () => void) => (
+              <Menu>
+                {repeatOptions(whenDate ?? today).map((r) => (
+                  <MenuItem
+                    key={r ? r.kind : 'none'}
+                    label={r ? recurrenceName(r) : 'Não repete'}
+                    checked={r ? task.recurrence?.kind === r.kind : !task.recurrence}
+                    onPress={() => {
+                      update({ recurrence: r, ...(r && !task.when_date ? when.today() : {}) });
+                      close();
+                    }}
+                  />
+                ))}
+              </Menu>
+            );
+  const folderMenu = (close: () => void) => (
+              <ScrollView style={{ maxHeight: 360 }}>
+                <Menu>
+                  <MenuItem icon="file-tray-outline" label="Entrada (sem pasta)" checked={!task.folder_id} onPress={() => { update({ folder_id: null, heading_id: null }); close(); }} />
+                  {folders.map((f) => (
+                    <View key={f.id}>
+                      <MenuItem icon={folderIcon(f)} label={f.name || 'Sem nome'} checked={task.folder_id === f.id && !task.heading_id} onPress={() => { update({ folder_id: f.id, heading_id: null }); close(); }} />
+                      {store.headings
+                        .filter((h) => h.folder_id === f.id)
+                        .sort((a, b) => a.sort_order - b.sort_order)
+                        .map((h) => (
+                          <View key={h.id} style={{ paddingLeft: 20 }}>
+                            <MenuItem label={h.title || 'Secção'} checked={task.heading_id === h.id} onPress={() => { update({ folder_id: f.id, heading_id: h.id }); close(); }} />
+                          </View>
+                        ))}
+                    </View>
+                  ))}
+                </Menu>
+              </ScrollView>
+            );
+  const folderLabel = folder ? (heading ? `${folder.name} › ${heading.title || 'Secção'}` : folder.name) : 'Sem pasta';
 
   const body = (
     <>
@@ -561,44 +635,11 @@ export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onC
           <WhenButton task={task} onChange={update} />
 
           <Anchored width={240} trigger={(open) => <ToolChip icon="repeat-outline" label={task.recurrence ? recurrenceName(task.recurrence) : 'Repetir'} active={!!task.recurrence} onPress={open} />}>
-            {(close) => (
-              <Menu>
-                {repeatOptions(whenDate ?? today).map((r) => (
-                  <MenuItem
-                    key={r ? r.kind : 'none'}
-                    label={r ? recurrenceName(r) : 'Não repete'}
-                    checked={r ? task.recurrence?.kind === r.kind : !task.recurrence}
-                    onPress={() => {
-                      update({ recurrence: r, ...(r && !task.when_date ? when.today() : {}) });
-                      close();
-                    }}
-                  />
-                ))}
-              </Menu>
-            )}
+            {repeatMenu}
           </Anchored>
 
-          <Anchored width={260} trigger={(open) => <ToolChip folder icon="folder-outline" label={folder ? (heading ? `${folder.name} › ${heading.title || 'Secção'}` : folder.name) : 'Sem pasta'} onPress={open} />}>
-            {(close) => (
-              <ScrollView style={{ maxHeight: 360 }}>
-                <Menu>
-                  <MenuItem icon="file-tray-outline" label="Entrada (sem pasta)" checked={!task.folder_id} onPress={() => { update({ folder_id: null, heading_id: null }); close(); }} />
-                  {folders.map((f) => (
-                    <View key={f.id}>
-                      <MenuItem icon={folderIcon(f)} label={f.name || 'Sem nome'} checked={task.folder_id === f.id && !task.heading_id} onPress={() => { update({ folder_id: f.id, heading_id: null }); close(); }} />
-                      {store.headings
-                        .filter((h) => h.folder_id === f.id)
-                        .sort((a, b) => a.sort_order - b.sort_order)
-                        .map((h) => (
-                          <View key={h.id} style={{ paddingLeft: 20 }}>
-                            <MenuItem label={h.title || 'Secção'} checked={task.heading_id === h.id} onPress={() => { update({ folder_id: f.id, heading_id: h.id }); close(); }} />
-                          </View>
-                        ))}
-                    </View>
-                  ))}
-                </Menu>
-              </ScrollView>
-            )}
+          <Anchored width={260} trigger={(open) => <ToolChip folder icon="folder-outline" label={folderLabel} onPress={open} />}>
+            {folderMenu}
           </Anchored>
         </View>
 
@@ -612,6 +653,136 @@ export function EditorBody({ task, onClose, onTrash, inline }: { task: Task; onC
     </>
   );
 
+  if (pop) {
+    const whenLabel = whenText(task);
+    const whenIcon: IconName = task.when_bucket === 'evening' ? 'moon-outline' : task.has_when_time ? 'time-outline' : 'calendar-outline';
+    const notesOpen = showNotes || !!task.notes;
+    const stepsOpen = showSteps || steps.length > 0;
+    const meta = [whenLabel, task.recurrence ? recurrenceName(task.recurrence) : null].filter(Boolean).join(' · ');
+    return (
+      <View>
+        <View style={styles.popMain}>
+          <View style={styles.editorHead}>
+            <View style={{ paddingTop: 3 }}>
+              <Checkbox
+                size={check}
+                checked={task.is_completed}
+                label={task.title || 'Nova tarefa'}
+                onPress={() => {
+                  if (!task.is_completed) linger(task.id);
+                  store.toggleTask(task);
+                }}
+              />
+            </View>
+            <Field
+              bare
+              value={task.title}
+              onChangeText={(title) => update({ title })}
+              placeholder="Nome da tarefa"
+              multiline
+              {...oneRow}
+              ref={titleRef}
+              style={[{ flex: 1 }, styles.popTitle, done]}
+              autoFocus={!task.title}
+            />
+          </View>
+
+          {(meta || notesOpen || stepsOpen) && (
+            <View style={[styles.popBody, { paddingLeft: indent }]}>
+              {meta ? (
+                <Anchored width={300} trigger={(open) => (
+                  <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Quando: ${meta}`} style={styles.popWhen}>
+                    <Icon name={whenIcon} size={12} color="chipOnText" />
+                    <Text variant="meta" color="chipOnText" numberOfLines={1}>{meta}</Text>
+                  </Pressable>
+                )}>
+                  {(close) => <WhenPicker value={task} onChange={update} onClose={close} />}
+                </Anchored>
+              ) : null}
+              {notesOpen && (
+                <Field
+                  bare
+                  value={task.notes}
+                  onChangeText={(notes) => update({ notes })}
+                  onBlur={() => !task.notes.trim() && setShowNotes(false)}
+                  placeholder="Notas"
+                  multiline
+                  {...oneRow}
+                  ref={notesRef}
+                  style={[styles.notes, styles.notesWide, { color: c.textSecondary }]}
+                />
+              )}
+              {stepsOpen && (
+                <View style={styles.steps}>
+                  {steps.map((s) => (
+                    <StepRow key={s.id} item={s} inline />
+                  ))}
+                  <View style={styles.stepAdd}>
+                    <View style={styles.stepIcon}>
+                      <Icon name="add" size={13} color="textQuaternary" />
+                    </View>
+                    <Field
+                      bare
+                      ref={stepRef}
+                      value={step}
+                      onChangeText={setStep}
+                      onBlur={() => !step.trim() && setShowSteps(false)}
+                      placeholder="Passo"
+                      submitBehavior="submit"
+                      onSubmitEditing={() => {
+                        if (!step.trim()) return;
+                        store.addChecklistItem(task.id, step.trim());
+                        setStep('');
+                      }}
+                      style={[{ flex: 1 }, styles.stepText]}
+                    />
+                  </View>
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+
+        <View style={[styles.popBar, { backgroundColor: c.bar, borderTopColor: c.border }]}>
+          <Anchored width={300} trigger={(open) => <BarIcon icon={whenIcon} label={whenLabel ? `Quando: ${whenLabel}` : 'Quando'} active={!!whenLabel} onPress={open} />}>
+            {(close) => <WhenPicker value={task} onChange={update} onClose={close} />}
+          </Anchored>
+          <Anchored width={240} trigger={(open) => <BarIcon icon="repeat-outline" label={task.recurrence ? recurrenceName(task.recurrence) : 'Repetir'} active={!!task.recurrence} onPress={open} />}>
+            {repeatMenu}
+          </Anchored>
+          <BarIcon
+            icon="reader-outline"
+            label="Notas"
+            active={!!task.notes}
+            onPress={() => {
+              focusNext.current = 'notes';
+              if (notesOpen) notesRef.current?.focus();
+              else setShowNotes(true);
+            }}
+          />
+          <BarIcon
+            icon="checkbox-outline"
+            label="Passos"
+            active={steps.length > 0}
+            onPress={() => {
+              focusNext.current = 'steps';
+              if (stepsOpen) stepRef.current?.focus();
+              else setShowSteps(true);
+            }}
+          />
+          <View style={[styles.barRule, { backgroundColor: c.border }]} />
+          <Anchored width={260} trigger={(open) => <ToolChip icon="folder-outline" label={folderLabel} active={!!folder} onPress={open} />}>
+            {folderMenu}
+          </Anchored>
+          <View style={{ flex: 1 }} />
+          <Anchored width={164} trigger={(open) => <ToolIconButton icon="ellipsis-horizontal" label="Mais opções" onPress={open} />}>
+            {(close) => <PriorityMenu value={task.priority} onPick={(p) => { update({ priority: p }); close(); }} />}
+          </Anchored>
+          <ToolIconButton danger icon="trash-outline" label="Apagar tarefa" onPress={onTrash} />
+        </View>
+      </View>
+    );
+  }
   if (inline) return <View style={styles.cardInner}>{body}</View>;
   return (
     <ScrollView contentContainerStyle={styles.editor} keyboardShouldPersistTaps="handled">
@@ -648,6 +819,14 @@ const styles = StyleSheet.create({
   editorHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
   cardTitle: { ...font('400'), fontSize: 14.5, lineHeight: 19.5, letterSpacing: -0.1, paddingVertical: 2 },
   editorBody: { gap: 10 },
+  // O cartão do calendário: o título e o que já há; por baixo, a barra.
+  popMain: { paddingTop: 16, paddingHorizontal: 18, paddingBottom: 16, gap: 8 },
+  popTitle: { ...font('500'), fontSize: 15.5, lineHeight: 21, letterSpacing: -0.2, paddingVertical: 1 },
+  popBody: { gap: 10 },
+  popWhen: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 20 },
+  popBar: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  barIcon: { width: 30, height: 30, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  barRule: { width: 1, height: 16, marginHorizontal: 5 },
   notes: { minHeight: 22 },
   notesWide: { fontSize: 12.5, lineHeight: 18.75 },
   steps: { gap: 4 },
