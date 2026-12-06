@@ -477,17 +477,9 @@ function HeadingBlock({ heading, tasks, slot }: { heading: Heading; tasks: Task[
     const task = store.addTask({ folder_id: heading.folder_id, heading_id: heading.id });
     open(task.id, { discardIfEmpty: true });
   };
-  const menu = (close: () => void) => (
-    <>
-      <Menu>
-        <MenuItem icon="add" label="Nova tarefa" onPress={() => { close(); addTask(); }} />
-      </Menu>
-      <Separator />
-      <Menu>
-        <MenuItem icon="trash-outline" label="Apagar secção" destructive onPress={() => { close(); store.deleteHeading(heading.id); }} />
-      </Menu>
-    </>
-  );
+  const menu = (close: () => void) => <HeadingMenu heading={heading} close={close} addTask={addTask} />;
+  // A cor da secção pinta o título e o fio por baixo dele; sem cor, os neutros de sempre.
+  const tone = heading.color_hex;
 
   return (
     <ReorderItem slot={slot} style={{ marginTop: HEADING_GAP }} lifted={[styles.headingLifted, { backgroundColor: c.bg, ...elevation(3, c) }]}>
@@ -499,7 +491,7 @@ function HeadingBlock({ heading, tasks, slot }: { heading: Heading; tasks: Task[
           head={
             // O título vai dentro da secção: largar uma tarefa por cima dele também a põe lá.
             <>
-              <ContextMenu menu={menu}>
+              <ContextMenu width={290} menu={menu}>
                 <View style={styles.headingRow} onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)}>
                   {slot.enabled &&
                     grip(
@@ -507,20 +499,6 @@ function HeadingBlock({ heading, tasks, slot }: { heading: Heading; tasks: Task[
                         <Icon name="reorder-two-outline" size={15} color="textQuaternary" />
                       </View>,
                     )}
-                  <Anchored
-                    width={290}
-                    trigger={(openColor) => (
-                      <Pressable onPress={openColor} hitSlop={6} accessibilityRole="button" accessibilityLabel="Cor da secção" style={(state) => [styles.headingDotButton, smooth, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.well }]}>
-                        <View style={[styles.headingDot, { backgroundColor: heading.color_hex || c.control }]} />
-                      </Pressable>
-                    )}>
-                    {(close) => (
-                      <View style={{ padding: 6 }}>
-                        <Text variant="label" color="textQuaternary" style={styles.colorsHead}>Cor da secção</Text>
-                        <Swatches neutral value={heading.color_hex} onChange={(color_hex) => { store.updateHeading(heading.id, { color_hex }); close(); }} />
-                      </View>
-                    )}
-                  </Anchored>
                   <Field
                     bare
                     variant="rowStrong"
@@ -528,20 +506,46 @@ function HeadingBlock({ heading, tasks, slot }: { heading: Heading; tasks: Task[
                     onChangeText={(title) => store.updateHeading(heading.id, { title })}
                     placeholder="Nova secção"
                     autoFocus={fresh}
-                    style={{ flex: 1, color: c.textSecondary }}
+                    style={{ flex: 1, color: tone || c.textSecondary }}
                   />
                   <IconButton icon="add" label="Nova tarefa nesta secção" size={17} color="textTertiary" onPress={addTask} />
-                  <Anchored width={220} trigger={(openMenu) => <IconButton icon="ellipsis-horizontal" label="Mais" size={15} color="textTertiary" onPress={openMenu} />}>
+                  <Anchored width={290} trigger={(openMenu) => <IconButton icon="ellipsis-horizontal" label="Mais" size={15} color="textTertiary" onPress={openMenu} />}>
                     {menu}
                   </Anchored>
                 </View>
               </ContextMenu>
-              <View style={[styles.list, { borderTopColor: c.border }]} />
+              <View style={[styles.list, tone ? { borderTopColor: tone, borderTopWidth: 1 } : { borderTopColor: c.border }]} />
             </>
           }
         />
       )}
     </ReorderItem>
+  );
+}
+
+/** O menu de uma secção: nova tarefa, a cor (numa segunda página) e apagar. */
+function HeadingMenu({ heading, close, addTask }: { heading: Heading; close: () => void; addTask: () => void }) {
+  const store = useStore();
+  const [page, setPage] = useState<'menu' | 'color'>('menu');
+  if (page === 'color') {
+    return (
+      <View style={{ padding: 6 }}>
+        <Text variant="label" color="textQuaternary" style={styles.colorsHead}>Cor da secção</Text>
+        <Swatches neutral value={heading.color_hex} onChange={(color_hex) => { store.updateHeading(heading.id, { color_hex }); close(); }} />
+      </View>
+    );
+  }
+  return (
+    <>
+      <Menu>
+        <MenuItem icon="add" label="Nova tarefa" onPress={() => { close(); addTask(); }} />
+        <MenuItem icon="color-palette-outline" label="Cor…" onPress={() => setPage('color')} />
+      </Menu>
+      <Separator />
+      <Menu>
+        <MenuItem icon="trash-outline" label="Apagar secção" destructive onPress={() => { close(); store.deleteHeading(heading.id); }} />
+      </Menu>
+    </>
   );
 }
 
@@ -581,9 +585,6 @@ const styles = StyleSheet.create({
   noteItem: { minHeight: 34, paddingVertical: 6, paddingHorizontal: 8, marginHorizontal: -4, borderRadius: radius.button, borderBottomWidth: 0 },
   noteCol: { flex: 1, minWidth: 0 },
   headingRow: { flexDirection: 'row', alignItems: 'center', minHeight: 28, marginBottom: 6, gap: space[2] },
-  // O ponto da cor fica onde fica a caixa das tarefas, para o título alinhar com elas.
-  headingDotButton: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginLeft: -2 },
-  headingDot: { width: 9, height: 9, borderRadius: 3 },
   lookButton: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginLeft: -4, marginRight: -2 },
   cardHost: { flex: 1, flexBasis: 0, minWidth: 0, flexDirection: 'row' },
   // A pega fica na margem, à esquerda do título, para o título não sair do alinhamento.
