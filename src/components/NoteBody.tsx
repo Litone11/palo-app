@@ -21,6 +21,8 @@ export type NoteBodyHandle = { focusStart: () => void };
 const web = Platform.OS === 'web';
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 type Hover = { pressed: boolean; hovered?: boolean };
+/** O lado dos botões da margem (+ e pega). */
+const HANDLE = 28;
 
 /** Os blocos que o "/" insere, com as palavras por onde se procuram. */
 type Kind = Block['kind'];
@@ -362,7 +364,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
                   }}
                   multiline
                   scrollEnabled={false}
-                  placeholder={picking === i ? 'Procurar uma tarefa…' : lines.length === 1 && i === 0 ? 'Escreve, ou "/" para escolher um bloco' : focused === i && !b.text && b.kind === 'p' ? '"/" para blocos' : undefined}
+                  placeholder={picking === i ? 'Procurar uma tarefa…' : (lines.length === 1 && i === 0) || (focused === i && !b.text && b.kind === 'p') ? 'Escreve, ou carrega em / para inserir um bloco' : undefined}
                   placeholderTextColor={c.textQuaternary}
                   accessibilityLabel={b.kind === 'check' ? 'Tarefa' : undefined}
                   style={[
@@ -403,13 +405,13 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
 
                 {/* O + e a pega, na margem: só com o rato por cima. */}
                 {s.enabled && (
-                  <View style={[styles.handles, { top: padTop + (embed ? 8 : 0), height: style.lineHeight, opacity: hover === i || s.dragging ? 1 : 0 }]}>
+                  <View style={[styles.handles, { top: padTop + (embed ? 8 : 0) + ((style.lineHeight ?? HANDLE) - HANDLE) / 2, opacity: hover === i || s.dragging ? 1 : 0 }]}>
                     <Pressable onPress={() => insertBelow(i)} accessibilityRole="button" accessibilityLabel="Novo bloco por baixo" style={(state) => [styles.handle, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
-                      <Icon name="add" size={16} color="textQuaternary" />
+                      <Icon name="add" size={20} color="textTertiary" />
                     </Pressable>
                     {grip(
                       <View accessibilityLabel="Arrastar bloco" style={[styles.handle, { cursor: s.dragging ? 'grabbing' : 'grab' } as object]}>
-                        <Icon name="reorder-two-outline" size={15} color="textQuaternary" />
+                        <Icon name="reorder-two-outline" size={19} color="textTertiary" />
                       </View>,
                     )}
                   </View>
@@ -514,8 +516,9 @@ const styles = StyleSheet.create({
   // Com a margem negativa, a caixa fica alinhada com as caixas das outras linhas.
   embed: { alignItems: 'center', marginVertical: 8, marginLeft: -space[3], paddingVertical: 11, paddingLeft: space[3], paddingRight: space[2], borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   lifted: { borderRadius: radius.sm },
-  handles: { position: 'absolute', left: -52, flexDirection: 'row', alignItems: 'center', gap: 2 },
-  handle: { width: 22, height: 24, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  // Na margem, bem fora do bloco: o + e a pega, do tamanho de um botão.
+  handles: { position: 'absolute', left: -84, flexDirection: 'row', alignItems: 'center', gap: 4, height: HANDLE },
+  handle: { width: HANDLE, height: HANDLE, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
   slash: { position: 'absolute', top: '100%', left: 0, width: 280, marginTop: 2, padding: 4, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   slashItem: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 40, paddingHorizontal: space[2], borderRadius: radius.sm },
   slashIcon: { width: 28, height: 28, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
