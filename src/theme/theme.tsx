@@ -59,7 +59,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       tag.id = 'palo-scrollbars';
       document.head.appendChild(tag);
     }
-    tag.textContent = `* { scrollbar-width: thin; scrollbar-color: ${scrollbar} transparent; }`;
+    // E como numa app do Mac, o texto da interface não se seleciona (arrastar
+    // tarefas deixava-o pintado de azul); só o que se escreve: campos e notas.
+    tag.textContent = [
+      `* { scrollbar-width: thin; scrollbar-color: ${scrollbar} transparent; }`,
+      'body { -webkit-user-select: none; user-select: none; }',
+      'input, textarea, [contenteditable]:not([contenteditable="false"]) { -webkit-user-select: text; user-select: text; }',
+    ].join('\n');
   }, [scrollbar]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
