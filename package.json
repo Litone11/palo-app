@@ -47,6 +47,7 @@
     "android": "expo start --android",
     "web": "expo start --web",
     "build:web": "expo export --platform web",
+    "build:mac": "expo export --platform web && sh desktop/mac/build.sh",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit"
   },

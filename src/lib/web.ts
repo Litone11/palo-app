@@ -6,6 +6,12 @@ import { Platform } from 'react-native';
  */
 export const webData = (data: Record<string, string>) => (Platform.OS === 'web' ? ({ dataSet: data } as object) : {});
 
+/**
+ * A correr dentro da app do Mac (`desktop/mac`)? Ela marca a página antes de o
+ * código arrancar. Aí os botões da janela ficam por cima do topo da sidebar.
+ */
+export const macShell = Platform.OS === 'web' && typeof window !== 'undefined' && (window as { paloMac?: boolean }).paloMac === true;
+
 /** Está a escrever-se num campo? Aí as teclas são do campo, não da app. */
 export const typing = () => {
   if (Platform.OS !== 'web') return false;

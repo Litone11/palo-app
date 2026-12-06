@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { folderTasks, progress } from '@/lib/folders';
 import { isInbox, isOverdue, isToday, listName, listPath, type SystemList } from '@/lib/lists';
 import { byOrder, live, useStore } from '@/lib/store';
-import { webData } from '@/lib/web';
+import { macShell, webData } from '@/lib/web';
 import { ParaCategory, type Folder } from '@/lib/types';
 import { elevation, layout, radius, space, tabular } from '@/theme/tokens';
 import { timing } from '@/theme/motion';
@@ -159,7 +159,8 @@ export function Sidebar() {
 
   return (
     <View style={[styles.sidebar, { backgroundColor: c.sidebar, borderRightColor: c.border }]}>
-      <View style={styles.sidebarTop}>
+      {/* Na app do Mac, os três botões da janela ficam aqui, à esquerda da marca. */}
+      <View style={[styles.sidebarTop, macShell && styles.sidebarTopMac]}>
         <Brand />
       </View>
       {/* A barra lateral rola, mas sem barra de deslocamento à vista. */}
@@ -343,6 +344,7 @@ const styles = StyleSheet.create({
   // altura da barra de topo, e as definições num rodapé com um fio por cima.
   sidebar: { width: layout.sidebarWidth, borderRightWidth: 1 },
   sidebarTop: { height: 46, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },
+  sidebarTopMac: { paddingLeft: 84 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   nav: { paddingTop: 6, paddingBottom: 14, paddingHorizontal: 10, gap: 2 },
   group: { gap: 2, marginTop: 10 },
