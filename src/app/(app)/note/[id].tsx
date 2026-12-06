@@ -4,6 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponde
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NoteBody, type NoteBodyHandle } from '@/components/NoteBody';
+import { NoteMenu } from '@/components/NoteMenu';
 import { areaOf, folderIcon } from '@/lib/folders';
 import { relativeAge } from '@/lib/dates';
 import { byListOrder } from '@/lib/lists';
@@ -11,7 +12,6 @@ import { linkedTaskIds, serialize } from '@/lib/markdown';
 import { rememberRecent } from '@/lib/recent';
 import { byOrder, live, useStore } from '@/lib/store';
 import { ParaCategory, type Note } from '@/lib/types';
-import { useTrash } from '@/lib/useTrash';
 import { layout, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Anchored, Empty, Field, Icon, IconButton, Menu, MenuItem, Page, Text, useIsWide } from '@/ui';
@@ -46,7 +46,6 @@ function NoteEditor({ note }: { note: Note }) {
   const wide = useIsWide();
   const insets = useSafeAreaInsets();
   const store = useStore();
-  const trash = useTrash();
 
   const body = useRef<NoteBodyHandle>(null);
   const update = (patch: Partial<Note>) => store.updateNote(note.id, patch);
@@ -86,21 +85,8 @@ function NoteEditor({ note }: { note: Note }) {
         )}
         <View style={{ flex: 1 }} />
         <Text variant="meta" color="textTertiary">Editada {relativeAge(note.updated_at)}</Text>
-        <Anchored width={220} trigger={(open) => <IconButton icon="ellipsis-horizontal" label="Mais" size={16} color="textTertiary" onPress={open} />}>
-          {(close) => (
-            <Menu>
-              <MenuItem
-                icon="trash-outline"
-                label="Apagar nota"
-                destructive
-                onPress={() => {
-                  close();
-                  trash('notes', note.id);
-                  router.navigate('/notes');
-                }}
-              />
-            </Menu>
-          )}
+        <Anchored width={240} trigger={(open) => <IconButton icon="ellipsis-horizontal" label="Mais" size={16} color="textTertiary" onPress={open} />}>
+          {(close) => <NoteMenu note={note} close={close} inside />}
         </Anchored>
       </View>
 

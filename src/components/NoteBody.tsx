@@ -6,6 +6,7 @@ import { formatDue } from '@/lib/dates';
 import { continuation, isList, linkedTaskIds, parseLine, serialize, type Block } from '@/lib/markdown';
 import { useStore } from '@/lib/store';
 import type { Note, Task } from '@/lib/types';
+import { webData } from '@/lib/web';
 import { radius, space, tabular, type TypeScale } from '@/theme/tokens';
 import { useColors, useType } from '@/theme/theme';
 import { Icon, Text } from '@/ui';
@@ -196,7 +197,10 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
         const hints = focused === i ? suggest(i) : [];
         return (
           <View key={i}>
-          <View style={[styles.line, b.kind[0] === 'h' && i > 0 && blocks[i - 1].text !== '' && styles.heading, embed && [styles.embed, { backgroundColor: c.well, borderColor: c.border }]]}>
+          {/* Uma tarefa no texto leva a marca das linhas de tarefa: o clique direito abre o menu dela. */}
+          <View
+            {...(embed && task ? webData({ taskId: task.id, noteEmbed: '1' }) : {})}
+            style={[styles.line, b.kind[0] === 'h' && i > 0 && blocks[i - 1].text !== '' && styles.heading, embed && [styles.embed, { backgroundColor: c.well, borderColor: c.border }]]}>
             {b.kind === 'bullet' ? (
               <View style={[styles.gutter, gutter]}>
                 <View style={[styles.dot, { backgroundColor: c.textTertiary }]} />

@@ -14,6 +14,7 @@ import { spring } from '@/theme/motion';
 import { useColors } from '@/theme/theme';
 import { IconButton, Menu, MenuItem, Popover, Separator, Text, type IconName } from '@/ui';
 
+import { openTaskWhereItLives } from './Search';
 import { WhenPicker } from './WhenPicker';
 import { useFrame } from './editing';
 
@@ -155,6 +156,13 @@ export function TaskMenuHost() {
     f();
     frame.closeMenu();
   };
+  // Uma tarefa metida no texto de uma nota não se abre ali: vai-se ao sítio dela.
+  const openTask = (id: string) => {
+    const inNote = Platform.OS === 'web' && !!document.querySelector(`[data-task-id="${id}"][data-note-embed]`);
+    const task = store.tasks.find((t) => t.id === id);
+    if (inNote && task) openTaskWhereItLives(frame, task);
+    else frame.open(id);
+  };
   // Mudar várias de "quando" ou de pasta tira-as da vista: a seleção acaba aí.
   const doneAll = (f: () => void) => done(() => {
     f();
@@ -189,7 +197,7 @@ export function TaskMenuHost() {
           </Menu>
           <Separator />
           <Menu>
-            {ids.length === 1 && <MenuItem icon="open-outline" label="Abrir" onPress={done(() => frame.open(ids[0]))} />}
+            {ids.length === 1 && <MenuItem icon="open-outline" label="Abrir" onPress={done(() => openTask(ids[0]))} />}
             <MenuItem icon={allDone ? 'arrow-undo-outline' : 'checkmark-circle-outline'} label={allDone ? 'Reabrir' : 'Concluir'} onPress={done(() => {
               if (!allDone) list.filter((t) => !t.is_completed).forEach((t) => frame.linger(t.id));
               actions.complete(ids);

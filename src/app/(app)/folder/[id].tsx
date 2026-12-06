@@ -21,6 +21,7 @@ import { spring } from '@/theme/motion';
 import { elevation, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Anchored, Button, Empty, Field, Icon, IconButton, Menu, MenuItem, Page, ProgressPie, Separator, Text, Touchable, useIsWide, type IconName } from '@/ui';
+import { NoteContextMenu } from '@/components/NoteMenu';
 
 const singular: Record<ParaCategory, string> = {
   [ParaCategory.Projects]: 'Projeto',
@@ -384,7 +385,7 @@ function NotesList({ notes, withFolder }: { notes: Note[]; withFolder: boolean }
         </View>
       )}
       {notes.map((n) => (
-        <View key={n.id} style={[styles.noteFrame, { borderBottomColor: c.rowLine }]}>
+        <NoteContextMenu key={n.id} note={n} style={[styles.noteFrame, { borderBottomColor: c.rowLine }]}>
           <Pressable
             onPress={() => router.navigate(`/note/${n.id}`)}
             accessibilityRole="link"
@@ -393,7 +394,7 @@ function NotesList({ notes, withFolder }: { notes: Note[]; withFolder: boolean }
             {withFolder && <Text variant="row" color="textSecondary" numberOfLines={1} style={styles.noteCol}>{folders.find((f) => f.id === n.folder_id)?.name || '—'}</Text>}
             <Text variant="meta" color="textTertiary" style={tabular}>{relativeAge(n.updated_at)}</Text>
           </Pressable>
-        </View>
+        </NoteContextMenu>
       ))}
     </View>
   );

@@ -10,6 +10,7 @@ import { type Folder, type Note } from '@/lib/types';
 import { layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Button, Empty, Field, Icon, Page, Text, TitleIcon, Touchable, useIsWide } from '@/ui';
+import { NoteContextMenu } from '@/components/NoteMenu';
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const smooth = Platform.OS === 'web' ? ({ transitionProperty: 'border-color', transitionDuration: '150ms' } as object) : null;
@@ -116,6 +117,7 @@ function NoteCard({ note, folders, open }: { note: Note; folders: Folder[]; open
   const dot = useDot(folder, folders);
   const excerpt = noteExcerpt(note);
   return (
+    <NoteContextMenu note={note} style={{ flex: 1 }}>
     <Pressable
       onPress={() => router.navigate(`/note/${note.id}`)}
       accessibilityRole="link"
@@ -130,6 +132,7 @@ function NoteCard({ note, folders, open }: { note: Note; folders: Folder[]; open
         <Text variant="meta" color="textTertiary" style={tabular}>{relativeAge(note.updated_at)}</Text>
       </View>
     </Pressable>
+    </NoteContextMenu>
   );
 }
 
@@ -147,12 +150,14 @@ function GroupHead({ folder, folders, count }: { folder: Folder | null; folders:
 function NoteRow({ note, line }: { note: Note; line?: boolean }) {
   const c = useColors();
   return (
+    <NoteContextMenu note={note}>
     <Touchable
       onPress={() => router.navigate(`/note/${note.id}`)}
       style={[styles.row, line && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator, borderRadius: 0 }]}>
       <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{noteTitle(note)}</Text>
       <Text variant="meta" color="textTertiary" style={tabular}>{relativeAge(note.updated_at)}</Text>
     </Touchable>
+    </NoteContextMenu>
   );
 }
 

@@ -14,6 +14,7 @@ import { ParaCategory, type Folder, type Note } from '@/lib/types';
 import { layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Button, Icon, Page, Text, TitleIcon, Touchable, useIsWide } from '@/ui';
+import { NoteContextMenu } from '@/components/NoteMenu';
 
 const LAST_REVIEW = 'palo.review.last';
 const DAY = 86_400_000;
@@ -281,12 +282,14 @@ function Notes() {
       {recent.map((n) => {
         const w = where(n);
         return (
-          <Touchable key={n.id} rounded={0} onPress={() => router.navigate(`/note/${n.id}`)} style={[styles.tableRow, styles.tableCell, { borderBottomColor: c.rowLine }]} accessibilityRole="link">
+          <NoteContextMenu key={n.id} note={n}>
+          <Touchable rounded={0} onPress={() => router.navigate(`/note/${n.id}`)} style={[styles.tableRow, styles.tableCell, { borderBottomColor: c.rowLine }]} accessibilityRole="link">
             <Text variant="row" numberOfLines={1} style={styles.colNote}>{noteTitle(n)}</Text>
             {wide && <Text variant="row" color="textSecondary" numberOfLines={1} style={styles.col}>{w.project}</Text>}
             {wide && <Text variant="row" color="textSecondary" numberOfLines={1} style={styles.col}>{w.area}</Text>}
             <Text variant="meta" color="textTertiary" numberOfLines={1} style={[tabular, styles.colEdited]}>{relative(n.updated_at)}</Text>
           </Touchable>
+          </NoteContextMenu>
         );
       })}
     </View>
