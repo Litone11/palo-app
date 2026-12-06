@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Platform, ScrollView, StyleSheet, View, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import { folderIcon } from '@/lib/folders';
 import { relativeAge } from '@/lib/dates';
 import { byListOrder } from '@/lib/lists';
 import { linkedTaskIds } from '@/lib/markdown';
+import { rememberRecent } from '@/lib/recent';
 import { byOrder, live, useStore } from '@/lib/store';
 import { ParaCategory, type Note } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
@@ -25,6 +26,10 @@ import { Anchored, Empty, Field, IconButton, Menu, MenuItem, Page, Pill, Section
 export default function NoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const store = useStore();
+  // Para os "Recentes" da pesquisa.
+  useEffect(() => {
+    if (id) rememberRecent({ kind: 'note', id });
+  }, [id]);
   const note = store.notes.find((n) => n.id === id);
   if (!note) {
     return (

@@ -5,15 +5,14 @@ import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { folderIcon } from '@/lib/folders';
-import { inList, listPath, type SystemList } from '@/lib/lists';
-import { byOrder, live, noteTitle, useStore } from '@/lib/store';
+import { byOrder, live, useStore } from '@/lib/store';
 import { useTaskActions } from '@/lib/taskActions';
 import { ParaCategory, type Task } from '@/lib/types';
 import { typing } from '@/lib/web';
 import { elevation, layout, radius, space } from '@/theme/tokens';
 import { spring } from '@/theme/motion';
 import { useColors } from '@/theme/theme';
-import { Field, Icon, IconButton, Menu, MenuItem, Popover, Separator, Sheet, Text, Touchable, useIsWide, type IconName } from '@/ui';
+import { IconButton, Menu, MenuItem, Popover, Separator, Text, type IconName } from '@/ui';
 
 import { WhenPicker } from './WhenPicker';
 import { useFrame } from './editing';
@@ -249,108 +248,11 @@ export function SelectionBar() {
   );
 }
 
-type Result = { key: string; icon: IconName; title: string; detail?: string; go: () => void };
-
-/** ⌘K: procurar em tarefas, pastas e notas, e ir lá com Enter. */
-export function SearchPalette() {
-  const frame = useFrame();
-  const store = useStore();
-  const wide = useIsWide();
-  const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
-  const open = frame.searchOpen;
-  const close = () => {
-    frame.setSearchOpen(false);
-    setQuery('');
-    setActive(0);
-  };
-
-  const q = query.trim().toLowerCase();
-  const has = (s: string) => s.toLowerCase().includes(q);
-  const results: Result[] = !q
-    ? []
-    : [
-        ...live(store.folders)
-          .filter((f) => f.category !== ParaCategory.Resources && has(f.name))
-          .map((f): Result => ({
-            key: f.id,
-            icon: f.category === ParaCategory.Areas ? 'cube-outline' : 'ellipse-outline',
-            title: f.name || 'Sem nome',
-            detail: f.completed_at ? 'Concluído' : undefined,
-            go: () => router.navigate(`/folder/${f.id}`),
-          })),
-        ...store.tasks
-          .filter((t) => !t.deleted_at && (has(t.title) || has(t.notes)))
-          .sort((a, b) => Number(a.is_completed) - Number(b.is_completed))
-          .map((t): Result => {
-            const list = (['today', 'upcoming', 'inbox', 'logbook'] as SystemList[]).find((l) => inList(t, l));
-            const folder = store.folders.find((f) => f.id === t.folder_id);
-            return {
-              key: t.id,
-              icon: t.is_completed ? 'checkmark-circle' : 'ellipse-outline',
-              title: t.title || 'Nova tarefa',
-              detail: folder?.name,
-              go: () => {
-                router.navigate((folder ? `/folder/${folder.id}` : listPath[list ?? 'inbox']) as never);
-                frame.select([t.id]);
-                setTimeout(() => frame.open(t.id), 50);
-              },
-            };
-          }),
-        ...live(store.notes)
-          .filter((n) => has(n.title) || has(n.body))
-          .map((n): Result => ({ key: n.id, icon: 'document-text-outline', title: noteTitle(n), go: () => router.navigate(`/note/${n.id}`) })),
-      ].slice(0, 12);
-
-  const pick = (r: Result | undefined) => {
-    if (!r) return;
-    close();
-    r.go();
-  };
-
-  return (
-    <Sheet open={open} onClose={close} width={560}>
-      <View style={[styles.searchHead, { paddingTop: wide ? space[3] : space[2] }]}>
-        <Icon name="search" size={18} color="textTertiary" />
-        <Field
-          bare
-          autoFocus
-          value={query}
-          onChangeText={(v) => {
-            setQuery(v);
-            setActive(0);
-          }}
-          placeholder="Procurar tarefas, projetos e notas"
-          onSubmitEditing={() => pick(results[active])}
-          onKeyPress={(e) => {
-            const k = e.nativeEvent.key;
-            if (k === 'ArrowDown') setActive((i) => Math.min(results.length - 1, i + 1));
-            else if (k === 'ArrowUp') setActive((i) => Math.max(0, i - 1));
-            else if (k === 'Escape') close();
-          }}
-          style={{ flex: 1, fontSize: 17 }}
-        />
-      </View>
-      {results.length > 0 && <Separator />}
-      <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space[2] }}>
-        {results.map((r, i) => (
-          <Touchable key={r.key} selected={i === active} onPress={() => pick(r)} style={styles.result}>
-            <Icon name={r.icon} size={16} color="textTertiary" />
-            <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{r.title}</Text>
-            {r.detail ? <Text variant="meta" color="textTertiary" numberOfLines={1}>{r.detail}</Text> : null}
-          </Touchable>
-        ))}
-        {!!q && results.length === 0 && <Text variant="meta" color="textTertiary" style={{ padding: space[3] }}>Nada encontrado.</Text>}
-      </ScrollView>
-    </Sheet>
-  );
-}
+export { SearchPalette } from './Search';
 
 const styles = StyleSheet.create({
   menuLabel: { paddingHorizontal: 14, paddingTop: 10, paddingBottom: 2 },
   barHost: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: space[2], height: 48, borderRadius: radius.full, borderWidth: StyleSheet.hairlineWidth, maxWidth: layout.readingWidth },
   barDivider: { width: StyleSheet.hairlineWidth, height: 22, marginHorizontal: space[1] },
-  searchHead: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[5], paddingBottom: space[3] },
-  result: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 40, paddingHorizontal: space[3] },
 });

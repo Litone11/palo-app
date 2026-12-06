@@ -13,6 +13,7 @@ import { formatShortDate, relativeAge } from '@/lib/dates';
 import { folderNotes, folderTasks, progress } from '@/lib/folders';
 import { byListOrder } from '@/lib/lists';
 import { isActiveProject, useCompleteProject } from '@/lib/projects';
+import { rememberRecent } from '@/lib/recent';
 import { byOrder, live, noteTitle, useStore } from '@/lib/store';
 import { ParaCategory, folderColors, type Folder, type Heading, type Note, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
@@ -45,6 +46,11 @@ export default function FolderScreen() {
     const folder = store.addFolder({ name: '', category: cat, color_hex: folderColors[store.folders.length % folderColors.length] });
     router.replace(`/folder/${folder.id}`);
   }, [id, category, store]);
+
+  // Para os "Recentes" da pesquisa.
+  useEffect(() => {
+    if (id && id !== 'new') rememberRecent({ kind: 'folder', id });
+  }, [id]);
 
   const folder = store.folders.find((f) => f.id === id);
   if (!folder) {
