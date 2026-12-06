@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef } from 'react';
-import { Platform, ScrollView, StyleSheet, View, type TextStyle } from 'react-native';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NoteBody, type NoteBodyHandle } from '@/components/NoteBody';
 import { TaskSection } from '@/components/TaskList';
 import { QuickAdd } from '@/components/tasks';
-import { folderIcon } from '@/lib/folders';
+import { areaOf, folderIcon } from '@/lib/folders';
 import { relativeAge } from '@/lib/dates';
 import { byListOrder } from '@/lib/lists';
 import { linkedTaskIds } from '@/lib/markdown';
@@ -16,7 +16,9 @@ import { ParaCategory, type Note } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { layout, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Anchored, Empty, Field, IconButton, Menu, MenuItem, Page, Pill, SectionHeader, Text, useIsWide } from '@/ui';
+import { Anchored, Empty, Field, Icon, IconButton, Menu, MenuItem, Page, SectionHeader, Text, useIsWide } from '@/ui';
+
+type Hover = { pressed: boolean; hovered?: boolean };
 
 /**
  * Uma nota é uma página: o título grande e o texto, escritos no sítio. A pasta
@@ -56,32 +58,46 @@ function NoteEditor({ note }: { note: Note }) {
   const folders = live(store.folders).filter((f) => f.category !== ParaCategory.Archive).sort(byOrder);
   const folder = folders.find((f) => f.id === note.folder_id);
   const inset = wide ? layout.pageInsetWide : layout.pageInsetPhone;
+  const dot = areaOf(folder?.id, store.folders)?.color_hex || c.textQuaternary;
+  const allTasks = store.tasks.filter((t) => t.note_id === note.id && !t.deleted_at);
+  const open = allTasks.filter((t) => !t.is_completed).length;
+  const back = () => (router.canGoBack() ? router.back() : router.navigate('/notes'));
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 160 }} keyboardShouldPersistTaps="handled">
-      <View style={[styles.column, { paddingHorizontal: inset, paddingTop: wide ? space[8] : insets.top + space[3] }]}>
-        <View style={styles.toolbar}>
-          <IconButton icon="chevron-back" label="Voltar" color="accentText" onPress={() => (router.canGoBack() ? router.back() : router.navigate('/notes'))} />
-          <Text variant="meta" color="textTertiary" style={{ flex: 1 }}>Editada {relativeAge(note.updated_at)}</Text>
-          <IconButton icon="trash-outline" label="Apagar nota" color="textTertiary" onPress={() => { trash('notes', note.id); router.navigate('/notes'); }} />
-        </View>
+      {/* A barra de cima: de onde se veio, quando se mexeu e as opções. */}
+      <View style={[styles.bar, { paddingTop: wide ? 0 : insets.top, paddingHorizontal: wide ? space[6] : inset - space[2] }, wide && { borderBottomColor: c.separator, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+        <Pressable onPress={back} accessibilityRole="link" accessibilityLabel="Voltar às notas" style={(state) => [styles.crumb, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
+          {!wide && <Icon name="chevron-back" size={16} color="accentText" />}
+          <Text variant="crumb" color={wide ? 'textTertiary' : 'accentText'}>Notas</Text>
+        </Pressable>
+        {wide && (
+          <>
+            <Icon name="chevron-forward" size={12} color="textQuaternary" />
+            <Text variant="crumb" numberOfLines={1} style={{ flexShrink: 1, paddingHorizontal: space[1] }}>{note.title.trim() || 'Sem título'}</Text>
+          </>
+        )}
+        <View style={{ flex: 1 }} />
+        <Text variant="meta" color="textTertiary">Editada {relativeAge(note.updated_at)}</Text>
+        <Anchored width={220} trigger={(open) => <IconButton icon="ellipsis-horizontal" label="Mais" size={16} color="textTertiary" onPress={open} />}>
+          {(close) => (
+            <Menu>
+              <MenuItem
+                icon="trash-outline"
+                label="Apagar nota"
+                destructive
+                onPress={() => {
+                  close();
+                  trash('notes', note.id);
+                  router.navigate('/notes');
+                }}
+              />
+            </Menu>
+          )}
+        </Anchored>
+      </View>
 
-        <View style={styles.meta}>
-          <Anchored width={260} trigger={(open) => <Pill icon="folder-outline" label={folder?.name ?? 'Sem pasta'} onPress={open} />}>
-            {(close) => (
-              <Menu>
-                <MenuItem icon="file-tray-outline" label="Sem pasta" checked={!note.folder_id} onPress={() => { update({ folder_id: null }); close(); }} />
-                {folders.map((f) => (
-                  <MenuItem key={f.id} icon={folderIcon(f)} label={f.name || 'Sem nome'} checked={note.folder_id === f.id} onPress={() => { update({ folder_id: f.id }); close(); }} />
-                ))}
-              </Menu>
-            )}
-          </Anchored>
-          <View style={styles.owner}>
-            <Field bare variant="meta" value={note.owner} onChangeText={(owner) => update({ owner })} placeholder="Responsável" style={{ minWidth: 90, color: c.textSecondary }} />
-          </View>
-        </View>
-
+      <View style={[styles.column, { paddingHorizontal: inset, paddingTop: wide ? space[10] : space[5] }]}>
         <Field
           bare
           variant="largeTitle"
@@ -96,8 +112,39 @@ function NoteEditor({ note }: { note: Note }) {
           multiline
           scrollEnabled={false}
           autoFocus={!note.title && !note.body}
-          style={[{ marginTop: space[4], marginBottom: space[3] }, Platform.OS === 'web' && ({ fieldSizing: 'content' } as TextStyle)]}
+          style={[styles.title, Platform.OS === 'web' && ({ fieldSizing: 'content' } as TextStyle)]}
         />
+
+        {/* A pasta (com a cor da área) e as tarefas da nota, por baixo do título. */}
+        <View style={styles.chips}>
+          <Anchored
+            width={260}
+            trigger={(open) => (
+              <Chip onPress={open} label={folder ? `Mudar a pasta, agora ${folder.name}` : 'Escolher a pasta'}>
+                {folder ? <View style={[styles.dot, { backgroundColor: dot }]} /> : <Icon name="folder-outline" size={13} color="textTertiary" />}
+                <Text variant="control" color={folder ? 'textSecondary' : 'textTertiary'} numberOfLines={1}>{folder?.name || 'Sem pasta'}</Text>
+              </Chip>
+            )}>
+            {(close) => (
+              <Menu>
+                <MenuItem icon="file-tray-outline" label="Sem pasta" checked={!note.folder_id} onPress={() => { update({ folder_id: null }); close(); }} />
+                {folders.map((f) => (
+                  <MenuItem key={f.id} icon={folderIcon(f)} label={f.name || 'Sem nome'} checked={note.folder_id === f.id} onPress={() => { update({ folder_id: f.id }); close(); }} />
+                ))}
+              </Menu>
+            )}
+          </Anchored>
+          {allTasks.length > 0 && (
+            <View style={[styles.chip, { borderColor: c.border }]}>
+              <Icon name="checkmark-circle-outline" size={13} color="textTertiary" />
+              <Text variant="control" color="textSecondary">
+                {open ? `${open} por fazer` : 'Tarefas feitas'}
+              </Text>
+            </View>
+          )}
+        </View>
+        <View style={[styles.rule, { backgroundColor: c.separator }]} />
+
         <NoteBody ref={body} note={note} />
 
         <SectionHeader title="Tarefas" />
@@ -110,9 +157,27 @@ function NoteEditor({ note }: { note: Note }) {
   );
 }
 
+/** Uma etiqueta redonda por baixo do título; com `onPress`, abre um menu. */
+function Chip({ onPress, label, children }: { onPress: (e: GestureResponderEvent) => void; label: string; children: ReactNode }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={(state) => [styles.chip, { borderColor: (state as Hover).hovered || state.pressed ? c.borderHover : c.border }]}>
+      {children}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  bar: { flexDirection: 'row', alignItems: 'center', gap: space[1], minHeight: 48 },
+  crumb: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 28, paddingHorizontal: space[2], borderRadius: 6 },
   column: { width: '100%', maxWidth: layout.readingWidth + layout.pageInsetWide * 2, alignSelf: 'center' },
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginLeft: -space[2] },
-  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2, marginTop: space[4], marginLeft: -space[2] },
-  owner: { paddingHorizontal: space[2], height: 28, justifyContent: 'center' },
+  title: { fontSize: 34, lineHeight: 42, fontWeight: '700', letterSpacing: -0.7 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2], marginTop: space[3] },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 26, paddingHorizontal: 10, borderRadius: 13, borderWidth: StyleSheet.hairlineWidth },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  rule: { height: StyleSheet.hairlineWidth, marginTop: space[6], marginBottom: space[6] },
 });
