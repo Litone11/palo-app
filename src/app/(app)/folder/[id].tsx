@@ -206,7 +206,7 @@ function FolderPage({ folder }: { folder: Folder }) {
               <View style={{ gap: 12 }}>
                 {pairs(children, wide ? 2 : 1).map((row) => (
                   <View key={row.map((r) => r?.id).join()} style={{ flexDirection: 'row', gap: 12 }}>
-                    {row.map((ch, i) => (ch ? <ProjectCard key={ch.id} project={ch} /> : <View key={i} style={[styles.card, { borderColor: 'transparent' }]} />))}
+                    {row.map((ch, i) => (ch ? <ProjectCard key={ch.id} project={ch} /> : <View key={i} style={styles.cardHost} />))}
                   </View>
                 ))}
               </View>
@@ -351,8 +351,9 @@ function SectionAction({ icon, label, onPress }: { icon?: IconName; label: strin
 }
 
 /**
- * Um projeto dentro da área: o nome, o estado e o que falta, e a barra do
- * progresso. O nome cabe numa linha, para os cartões terem todos a mesma altura.
+ * Um projeto dentro da área: o símbolo e o nome, à direita o que falta, e por
+ * baixo a barra do progresso. O nome cabe numa linha, para os cartões terem
+ * todos a mesma altura.
  */
 function ProjectCard({ project }: { project: Folder }) {
   const c = useColors();
@@ -371,11 +372,13 @@ function ProjectCard({ project }: { project: Folder }) {
         return [styles.card, smooth, { backgroundColor: on ? c.surface : c.card, borderColor: on ? c.borderHover : c.border }];
       }}>
       <View style={styles.cardTop}>
-        <FolderGlyph folder={project} size={16} color={c.textSecondary} />
-        <Text variant="body" numberOfLines={1} style={{ flex: 1, fontWeight: '500' }}>{project.name || 'Novo projeto'}</Text>
-      </View>
-      <View style={styles.cardMeta}>
-        <Text variant="meta" color="textTertiary" style={tabular}>{left ? `${left} tarefa${left > 1 ? 's' : ''} por fazer` : 'Nada por fazer'}</Text>
+        {folderGlyph(project) && (
+          <View style={styles.cardGlyph}>
+            <FolderGlyph folder={project} size={15} color={c.textSecondary} />
+          </View>
+        )}
+        <Text variant="rowStrong" numberOfLines={1} style={{ flex: 1 }}>{project.name || 'Novo projeto'}</Text>
+        <Text variant="meta" color="textTertiary" style={tabular}>{left ? `${left} por fazer` : 'Nada por fazer'}</Text>
       </View>
       <View style={styles.progress}>
         <View style={[styles.track, { backgroundColor: c.track }]}>
@@ -542,7 +545,7 @@ const styles = StyleSheet.create({
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingHorizontal: 2, paddingBottom: 2 },
   swatch: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, padding: 3 },
   swatchFill: { flex: 1, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  ghost: { width: 28, height: 28, borderRadius: radius.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  ghost: { width: 26, height: 26, borderRadius: radius.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   props: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginLeft: 36, marginTop: -12 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: 10, borderRadius: radius.sm, borderWidth: 1 },
   dot: { width: 6, height: 6, borderRadius: 3 },
@@ -553,9 +556,10 @@ const styles = StyleSheet.create({
   empty: { paddingVertical: 16, paddingHorizontal: 4, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   // A mesma largura em todas as filas: sem o minWidth, um nome comprido esticava o
   // cartão dele. O vazio ao lado do último usa este estilo, para medir o mesmo.
-  card: { flex: 1, flexBasis: 0, minWidth: 0, padding: 15, paddingHorizontal: 16, gap: 12, borderRadius: radius.md, borderWidth: 1 },
-  cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  cardMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  card: { flex: 1, minWidth: 0, paddingVertical: 13, paddingHorizontal: 14, gap: 11, borderRadius: radius.md, borderWidth: 1 },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 20 },
+  // O símbolo numa caixa fixa: ícone ou emoji, o nome começa sempre no mesmo sítio.
+  cardGlyph: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
   progress: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   track: { flex: 1, height: 3, borderRadius: 2, overflow: 'hidden' },
   pct: { minWidth: 28, textAlign: 'right' },

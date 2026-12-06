@@ -77,7 +77,7 @@ export function AddButton() {
 export function NewTaskButton() {
   const { addTask } = useStore();
   const { open, defaults } = useFrame();
-  return <Button kind="primary" icon="add" title="Nova tarefa" onPress={() => open(addTask(defaults).id, { discardIfEmpty: true })} />;
+  return <Button kind="primary" icon="add" title="Nova tarefa" onPress={() => open(addTask(defaults).id, { discardIfEmpty: true })} style={styles.newTask} />;
 }
 
 // ── Navegação ───────────────────────────────────────────────────────────────
@@ -449,6 +449,8 @@ const styles = StyleSheet.create({
   footer: { padding: 10, gap: 2, borderTopWidth: 1 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32, paddingHorizontal: space[2] },
   linkLarge: { minHeight: 46, gap: 14 },
+  // Mais baixo e mais justo do que um botão normal: é uma ação no topo, ao lado do título, não o assunto da página.
+  newTask: { minHeight: 26, paddingHorizontal: 9, paddingRight: 10, gap: 4 },
   fab: { position: 'absolute', right: space[5], width: 56, height: 56, borderRadius: 28 },
   fabHit: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });
