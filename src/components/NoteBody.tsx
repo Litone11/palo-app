@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View, type TextInputInstance, type TextInputKeyPressEvent, type TextStyle } from 'react-native';
 
-import { Checkbox } from '@/components/tasks';
+import { Checkbox, PriorityBadge } from '@/components/tasks';
 import { formatDue } from '@/lib/dates';
 import { continuation, isList, linkedTaskIds, parseLine, serialize, type Block } from '@/lib/markdown';
 import { useStore } from '@/lib/store';
@@ -400,12 +400,33 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
 function TaskMeta({ task, onOpen }: { task: Task; onOpen: () => void }) {
   const store = useStore();
   const c = useColors();
-  const overdue = !!task.when_date && !task.is_completed && new Date(task.when_date) < new Date(new Date().toDateString());
+  const open = !task.is_completed;
+  const overdue = !!task.when_date && open && new Date(task.when_date) < new Date(new Date().toDateString());
+  const evening = open && task.when_bucket === 'evening';
+  const someday = open && task.when_bucket === 'someday';
+  const steps = store.checklist_items.filter((s) => s.task_id === task.id);
+  const stepsDone = steps.filter((s) => s.is_done).length;
+  const whenColor = overdue ? c.danger : c.textSecondary;
   return (
     <View style={styles.meta}>
-      {task.when_date && !task.is_completed ? (
-        <Text variant="meta" style={[tabular, { color: overdue ? c.danger : c.textTertiary }]}>{formatDue(task.when_date, task.has_when_time)}</Text>
+      {open && task.when_date ? (
+        <View style={styles.when}>
+          <Icon name={evening ? 'moon-outline' : 'calendar-outline'} size={12} color={overdue ? 'danger' : 'textTertiary'} />
+          <Text variant="meta" numberOfLines={1} style={[tabular, { color: whenColor }]}>
+            {formatDue(task.when_date, task.has_when_time)}{evening && !task.has_when_time ? ' à noite' : ''}
+          </Text>
+        </View>
+      ) : someday ? (
+        <View style={styles.when}>
+          <Icon name="archive-outline" size={12} color="textTertiary" />
+          <Text variant="meta" color="textTertiary">Um dia</Text>
+        </View>
       ) : null}
+      {open && task.recurrence ? <Icon name="repeat-outline" size={13} color="textTertiary" /> : null}
+      {steps.length > 0 ? (
+        <Text variant="meta" color="textTertiary" style={tabular}>{stepsDone}/{steps.length}</Text>
+      ) : null}
+      {open && <PriorityBadge priority={task.priority} />}
       <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1 }}>{taskPlace(store, task)}</Text>
       <Pressable
         onPress={onOpen}
@@ -437,7 +458,8 @@ const styles = StyleSheet.create({
   slash: { position: 'absolute', top: '100%', left: 0, width: 280, marginTop: 2, padding: 4, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   slashItem: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 40, paddingHorizontal: space[2], borderRadius: radius.sm },
   slashIcon: { width: 28, height: 28, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginLeft: space[3], maxWidth: '45%' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginLeft: space[3], maxWidth: '55%' },
+  when: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 },
   open: { width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   hints: { marginLeft: 26, marginTop: 2, marginBottom: space[2], padding: 4, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   hintHead: { paddingHorizontal: space[2], paddingTop: 4, paddingBottom: 2 },
