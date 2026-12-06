@@ -4,9 +4,10 @@ import { Platform, Pressable, StyleSheet, View, type GestureResponderEvent } fro
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { ContextMenu } from '@/components/ContextMenu';
+import { FolderGlyph, FolderLook, Swatches, folderGlyph } from '@/components/FolderLook';
 import { useFrame } from '@/components/editing';
 import { ReorderItem, useReorder, type ReorderSlot } from '@/components/Reorder';
-import { NewTaskButton, useCapture } from '@/components/Shell';
+import { FolderMenu, NewTaskButton, useCapture } from '@/components/Shell';
 import { TaskSection, useSticky } from '@/components/TaskList';
 import { formatShortDate, relativeAge } from '@/lib/dates';
 import { folderNotes, folderTasks, progress } from '@/lib/folders';
@@ -70,6 +71,7 @@ function FolderPage({ folder }: { folder: Folder }) {
     completeFolder(f);
   };
   const [showDone, setShowDone] = useState(false);
+  const [menuPage, setMenuPage] = useState<'menu' | 'look'>('menu');
   const [fresh] = useState(!folder.name);
 
   const update = (patch: Partial<Folder>) => store.updateFolder(folder.id, patch);
@@ -92,13 +94,32 @@ function FolderPage({ folder }: { folder: Folder }) {
 
   // A área leva um ponto da cor dela, que abre as cores; o projeto, o círculo
   // do progresso, que também o conclui.
+  // A área leva o símbolo (ou um ponto) na cor dela, que abre a cor e o
+  // símbolo. O projeto leva o símbolo, se tiver, que abre os símbolos; senão,
+  // o círculo do progresso, que também o conclui.
+  const glyph = folderGlyph(folder);
+  const look = (trigger: (open: (e: GestureResponderEvent) => void) => ReactNode) => (
+    <Anchored width={290} trigger={trigger}>
+      {(close) => <FolderLook folder={folder} onChange={update} onDone={close} />}
+    </Anchored>
+  );
   const icon = isArea ? (
-    <AreaColor value={folder.color_hex} onChange={(color_hex) => update({ color_hex })} />
+    look((openLook) => (
+      <LookButton label="Mudar a cor e o símbolo da área" onPress={openLook}>
+        <FolderGlyph folder={folder} size={20} color={folder.color_hex || c.accentText} fallback={<View style={[styles.areaDot, { backgroundColor: folder.color_hex || c.accentText }]} />} />
+      </LookButton>
+    ))
   ) : completed ? (
     // Concluir faz o círculo dar lugar a um visto, a crescer.
     <Animated.View entering={celebrate ? ZoomIn.springify().damping(spring.snappy.damping).stiffness(spring.snappy.stiffness).mass(spring.snappy.mass) : undefined} style={styles.titleIcon}>
       <Icon name="checkmark-circle" size={26} color="doneCheck" />
     </Animated.View>
+  ) : glyph ? (
+    look((openLook) => (
+      <LookButton label="Mudar o símbolo do projeto" onPress={openLook}>
+        <FolderGlyph folder={folder} size={22} color={c.textSecondary} />
+      </LookButton>
+    ))
   ) : isProject ? (
     <Touchable onPress={() => completeProject(folder)} rounded={14} accessibilityLabel="Concluir projeto" style={styles.titleIcon}>
       <ProgressPie value={p.ratio} size={22} />
@@ -124,10 +145,13 @@ function FolderPage({ folder }: { folder: Folder }) {
       }
       actions={
         <>
-          <Anchored width={220} trigger={(openMenu) => <GhostIcon icon="ellipsis-horizontal" label="Mais" onPress={openMenu} />}>
-            {(close) => (
+          <Anchored width={menuPage === 'look' ? 290 : 220} trigger={(openMenu) => <GhostIcon icon="ellipsis-horizontal" label="Mais" onPress={(e) => { setMenuPage('menu'); openMenu(e); }} />}>
+            {(close) => menuPage === 'look' ? (
+              <FolderLook folder={folder} onChange={update} onDone={close} />
+            ) : (
               <>
                 <Menu>
+                  {!archived && <MenuItem icon="happy-outline" label={isArea ? 'Cor e símbolo…' : 'Símbolo…'} onPress={() => setMenuPage('look')} />}
                   <MenuItem icon={other === ParaCategory.Areas ? 'cube-outline' : 'ellipse-outline'} label={`Tornar ${singular[other].toLowerCase()}`} onPress={() => { update({ category: other, ...(other !== ParaCategory.Projects ? { parent_area_id: null } : {}) }); close(); }} />
                   {isProject &&
                     (completed ? (
@@ -273,63 +297,18 @@ function GhostIcon({ icon, label, onPress }: { icon: IconName; label: string; on
   );
 }
 
-/** Os nomes dos tons, para o leitor de ecrã. */
-const colorNames: Record<string, string> = {
-  '#5B74C4': 'Azul',
-  '#3F8C94': 'Azul-petróleo',
-  '#5E9478': 'Verde',
-  '#B08A3E': 'Ocre',
-  '#C0657A': 'Rosa',
-  '#7C7F88': 'Cinzento',
-};
-
-/**
- * O ponto da cor da área, ao lado do título: carregar abre os tons das pastas.
- * A cor segue para as tarefas da área no calendário, para os projetos dela e
- * para a sidebar.
- */
-function AreaColor({ value, onChange }: { value: string; onChange: (color: string) => void }) {
+/** O botão do símbolo ao lado do título: um círculo à volta só com o rato. */
+function LookButton({ label, onPress, children }: { label: string; onPress: (e: GestureResponderEvent) => void; children: ReactNode }) {
   const c = useColors();
   return (
-    <Anchored
-      width={252}
-      trigger={(openMenu) => (
-        <Pressable
-          onPress={openMenu}
-          accessibilityRole="button"
-          accessibilityLabel="Mudar a cor da área"
-          hitSlop={6}
-          style={(state) => [styles.areaDotButton, smooth, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.well }]}>
-          <View style={[styles.areaDot, { backgroundColor: value }]} />
-        </Pressable>
-      )}>
-      {(close) => (
-        <View style={styles.colors}>
-          <Text variant="label" color="textQuaternary" style={styles.colorsHead}>Cor da área</Text>
-          <View style={styles.swatches}>
-            {folderColors.map((color) => {
-              const on = color.toLowerCase() === value?.toLowerCase();
-              return (
-                <Pressable
-                  key={color}
-                  onPress={() => {
-                    onChange(color);
-                    close();
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: on }}
-                  accessibilityLabel={colorNames[color] ?? color}
-                  style={(state) => [styles.swatch, smooth, { borderColor: on ? color : (state as Hover).hovered ? c.borderHover : 'transparent' }]}>
-                  <View style={[styles.swatchFill, { backgroundColor: color }]}>
-                    {on && <Icon name="checkmark" size={13} color="onAccent" />}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      )}
-    </Anchored>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      style={(state) => [styles.lookButton, smooth, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.well }]}>
+      {children}
+    </Pressable>
   );
 }
 
@@ -395,6 +374,7 @@ function ProjectCard({ project }: { project: Folder }) {
   const left = cp.total - cp.done;
   const pct = Math.round(cp.ratio * 100);
   return (
+    <ContextMenu width={290} menu={(close) => <FolderMenu folder={project} close={close} />} style={styles.cardHost}>
     <Pressable
       onPress={() => router.navigate(`/folder/${project.id}`)}
       accessibilityRole="link"
@@ -404,6 +384,7 @@ function ProjectCard({ project }: { project: Folder }) {
         return [styles.card, smooth, { backgroundColor: on ? c.surface : c.card, borderColor: on ? c.borderHover : c.border }];
       }}>
       <View style={styles.cardTop}>
+        <FolderGlyph folder={project} size={16} color={c.textSecondary} />
         <Text variant="body" numberOfLines={1} style={{ flex: 1, fontWeight: '500' }}>{project.name || 'Novo projeto'}</Text>
       </View>
       <View style={styles.cardMeta}>
@@ -420,6 +401,7 @@ function ProjectCard({ project }: { project: Folder }) {
         <Text variant="small" color="textTertiary" style={[tabular, styles.pct]}>{pct}%</Text>
       </View>
     </Pressable>
+    </ContextMenu>
   );
 }
 
@@ -525,6 +507,20 @@ function HeadingBlock({ heading, tasks, slot }: { heading: Heading; tasks: Task[
                         <Icon name="reorder-two-outline" size={15} color="textQuaternary" />
                       </View>,
                     )}
+                  <Anchored
+                    width={290}
+                    trigger={(openColor) => (
+                      <Pressable onPress={openColor} hitSlop={6} accessibilityRole="button" accessibilityLabel="Cor da secção" style={(state) => [styles.headingDotButton, smooth, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.well }]}>
+                        <View style={[styles.headingDot, { backgroundColor: heading.color_hex || c.control }]} />
+                      </Pressable>
+                    )}>
+                    {(close) => (
+                      <View style={{ padding: 6 }}>
+                        <Text variant="label" color="textQuaternary" style={styles.colorsHead}>Cor da secção</Text>
+                        <Swatches neutral value={heading.color_hex} onChange={(color_hex) => { store.updateHeading(heading.id, { color_hex }); close(); }} />
+                      </View>
+                    )}
+                  </Anchored>
                   <Field
                     bare
                     variant="rowStrong"
@@ -585,6 +581,11 @@ const styles = StyleSheet.create({
   noteItem: { minHeight: 34, paddingVertical: 6, paddingHorizontal: 8, marginHorizontal: -4, borderRadius: radius.button, borderBottomWidth: 0 },
   noteCol: { flex: 1, minWidth: 0 },
   headingRow: { flexDirection: 'row', alignItems: 'center', minHeight: 28, marginBottom: 6, gap: space[2] },
+  // O ponto da cor fica onde fica a caixa das tarefas, para o título alinhar com elas.
+  headingDotButton: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginLeft: -2 },
+  headingDot: { width: 9, height: 9, borderRadius: 3 },
+  lookButton: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginLeft: -4, marginRight: -2 },
+  cardHost: { flex: 1, flexBasis: 0, minWidth: 0, flexDirection: 'row' },
   // A pega fica na margem, à esquerda do título, para o título não sair do alinhamento.
   grip: { position: 'absolute', left: -26, top: 0, bottom: 0, width: 22, alignItems: 'center', justifyContent: 'center', borderRadius: radius.xs },
   headingLifted: { zIndex: 10, borderRadius: radius.md, marginHorizontal: -12, paddingHorizontal: 12, paddingBottom: 6 },

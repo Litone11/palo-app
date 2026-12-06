@@ -76,6 +76,8 @@ export type Heading = {
   id: string;
   folder_id: string;
   title: string;
+  /** Só decorativa. Sem cor, a neutra da app. */
+  color_hex: string | null;
   sort_order: number;
   created_at: string;
   updated_at: string;

@@ -281,6 +281,7 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
           id: randomUUID(),
           folder_id: folderId,
           title,
+          color_hex: null,
           sort_order: data.headings.filter((h) => h.folder_id === folderId).length,
           ...stamp(),
         };

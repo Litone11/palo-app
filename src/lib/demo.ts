@@ -43,8 +43,8 @@ export function demoData(): Data {
   const ferias = folder('Férias de verão', ParaCategory.Projects, '#C0657A');
 
   const headings: Heading[] = [
-    { id: id(), folder_id: site.id, title: 'Design', sort_order: 0, created_at: stamp, updated_at: stamp },
-    { id: id(), folder_id: site.id, title: 'Conteúdo', sort_order: 1, created_at: stamp, updated_at: stamp },
+    { id: id(), folder_id: site.id, title: 'Design', color_hex: null, sort_order: 0, created_at: stamp, updated_at: stamp },
+    { id: id(), folder_id: site.id, title: 'Conteúdo', color_hex: null, sort_order: 1, created_at: stamp, updated_at: stamp },
   ];
   const [design, conteudo] = headings;
 

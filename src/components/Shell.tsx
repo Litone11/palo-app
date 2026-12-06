@@ -1,5 +1,5 @@
 import { router, usePathname } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +18,7 @@ import { useColors } from '@/theme/theme';
 import { Anchored, Button, Icon, Menu, MenuItem, ProgressPie, Separator, Text, Touchable, Wordmark, type IconName } from '@/ui';
 
 import { ContextMenu } from './ContextMenu';
+import { FolderGlyph, FolderLook } from './FolderLook';
 
 import { FrameProvider, useFrame, type DropTarget } from './editing';
 import { KeyboardShortcuts, SearchPalette, SelectionBar, TaskMenuHost } from './interaction';
@@ -204,7 +205,7 @@ export function Sidebar() {
         {tree.loose.length > 0 && <SideLabel>Projetos</SideLabel>}
         {tree.loose.map((p, i) => (
           <ReorderItem key={p.id} slot={loose(i)} lifted={lifted}>
-            {(grip) => grip(<ContextMenu menu={(close) => <FolderMenu folder={p} close={close} />}><ProjectLink folder={p} active={path === `/folder/${p.id}`} /></ContextMenu>)}
+            {(grip) => grip(<ContextMenu width={290} menu={(close) => <FolderMenu folder={p} close={close} />}><ProjectLink folder={p} active={path === `/folder/${p.id}`} /></ContextMenu>)}
           </ReorderItem>
         ))}
 
@@ -250,7 +251,7 @@ function AreaBlock({ area, projects, grip, manual }: { area: Folder; projects: F
   return (
     <>
       {grip(
-        <ContextMenu menu={(close) => <FolderMenu folder={area} close={close} />}>
+        <ContextMenu width={290} menu={(close) => <FolderMenu folder={area} close={close} />}>
           <Touchable
             onPress={() => router.navigate(`/folder/${area.id}`)}
             selected={path === `/folder/${area.id}` || hovered}
@@ -259,7 +260,9 @@ function AreaBlock({ area, projects, grip, manual }: { area: Folder; projects: F
             accessibilityRole="link"
             accessibilityLabel={area.name || 'Sem nome'}
             {...webData({ drop: `folder:${area.id}` })}>
-            <View style={[styles.areaDot, { backgroundColor: area.color_hex || c.accentText }]} />
+            <View style={styles.areaMark}>
+              <FolderGlyph folder={area} size={14} color={area.color_hex || c.accentText} fallback={<View style={[styles.areaDot, { backgroundColor: area.color_hex || c.accentText }]} />} />
+            </View>
             <Text variant="rowStrong" numberOfLines={1} style={{ flex: 1 }}>{area.name || 'Sem nome'}</Text>
           </Touchable>
         </ContextMenu>,
@@ -267,7 +270,7 @@ function AreaBlock({ area, projects, grip, manual }: { area: Folder; projects: F
       <View style={styles.subProjects}>
         {projects.map((p, i) => (
           <ReorderItem key={p.id} slot={subs(i)} lifted={lifted}>
-            {(subGrip) => subGrip(<ContextMenu menu={(close) => <FolderMenu folder={p} close={close} />}><SubProjectLink folder={p} active={path === `/folder/${p.id}`} /></ContextMenu>)}
+            {(subGrip) => subGrip(<ContextMenu width={290} menu={(close) => <FolderMenu folder={p} close={close} />}><SubProjectLink folder={p} active={path === `/folder/${p.id}`} /></ContextMenu>)}
           </ReorderItem>
         ))}
       </View>
@@ -275,18 +278,21 @@ function AreaBlock({ area, projects, grip, manual }: { area: Folder; projects: F
   );
 }
 
-/** O menu do clique direito numa área ou num projeto da sidebar. */
-function FolderMenu({ folder, close }: { folder: Folder; close: () => void }) {
+/** O menu do clique direito numa área ou num projeto (na sidebar, nos cartões). */
+export function FolderMenu({ folder, close }: { folder: Folder; close: () => void }) {
   const store = useStore();
+  const [page, setPage] = useState<'menu' | 'look'>('menu');
   const { open } = useFrame();
   const trash = useTrash();
   const completeProject = useCompleteProject();
   const isProject = folder.category === ParaCategory.Projects;
   const go = () => router.navigate(`/folder/${folder.id}`);
+  if (page === 'look') return <FolderLook folder={folder} onChange={(patch) => store.updateFolder(folder.id, patch)} onDone={close} />;
   return (
     <>
       <Menu>
         <MenuItem icon="open-outline" label="Abrir" onPress={() => { close(); go(); }} />
+        <MenuItem icon="happy-outline" label={isProject ? 'Símbolo…' : 'Cor e símbolo…'} onPress={() => setPage('look')} />
         <MenuItem icon="add" label="Nova tarefa" onPress={() => {
           close();
           go();
@@ -369,7 +375,7 @@ export function ProjectLink({ folder, active, large }: { folder: Folder; active:
     return (
       <View style={hovered ? { backgroundColor: c.accentSoft, borderRadius: radius.sm } : undefined} {...webData({ drop: `folder:${folder.id}` })}>
         <SideItem
-          icon={<ProgressPie value={p.ratio} color={active ? c.accentText : c.iconSidebar} size={14} />}
+          icon={<View style={styles.glyph15}><FolderGlyph folder={folder} size={15} color={active ? c.accentText : c.iconSidebar} fallback={<ProgressPie value={p.ratio} color={active ? c.accentText : c.iconSidebar} size={14} />} /></View>}
           label={folder.name || 'Novo projeto'}
           active={active || hovered}
           onPress={() => router.navigate(`/folder/${folder.id}`)}
@@ -389,7 +395,7 @@ export function ProjectLink({ folder, active, large }: { folder: Folder; active:
       accessibilityLabel={label}
       {...webData({ drop: `folder:${folder.id}` })}>
       <View style={{ width: 20, alignItems: 'center' }}>
-        <ProgressPie value={p.ratio} color={active ? c.text : undefined} size={16} />
+        <FolderGlyph folder={folder} size={19} color={active ? c.text : c.textSecondary} fallback={<ProgressPie value={p.ratio} color={active ? c.text : undefined} size={16} />} />
       </View>
       <Text variant="row" numberOfLines={1} style={{ flex: 1, fontSize: 17 }}>{folder.name || 'Novo projeto'}</Text>
       {open > 0 ? <Text variant="meta" color="textTertiary" style={tabular}>{open}</Text> : null}
@@ -414,7 +420,10 @@ function SubProjectLink({ folder, active }: { folder: Folder; active: boolean })
       accessibilityState={{ selected: active }}
       accessibilityLabel={`${folder.name || 'Novo projeto'}, ${Math.round(p.ratio * 100)}% feito`}
       {...webData({ drop: `folder:${folder.id}` })}>
-      <Text variant="row" color={active ? 'text' : 'textSidebar'} numberOfLines={1} style={{ fontSize: 12 }}>{folder.name || 'Novo projeto'}</Text>
+      <View style={styles.subRow}>
+        <FolderGlyph folder={folder} size={12} color={active ? c.accentText : c.iconSidebar} />
+        <Text variant="row" color={active ? 'text' : 'textSidebar'} numberOfLines={1} style={{ fontSize: 12, flex: 1 }}>{folder.name || 'Novo projeto'}</Text>
+      </View>
     </Touchable>
   );
 }
@@ -432,6 +441,9 @@ const styles = StyleSheet.create({
   sideLabel: { marginTop: 16, marginBottom: 4, paddingHorizontal: 10 },
   area: { flexDirection: 'row', alignItems: 'center', gap: 9, height: 28, paddingHorizontal: 10 },
   areaDot: { width: 7, height: 7, borderRadius: 4 },
+  areaMark: { width: 15, alignItems: 'center', marginLeft: -4 },
+  glyph15: { width: 15, alignItems: 'center' },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   subProjects: { paddingLeft: 16, marginTop: 1, gap: 1 },
   sub: { height: 25, paddingHorizontal: 10, justifyContent: 'center' },
   footer: { padding: 10, gap: 2, borderTopWidth: 1 },
