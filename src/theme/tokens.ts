@@ -231,7 +231,16 @@ export const tabular: TextStyle = { fontVariant: ['tabular-nums'] };
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48 } as const;
 
 /** Os cantos do Juice: etiqueta 5, entrada da sidebar 6, botão 7, faixa 8, cartão 10, janela 12. */
-export const radius = { xs: 5, sm: 6, button: 7, banner: 8, md: 10, lg: 12, xl: 12, full: 999 } as const;
+/**
+ * Num telemóvel (a PWA no iPhone) os cantos são mais secos: com tudo
+ * arredondado como no Mac, o ecrã pequeno parecia cheio de pílulas. Decide-se
+ * pelo tamanho do ecrã, não da janela, para o Mac não mudar ao encolher.
+ */
+const phoneScreen = typeof window !== 'undefined' && !!window.screen && Math.min(window.screen.width, window.screen.height) < 600;
+
+export const radius = phoneScreen
+  ? ({ xs: 3, sm: 4, button: 5, banner: 6, md: 6, lg: 8, xl: 10, full: 999 } as const)
+  : ({ xs: 5, sm: 6, button: 7, banner: 8, md: 10, lg: 12, xl: 12, full: 999 } as const);
 
 export const layout = {
   /** Altura mínima de uma linha: o alvo de toque. */

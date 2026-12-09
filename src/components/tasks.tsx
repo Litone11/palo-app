@@ -30,7 +30,7 @@ import { useFrame } from './editing';
 export function Checkbox({ checked, onPress, size, label }: { checked: boolean; onPress: () => void; size?: number; label?: string }) {
   const c = useColors();
   const dense = useDense();
-  const side = size ?? (dense ? 15 : 18);
+  const side = size ?? (dense ? 15 : 20);
   const scale = useSharedValue(1);
   // O visto só cresce quando é tocado aqui: ao abrir uma lista de tarefas feitas
   // (o Registo) os vistos já lá estão, não aparecem um a um.
@@ -47,6 +47,9 @@ export function Checkbox({ checked, onPress, size, label }: { checked: boolean; 
         onPress();
       }}
       hitSlop={12}
+      // Na web o hitSlop não conta: no telemóvel a caixa tinha 18 pontos e
+      // falhava-se o toque. A almofada à volta dá-lhe ~44 sem mexer no desenho.
+      style={!dense && Platform.OS === 'web' ? styles.checkPad : undefined}
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked }}>
@@ -445,11 +448,12 @@ function StepRow({ item, inline, hoverOnly }: { item: ChecklistItem; inline?: bo
   const store = useStore();
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
+  const wide = useIsWide();
   return (
     <View
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
-      style={[styles.step, smoothBg, { backgroundColor: hover ? c.hoverSoft : 'transparent' }]}>
+      style={[styles.step, !wide && { minHeight: 40 }, smoothBg, { backgroundColor: hover ? c.hoverSoft : 'transparent' }]}>
       <Checkbox size={13} checked={item.is_done} label={item.title} onPress={() => store.updateChecklistItem(item.id, { is_done: !item.is_done })} />
       <Field
         bare
@@ -623,7 +627,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
           <View style={[styles.popBody, { paddingLeft: indent }]}>
             {meta ? (
               <Anchored width={300} trigger={(open) => (
-                <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Quando: ${meta}`} style={styles.popWhen}>
+                <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Quando: ${meta}`} style={[styles.popWhen, !isWideScreen && { minHeight: 36 }]}>
                   <Icon name={whenIcon} size={12} color="chipOnText" />
                   <Text variant="meta" color="chipOnText" numberOfLines={1}>{meta}</Text>
                 </Pressable>
@@ -649,7 +653,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
                 {steps.map((s) => (
                   <StepRow key={s.id} item={s} inline hoverOnly={inline || pop} />
                 ))}
-                <View style={styles.stepAdd}>
+                <View style={[styles.stepAdd, !isWideScreen && { minHeight: 40 }]}>
                   <View style={styles.stepIcon}>
                     <Icon name="add" size={13} color="textQuaternary" />
                   </View>
@@ -741,7 +745,8 @@ const styles = StyleSheet.create({
   // Uma tarefa: o fio por baixo no `frame`, o fundo arredondado no `item`, que
   // sai um pouco para os lados para o visto ficar onde estava.
   frame: { paddingVertical: 2, borderBottomWidth: StyleSheet.hairlineWidth },
-  item: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight - 8, paddingVertical: 4, paddingHorizontal: space[1] + 4, marginHorizontal: -4 },
+  checkPad: { padding: 12, margin: -12 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight, paddingVertical: 4, paddingHorizontal: space[1] + 4, marginHorizontal: -4 },
   itemWide: { minHeight: 32, gap: 10 },
   tag: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.xs, flexShrink: 0 },
   rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] },
@@ -766,7 +771,7 @@ const styles = StyleSheet.create({
   popBarPhone: { paddingHorizontal: 6, paddingVertical: 6, gap: 0 },
   popBar: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
   barIcon: { width: 30, height: 30, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  barIconPhone: { width: 36, height: 36 },
+  barIconPhone: { width: 40, height: 40 },
   barRule: { width: 1, height: 16, marginHorizontal: 5 },
   notes: { minHeight: 22 },
   notesWide: { fontSize: 12.5, lineHeight: 18.75 },

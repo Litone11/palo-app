@@ -238,8 +238,8 @@ const styles = StyleSheet.create({
   bare: { padding: 0, backgroundColor: 'transparent', borderWidth: 0 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, height: 26 },
   toolChip: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 9, borderRadius: radius.sm, borderWidth: 1 },
-  toolChipPhone: { height: 36, flexShrink: 1, minWidth: 0, paddingHorizontal: 8, marginHorizontal: 2, borderRadius: radius.button },
-  toolIconPhone: { width: 36, height: 36 },
+  toolChipPhone: { height: 40, flexShrink: 1, minWidth: 0, paddingHorizontal: 8, marginHorizontal: 2, borderRadius: radius.button },
+  toolIconPhone: { width: 40, height: 40 },
   toolIcon: { width: 26, height: 26, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   // 32 de altura, como os outros controlos; o canto acompanha o das opções lá dentro.
   // Uma caixa de 28 com contorno; o escolhido é uma peça mais clara lá dentro.
