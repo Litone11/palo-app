@@ -13,7 +13,7 @@ import { useTaskNotes } from '@/lib/taskNotes';
 import { ParaCategory, recurrenceName, type ChecklistItem, type Note, type Priority, type Recurrence, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { spring, timing } from '@/theme/motion';
-import { font, layout, phoneScreen, radius, space, tabular } from '@/theme/tokens';
+import { font, layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors, useDense } from '@/theme/theme';
 import { Anchored, Field, Icon, Menu, MenuItem, Sheet, Text, ToolChip, ToolIconButton, Touchable, useIsWide, type IconName } from '@/ui';
 
@@ -30,7 +30,7 @@ import { useFrame } from './editing';
 export function Checkbox({ checked, onPress, size, label }: { checked: boolean; onPress: () => void; size?: number; label?: string }) {
   const c = useColors();
   const dense = useDense();
-  const side = size ?? (dense ? 15 : 20);
+  const side = size ?? (dense ? 15 : 18);
   const scale = useSharedValue(1);
   // O visto só cresce quando é tocado aqui: ao abrir uma lista de tarefas feitas
   // (o Registo) os vistos já lá estão, não aparecem um a um.
@@ -47,17 +47,13 @@ export function Checkbox({ checked, onPress, size, label }: { checked: boolean; 
         onPress();
       }}
       hitSlop={12}
-      // Na web o hitSlop não conta: no telemóvel a caixa tinha 18 pontos e
-      // falhava-se o toque. A almofada à volta dá-lhe ~44 sem mexer no desenho.
-      style={!dense && Platform.OS === 'web' ? styles.checkPad : undefined}
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked }}>
       <Animated.View
         style={[
           styles.check,
-          // No telemóvel, redonda, como na direção do Juice.
-          { width: side, height: side, borderRadius: dense ? Math.round((side * 4) / 15) : side / 2, borderWidth: dense ? undefined : 1.25, borderColor: checked ? c.doneText : c.control, backgroundColor: checked ? c.doneFill : 'transparent' },
+          { width: side, height: side, borderRadius: Math.round((side * 4) / 15), borderColor: checked ? c.doneText : c.control, backgroundColor: checked ? c.doneFill : 'transparent' },
           bounce,
         ]}>
         {checked && (
@@ -75,8 +71,6 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
   const c = useColors();
   if (priority >= 4) return null;
   const tone = (['p1', 'p2', 'p3'] as const)[priority - 1];
-  // No telemóvel, só o texto, sem a etiqueta à volta.
-  if (phoneScreen) return <Text variant="badge" color={tone} style={tabular} accessibilityLabel={`Prioridade ${priority}`}>P{priority}</Text>;
   return (
     <View style={[styles.tag, { backgroundColor: c[`${tone}Soft`] }]} accessibilityLabel={`Prioridade ${priority}`}>
       <Text variant="badge" color={tone} style={tabular}>P{priority}</Text>
@@ -141,9 +135,8 @@ export const TaskRow = memo(function TaskRow({
   const folder = wide ? folderName : undefined;
   const rowLine = useColors().rowLine;
 
-  // A tarefa abre no sítio, como um cartão no meio da lista.
-  // No telemóvel também, quando foi aberta a partir da lista (`editing` só vem a true aí).
-  if (editing) return <TaskCard task={task} />;
+  // Nos ecrãs largos a tarefa abre no sítio, como um cartão no meio da lista.
+  if (wide && editing) return <TaskCard task={task} />;
 
   // O que se vê, dito por extenso para o leitor de ecrã; os gestos de deslizar
   // passam a ações que se escolhem com o rotor.
@@ -311,7 +304,7 @@ export function TaskEditor() {
   const shown = task ?? last;
 
   return (
-    <Sheet float={Platform.OS === 'web'} open={!wide && !editing?.inline && !!task && !task.deleted_at} onClose={close}>
+    <Sheet open={!wide && !!task && !task.deleted_at} onClose={close}>
       {shown && <EditorBody task={shown} onClose={close} onTrash={() => { trash('tasks', shown.id); close(); }} />}
     </Sheet>
   );
@@ -447,17 +440,16 @@ function PriorityMenu({ value, onPick }: { value: Priority; onPick: (p: Priority
  * Um passo da tarefa aberta. O x para o tirar só aparece com o rato por cima
  * (ou com o foco); no telemóvel, onde não há rato, está sempre lá.
  */
-function StepRow({ item, inline, hoverOnly }: { item: ChecklistItem; inline?: boolean; hoverOnly?: boolean }) {
+function StepRow({ item, inline }: { item: ChecklistItem; inline?: boolean }) {
   const c = useColors();
   const store = useStore();
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
-  const wide = useIsWide();
   return (
     <View
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
-      style={[styles.step, !wide && { minHeight: 40 }, smoothBg, { backgroundColor: hover ? c.hoverSoft : 'transparent' }]}>
+      style={[styles.step, smoothBg, { backgroundColor: hover ? c.hoverSoft : 'transparent' }]}>
       <Checkbox size={13} checked={item.is_done} label={item.title} onPress={() => store.updateChecklistItem(item.id, { is_done: !item.is_done })} />
       <Field
         bare
@@ -474,7 +466,7 @@ function StepRow({ item, inline, hoverOnly }: { item: ChecklistItem; inline?: bo
         hitSlop={4}
         style={(state) => {
           const { hovered, pressed } = state as { pressed: boolean; hovered?: boolean };
-          return [styles.stepRemove, smoothBg, { opacity: !hoverOnly || hover || focus ? 1 : 0, backgroundColor: hovered || pressed ? c.pressed : 'transparent' }];
+          return [styles.stepRemove, smoothBg, { opacity: !inline || hover || focus ? 1 : 0, backgroundColor: hovered || pressed ? c.pressed : 'transparent' }];
         }}>
         {(state) => <Icon name="close" size={12} color={(state as { hovered?: boolean }).hovered ? 'text' : 'textQuaternary'} />}
       </Pressable>
@@ -487,22 +479,20 @@ const smoothBg = Platform.OS === 'web' ? ({ transitionProperty: 'background-colo
 /** Um botão só com ícone na barra do cartão do calendário; acende a azul quando a tarefa tem aquilo. */
 function BarIcon({ icon, label, active, onPress }: { icon: IconName; label: string; active?: boolean; onPress: (e: GestureResponderEvent) => void }) {
   const c = useColors();
-  const wide = useIsWide();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: !!active }}
-      hitSlop={4}
       {...(Platform.OS === 'web' ? ({ title: label } as object) : {})}
       style={(state) => {
         const { hovered, pressed } = state as { hovered?: boolean; pressed: boolean };
-        return [styles.barIcon, !wide && styles.barIconPhone, smoothBg, { backgroundColor: active ? c.chipOn : hovered || pressed ? c.chip : 'transparent' }];
+        return [styles.barIcon, smoothBg, { backgroundColor: active ? c.chipOn : hovered || pressed ? c.chip : 'transparent' }];
       }}>
       {(state) => {
         const hot = (state as { hovered?: boolean }).hovered || state.pressed;
-        return <Icon name={icon} size={wide ? 15 : 19} color={active ? 'chipOnText' : hot ? 'text' : 'textSecondary'} />;
+        return <Icon name={icon} size={15} color={active ? 'chipOnText' : hot ? 'text' : 'textSecondary'} />;
       }}
     </Pressable>
   );
@@ -515,7 +505,6 @@ function BarIcon({ icon, label, active, onPress }: { icon: IconName; label: stri
  * aparecem quando se pedem (ou quando já os há), para não parecerem obrigatórios.
  */
 export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean; pop?: boolean }) {
-  const isWideScreen = useIsWide();
   const c = useColors();
   const store = useStore();
   const { linger } = useFrame();
@@ -622,7 +611,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
             multiline
             {...oneRow}
             ref={titleRef}
-            style={[{ flex: 1 }, inline ? styles.cardTitle : styles.popTitle, !inline && !isWideScreen && styles.popTitlePhone, done]}
+            style={[{ flex: 1 }, inline ? styles.cardTitle : styles.popTitle, done]}
             autoFocus={!task.title || inline}
           />
         </View>
@@ -631,7 +620,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
           <View style={[styles.popBody, { paddingLeft: indent }]}>
             {meta ? (
               <Anchored width={300} trigger={(open) => (
-                <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Quando: ${meta}`} style={[styles.popWhen, !isWideScreen && { minHeight: 36 }]}>
+                <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Quando: ${meta}`} style={styles.popWhen}>
                   <Icon name={whenIcon} size={12} color="chipOnText" />
                   <Text variant="meta" color="chipOnText" numberOfLines={1}>{meta}</Text>
                 </Pressable>
@@ -655,9 +644,9 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
             {stepsOpen && (
               <View style={styles.steps}>
                 {steps.map((s) => (
-                  <StepRow key={s.id} item={s} inline hoverOnly={inline || pop} />
+                  <StepRow key={s.id} item={s} inline />
                 ))}
-                <View style={[styles.stepAdd, !isWideScreen && { minHeight: 40 }]}>
+                <View style={styles.stepAdd}>
                   <View style={styles.stepIcon}>
                     <Icon name="add" size={13} color="textQuaternary" />
                   </View>
@@ -683,7 +672,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
         )}
       </View>
 
-      <View style={[styles.popBar, !isWideScreen && styles.popBarPhone, { backgroundColor: c.bar, borderTopColor: c.border }]}>
+      <View style={[styles.popBar, { backgroundColor: c.bar, borderTopColor: c.border }]}>
         <Anchored width={300} trigger={(open) => <BarIcon icon={whenIcon} label={whenLabel ? `Quando: ${whenLabel}` : 'Quando'} active={!!whenLabel} onPress={open} />}>
           {(close) => <WhenPicker value={task} onChange={update} onClose={close} />}
         </Anchored>
@@ -744,13 +733,12 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
 const styles = StyleSheet.create({
   check: { borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   // A linha do Juice: 36 de altura nos ecrãs largos, com um fio por baixo.
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight, paddingHorizontal: space[1], paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight - 4, paddingHorizontal: space[1], paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   rowWide: { minHeight: 36, gap: 10 },
   // Uma tarefa: o fio por baixo no `frame`, o fundo arredondado no `item`, que
   // sai um pouco para os lados para o visto ficar onde estava.
   frame: { paddingVertical: 2, borderBottomWidth: StyleSheet.hairlineWidth },
-  checkPad: { padding: 12, margin: -12 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight, paddingVertical: 4, paddingHorizontal: space[1] + 4, marginHorizontal: -4 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight - 8, paddingVertical: 4, paddingHorizontal: space[1] + 4, marginHorizontal: -4 },
   itemWide: { minHeight: 32, gap: 10 },
   tag: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.xs, flexShrink: 0 },
   rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] },
@@ -768,14 +756,11 @@ const styles = StyleSheet.create({
   cardTitle: { ...font('400'), fontSize: 14.5, lineHeight: 19.5, letterSpacing: -0.1, paddingVertical: 2 },
   // A tarefa aberta (na lista, no calendário, na folha do telemóvel): o título e o que já há; por baixo, a barra.
   popMain: { paddingTop: 16, paddingHorizontal: 18, paddingBottom: 16, gap: 8 },
-  popTitlePhone: { fontSize: 18, lineHeight: 24 },
   popTitle: { ...font('500'), fontSize: 15.5, lineHeight: 21, letterSpacing: -0.2, paddingVertical: 1 },
   popBody: { gap: 10 },
   popWhen: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 20 },
-  popBarPhone: { paddingHorizontal: 6, paddingVertical: 6, gap: 0 },
   popBar: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
   barIcon: { width: 30, height: 30, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  barIconPhone: { width: 40, height: 40 },
   barRule: { width: 1, height: 16, marginHorizontal: 5 },
   notes: { minHeight: 22 },
   notesWide: { fontSize: 12.5, lineHeight: 18.75 },
