@@ -596,7 +596,17 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
           <Field
             bare
             value={task.title}
-            onChangeText={(title) => update({ title })}
+            // O nome é uma linha só: colar texto com mudanças de linha junta-o.
+            onChangeText={(title) => update({ title: title.replace(/\s*\n+\s*/g, ' ') })}
+            // Enter guarda a tarefa e fecha-a, em vez de abrir um parágrafo.
+            onKeyPress={(e) => {
+              const ev = e.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
+              if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing) return;
+              e.preventDefault();
+              if (task.title.trim()) onClose();
+            }}
+            submitBehavior="blurAndSubmit"
+            onSubmitEditing={() => task.title.trim() && onClose()}
             placeholder="Nome da tarefa"
             multiline
             {...oneRow}
