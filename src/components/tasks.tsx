@@ -479,20 +479,22 @@ const smoothBg = Platform.OS === 'web' ? ({ transitionProperty: 'background-colo
 /** Um botão só com ícone na barra do cartão do calendário; acende a azul quando a tarefa tem aquilo. */
 function BarIcon({ icon, label, active, onPress }: { icon: IconName; label: string; active?: boolean; onPress: (e: GestureResponderEvent) => void }) {
   const c = useColors();
+  const wide = useIsWide();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: !!active }}
+      hitSlop={4}
       {...(Platform.OS === 'web' ? ({ title: label } as object) : {})}
       style={(state) => {
         const { hovered, pressed } = state as { hovered?: boolean; pressed: boolean };
-        return [styles.barIcon, smoothBg, { backgroundColor: active ? c.chipOn : hovered || pressed ? c.chip : 'transparent' }];
+        return [styles.barIcon, !wide && styles.barIconPhone, smoothBg, { backgroundColor: active ? c.chipOn : hovered || pressed ? c.chip : 'transparent' }];
       }}>
       {(state) => {
         const hot = (state as { hovered?: boolean }).hovered || state.pressed;
-        return <Icon name={icon} size={15} color={active ? 'chipOnText' : hot ? 'text' : 'textSecondary'} />;
+        return <Icon name={icon} size={wide ? 15 : 19} color={active ? 'chipOnText' : hot ? 'text' : 'textSecondary'} />;
       }}
     </Pressable>
   );
@@ -505,6 +507,7 @@ function BarIcon({ icon, label, active, onPress }: { icon: IconName; label: stri
  * aparecem quando se pedem (ou quando já os há), para não parecerem obrigatórios.
  */
 export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean; pop?: boolean }) {
+  const isWideScreen = useIsWide();
   const c = useColors();
   const store = useStore();
   const { linger } = useFrame();
@@ -611,7 +614,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
             multiline
             {...oneRow}
             ref={titleRef}
-            style={[{ flex: 1 }, inline ? styles.cardTitle : styles.popTitle, done]}
+            style={[{ flex: 1 }, inline ? styles.cardTitle : styles.popTitle, !inline && !isWideScreen && styles.popTitlePhone, done]}
             autoFocus={!task.title || inline}
           />
         </View>
@@ -672,7 +675,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
         )}
       </View>
 
-      <View style={[styles.popBar, { backgroundColor: c.bar, borderTopColor: c.border }]}>
+      <View style={[styles.popBar, !isWideScreen && styles.popBarPhone, { backgroundColor: c.bar, borderTopColor: c.border }]}>
         <Anchored width={300} trigger={(open) => <BarIcon icon={whenIcon} label={whenLabel ? `Quando: ${whenLabel}` : 'Quando'} active={!!whenLabel} onPress={open} />}>
           {(close) => <WhenPicker value={task} onChange={update} onClose={close} />}
         </Anchored>
@@ -733,7 +736,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
 const styles = StyleSheet.create({
   check: { borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   // A linha do Juice: 36 de altura nos ecrãs largos, com um fio por baixo.
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight - 4, paddingHorizontal: space[1], paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight, paddingHorizontal: space[1], paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   rowWide: { minHeight: 36, gap: 10 },
   // Uma tarefa: o fio por baixo no `frame`, o fundo arredondado no `item`, que
   // sai um pouco para os lados para o visto ficar onde estava.
@@ -756,11 +759,14 @@ const styles = StyleSheet.create({
   cardTitle: { ...font('400'), fontSize: 14.5, lineHeight: 19.5, letterSpacing: -0.1, paddingVertical: 2 },
   // A tarefa aberta (na lista, no calendário, na folha do telemóvel): o título e o que já há; por baixo, a barra.
   popMain: { paddingTop: 16, paddingHorizontal: 18, paddingBottom: 16, gap: 8 },
+  popTitlePhone: { fontSize: 18, lineHeight: 24 },
   popTitle: { ...font('500'), fontSize: 15.5, lineHeight: 21, letterSpacing: -0.2, paddingVertical: 1 },
   popBody: { gap: 10 },
   popWhen: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 20 },
+  popBarPhone: { paddingHorizontal: 6, paddingVertical: 6, gap: 0 },
   popBar: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
   barIcon: { width: 30, height: 30, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  barIconPhone: { width: 36, height: 36 },
   barRule: { width: 1, height: 16, marginHorizontal: 5 },
   notes: { minHeight: 22 },
   notesWide: { fontSize: 12.5, lineHeight: 18.75 },

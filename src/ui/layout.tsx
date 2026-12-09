@@ -58,9 +58,9 @@ export function Page({
   const subtitleRight = wide && !actions && !!subtitle;
 
   const header = (
-    <View style={[column, { paddingTop: wide ? 40 : insets.top + space[4], paddingBottom: wide ? 26 : space[6] }]}>
+    <View style={[column, { paddingTop: wide ? 40 : insets.top + (backTo ? space[1] : space[4]), paddingBottom: wide ? 26 : space[6] }]}>
       {backTo && (
-        <Touchable onPress={backTo.onPress} rounded={6} style={styles.back} accessibilityRole="button" accessibilityLabel={`Voltar a ${backTo.label}`}>
+        <Touchable onPress={backTo.onPress} rounded={6} style={[styles.back, !wide && styles.backPhone]} accessibilityRole="button" accessibilityLabel={`Voltar a ${backTo.label}`}>
           <Icon name="chevron-back" size={wide ? 16 : 20} color="accentText" />
           <Text variant="control" color="accentText">{backTo.label}</Text>
         </Touchable>
@@ -158,6 +158,7 @@ export function ListRow({
 
 const styles = StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginLeft: -8, paddingRight: 8, height: 32, marginBottom: space[2] },
+  backPhone: { height: 44, marginBottom: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   // Como o cabeçalho de secção do Juice: o nome, e por baixo o fio que abre a lista.
