@@ -90,7 +90,7 @@ export default function Notes() {
 
           <View style={[styles.groups, !wide && { flexDirection: 'column' }]}>
             {groups.map((g) => (
-              <View key={g.folder?.id ?? 'loose'} style={wide ? third : undefined}>
+              <View key={g.folder?.id ?? 'loose'} style={wide ? third : { width: '100%' }}>
                 <GroupHead folder={g.folder} folders={folders} count={g.notes.length} />
                 {g.notes.map((n) => (
                   <NoteRow key={n.id} note={n} line />
