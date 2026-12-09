@@ -252,8 +252,9 @@ const styles = StyleSheet.create({
 
 /** Uma opção dentro de um popover ou menu. */
 export function MenuItem({ icon, label, detail, checked, onPress, destructive }: { icon?: IconName; label: string; detail?: string; checked?: boolean; onPress: () => void; destructive?: boolean }) {
+  const phone = usePhone();
   return (
-    <Touchable onPress={onPress} rounded={radius.sm} style={menuStyles.item} accessibilityRole="menuitem" accessibilityLabel={detail ? `${label}, ${detail}` : label} accessibilityState={{ checked: !!checked }}>
+    <Touchable onPress={onPress} rounded={radius.sm} style={[menuStyles.item, phone && { minHeight: 44 }]} accessibilityRole="menuitem" accessibilityLabel={detail ? `${label}, ${detail}` : label} accessibilityState={{ checked: !!checked }}>
       {icon ? <Icon name={icon} size={16} color={destructive ? 'danger' : 'textSecondary'} /> : null}
       <Text variant="row" color={destructive ? 'danger' : 'text'} style={{ flex: 1 }} numberOfLines={1}>{label}</Text>
       {detail ? <Text variant="meta" color="textTertiary">{detail}</Text> : null}

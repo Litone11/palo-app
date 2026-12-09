@@ -298,10 +298,12 @@ function LookButton({ label, onPress, children }: { label: string; onPress: (e: 
 
 /** Uma secção da página: o nome, às vezes quantos tem, e uma ação à direita. */
 function Section({ title, count, action, children }: { title: string; count?: number; action?: ReactNode; children: ReactNode }) {
+  const wide = useIsWide();
   return (
     <View>
       <View style={styles.sectionHead}>
-        <Text variant="headline" accessibilityRole="header">{title}</Text>
+        {/* No telemóvel, um rótulo pequeno e discreto, como as outras secções. */}
+        <Text variant="headline" color={wide ? 'text' : 'textSecondary'} style={wide ? undefined : { fontSize: 13, lineHeight: 18, fontWeight: '500', letterSpacing: 0.2 }} accessibilityRole="header">{title}</Text>
         {count !== undefined && <Text variant="small" color="textQuaternary" style={[tabular, { fontWeight: '500' }]}>{count}</Text>}
         <View style={{ flex: 1 }} />
         {action}

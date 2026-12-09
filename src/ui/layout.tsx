@@ -68,7 +68,8 @@ export function Page({
       <View style={styles.titleRow}>
         {icon}
         {editTitle ? (
-          <Field bare variant="largeTitle" value={title} onChangeText={editTitle.onChange} placeholder={editTitle.placeholder} autoFocus={editTitle.autoFocus} style={{ flex: 1, minWidth: 0 }} />
+          // No telemóvel um nome comprido parte em duas linhas, em vez de ficar cortado.
+          <Field bare variant="largeTitle" value={title} onChangeText={(v) => editTitle.onChange(v.replace(/\s*\n+\s*/g, ' '))} placeholder={editTitle.placeholder} autoFocus={editTitle.autoFocus} multiline={!wide} submitBehavior="blurAndSubmit" style={{ flex: 1, minWidth: 0 }} />
         ) : (
           <Text variant="largeTitle" numberOfLines={2} style={{ flex: 1 }} accessibilityRole="header">{title}</Text>
         )}

@@ -306,7 +306,7 @@ export function SearchPalette() {
   let index = -1;
 
   return (
-    <Sheet open={open} onClose={close} width={showPreview || words.length ? 780 : 600}>
+    <Sheet float={Platform.OS === 'web'} open={open} onClose={close} width={showPreview || words.length ? 780 : 600}>
       <View style={[styles.head, { paddingTop: wide ? space[3] : space[2] }]}>
         <Icon name="search" size={18} color="textTertiary" />
         <Field

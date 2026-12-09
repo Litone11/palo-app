@@ -311,7 +311,7 @@ export function TaskEditor() {
   const shown = task ?? last;
 
   return (
-    <Sheet open={!wide && !editing?.inline && !!task && !task.deleted_at} onClose={close}>
+    <Sheet float={Platform.OS === 'web'} open={!wide && !editing?.inline && !!task && !task.deleted_at} onClose={close}>
       {shown && <EditorBody task={shown} onClose={close} onTrash={() => { trash('tasks', shown.id); close(); }} />}
     </Sheet>
   );

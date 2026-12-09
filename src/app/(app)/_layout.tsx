@@ -10,7 +10,7 @@ import { useIsWide, useToast } from '@/ui';
 
 // Ecrãs onde o + não cria uma tarefa (ou não faz sentido).
 // Na Entrada, no Hoje e nas pastas adiciona-se na própria lista ("Adicionar tarefa"), sem o +.
-const noAdd = ['/logbook', '/notes', '/note/', '/archive', '/trash', '/settings', '/review', '/inbox', '/today', '/folder/'];
+const noAdd = ['/logbook', '/notes', '/note/', '/archive', '/trash', '/settings', '/review', '/inbox', '/today', '/folder/', '/upcoming'];
 
 /** Tudo o que está aqui dentro precisa de sessão; sem ela vai para o login. */
 export default function AppLayout() {

@@ -96,7 +96,7 @@ export function MonthView() {
       </View>
 
       <SectionHeader title={formatDue(selected.toISOString(), false)} />
-      <TaskSection tasks={selectedTasks} context="upcoming" />
+      <TaskSection tasks={selectedTasks} context="upcoming" add={when.on(selected)} />
       {selectedTasks.length === 0 && <Empty icon="calendar-clear-outline" />}
     </>
   );

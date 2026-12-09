@@ -78,8 +78,18 @@ function UpcomingList() {
   return (
     <>
       {groups.map(([title, items], i) => (
-        <TaskSection key={title} title={title} tasks={items} context="upcoming" first={i === 0} />
+        // O primeiro grupo, se for de um só dia, ganha "Adicionar tarefa" (no telemóvel), já com essa data.
+        // Em todos ficava repetido; para outro dia há o Mês.
+        <TaskSection
+          key={title}
+          title={title}
+          tasks={items}
+          context="upcoming"
+          first={i === 0}
+          add={i === 0 && items[0].when_date && items.every((t) => t.when_date === items[0].when_date) ? when.on(new Date(items[0].when_date)) : undefined}
+        />
       ))}
+      {shown.length === 0 && <TaskSection tasks={[]} context="upcoming" add={when.tomorrow()} />}
       {shown.length === 0 && <Empty icon="calendar-outline" />}
     </>
   );

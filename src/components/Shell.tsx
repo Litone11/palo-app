@@ -54,8 +54,9 @@ export function AddButton() {
   const { open, defaults, selecting } = useFrame();
   // Durante uma seleção, a barra das ações ocupa o fundo; o + sai da frente.
   if (selecting) return null;
+  // Na web a saída animada podia ficar presa, e o + continuava por cima do ecrã seguinte.
   return (
-    <Animated.View entering={FadeIn.duration(timing.fast.duration)} exiting={FadeOut.duration(120)} style={[styles.fab, { bottom: insets.bottom + space[5], backgroundColor: c.accent, ...elevation(3, c) }]}>
+    <Animated.View entering={FadeIn.duration(timing.fast.duration)} exiting={Platform.OS === 'web' ? undefined : FadeOut.duration(120)} style={[styles.fab, { bottom: insets.bottom + space[5], backgroundColor: c.accent, ...elevation(3, c) }]}>
       <Touchable
         rounded={radius.full}
         style={styles.fabHit}
