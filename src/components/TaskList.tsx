@@ -1,5 +1,5 @@
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, useCompetingGestures, useLongPressGesture, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
@@ -155,6 +155,7 @@ export function TaskSection({
   first,
   zone,
   head,
+  add,
   children,
 }: {
   title?: string;
@@ -165,6 +166,8 @@ export function TaskSection({
   zone?: { id: string; patch: Partial<Task>; empty?: string };
   /** Um cabeçalho próprio (o título editável de uma secção do projeto); também conta para largar. */
   head?: ReactNode;
+  /** No telemóvel, uma linha "Adicionar tarefa" no fim, que cria a tarefa aqui com isto. */
+  add?: Partial<Task>;
   children?: ReactNode;
 }) {
   const frame = useFrame();
@@ -242,7 +245,8 @@ export function TaskSection({
       return;
     }
     frame.select([task.id]);
-    frame.open(task.id);
+    // No telemóvel também abre no sítio, dentro da lista: nada de folha a subir.
+    frame.open(task.id, { inline: true });
   };
 
   // Na web, as linhas medem-se de novo quando o arrasto começa: o onLayout só
@@ -443,7 +447,7 @@ export function TaskSection({
           wide={wide}
           canDrag={canReorder}
           selected={frame.selection.includes(t.id)}
-          editing={frame.editing?.id === t.id}
+          editing={frame.editing?.id === t.id && (wide || !!frame.editing.inline)}
           active={drag?.id === t.id}
           away={drag?.id === t.id && !!frame.dropSlot}
           offset={shift(i, drag?.h ?? 0, t.id)}
@@ -459,8 +463,31 @@ export function TaskSection({
         />
       ))}
       <Gap h={incomingSlot?.h ?? 0} />
+      {add && !wide && Platform.OS === 'web' && <AddRow fields={add} />}
       <View>{children}</View>
     </View>
+  );
+}
+
+/**
+ * No telemóvel, adicionar acontece na própria lista: a linha cria a tarefa no
+ * fim, já aberta no sítio e a escrever; se ficar sem título, desaparece.
+ */
+function AddRow({ fields }: { fields: Partial<Task> }) {
+  const { addTask } = useStore();
+  const frame = useFrame();
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={() => frame.open(addTask({ ...frame.defaults, ...fields }).id, { discardIfEmpty: true, inline: true })}
+      accessibilityRole="button"
+      accessibilityLabel="Adicionar tarefa"
+      style={({ pressed }) => [styles.addRow, { borderBottomColor: c.rowLine, opacity: pressed ? 0.5 : 1 }]}>
+      <View style={styles.addIcon}>
+        <Icon name="add" size={18} color="textTertiary" />
+      </View>
+      <Text variant="row" color="textTertiary">Adicionar tarefa</Text>
+    </Pressable>
   );
 }
 
@@ -776,5 +803,7 @@ export function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][
 
 const styles = StyleSheet.create({
   zoneEmpty: { paddingVertical: 9, paddingHorizontal: 4 },
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  addIcon: { width: 20, alignItems: 'center' },
   swipeBack: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, borderRadius: radius.md },
 });

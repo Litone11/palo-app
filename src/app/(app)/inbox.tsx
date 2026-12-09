@@ -12,7 +12,7 @@ export default function Inbox() {
   const shown = useSticky(tasks.filter(isInbox)).sort(byListOrder);
   return (
     <Page title={listName.inbox} icon={<TitleIcon name="file-tray-outline" />} actions={wide ? <NewTaskButton /> : undefined}>
-      <TaskSection tasks={shown} context="inbox" />
+      <TaskSection tasks={shown} context="inbox" add={{}} />
       {shown.length === 0 && <Empty icon="file-tray-outline" />}
     </Page>
   );

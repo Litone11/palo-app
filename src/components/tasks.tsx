@@ -138,8 +138,9 @@ export const TaskRow = memo(function TaskRow({
   const folder = wide ? folderName : undefined;
   const rowLine = useColors().rowLine;
 
-  // Nos ecrãs largos a tarefa abre no sítio, como um cartão no meio da lista.
-  if (wide && editing) return <TaskCard task={task} />;
+  // A tarefa abre no sítio, como um cartão no meio da lista.
+  // No telemóvel também, quando foi aberta a partir da lista (`editing` só vem a true aí).
+  if (editing) return <TaskCard task={task} />;
 
   // O que se vê, dito por extenso para o leitor de ecrã; os gestos de deslizar
   // passam a ações que se escolhem com o rotor.
@@ -307,7 +308,7 @@ export function TaskEditor() {
   const shown = task ?? last;
 
   return (
-    <Sheet open={!wide && !!task && !task.deleted_at} onClose={close}>
+    <Sheet open={!wide && !editing?.inline && !!task && !task.deleted_at} onClose={close}>
       {shown && <EditorBody task={shown} onClose={close} onTrash={() => { trash('tasks', shown.id); close(); }} />}
     </Sheet>
   );

@@ -226,6 +226,7 @@ function FolderPage({ folder }: { folder: Folder }) {
               tasks={loose}
               context="folder"
               zone={{ id: `${folder.id}:loose`, patch: { folder_id: folder.id, heading_id: null }, empty: headings.length && wide ? 'Sem tarefas fora das secções' : undefined }}
+              add={{ folder_id: folder.id, heading_id: null }}
             />
           </View>
           <Headings headings={headings} open={open} />
@@ -446,7 +447,7 @@ function HeadingBlock({ heading, tasks, slot, move }: { heading: Heading; tasks:
 
   const addTask = () => {
     const task = store.addTask({ folder_id: heading.folder_id, heading_id: heading.id });
-    open(task.id, { discardIfEmpty: true });
+    open(task.id, { discardIfEmpty: true, inline: true });
   };
   const menu = (close: () => void) => <HeadingMenu heading={heading} close={close} addTask={addTask} move={move} />;
   // A cor da secção pinta o título e o fio por baixo dele; sem cor, os neutros de sempre.

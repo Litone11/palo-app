@@ -43,8 +43,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
 }
 
 /**
- * O botão + do telemóvel. Cria a tarefa onde se está e abre-a já a escrever;
- * se sair sem título, desaparece.
+ * O botão + do telemóvel, nos ecrãs sem lista onde escrever (Listas, Em breve,
+ * Painel): leva à Entrada e cria lá a tarefa, aberta no sítio e a escrever,
+ * sem folha a subir; se sair sem título, desaparece.
  */
 export function AddButton() {
   const c = useColors();
@@ -61,7 +62,10 @@ export function AddButton() {
         accessibilityLabel="Nova tarefa"
         onPress={() => {
           const task = addTask(defaults);
-          open(task.id, { discardIfEmpty: true });
+          if (Platform.OS === 'web' && !task.when_date && !task.folder_id) {
+            router.navigate('/inbox');
+            open(task.id, { discardIfEmpty: true, inline: true });
+          } else open(task.id, { discardIfEmpty: true });
         }}>
         <Icon name="add" size={30} color="onAccent" />
       </Touchable>
