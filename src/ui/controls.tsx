@@ -1,15 +1,12 @@
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type GestureResponderEvent, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View, type GestureResponderEvent, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 
-import { layout, radius, space, type TypeStyle } from '@/theme/tokens';
+import { radius, space, type TypeStyle } from '@/theme/tokens';
 import { useColors, useType } from '@/theme/theme';
 
 import { Icon, type IconName } from './Icon';
 import { Text, type ColorName } from './Text';
 import { Touchable } from './Touchable';
-
-/** No telemóvel os controlos crescem para o polegar (a importação de `useIsWide` daria um ciclo com layout.tsx). */
-const usePhone = () => useWindowDimensions().width < layout.wideBreakpoint;
 
 export function IconButton({
   icon,
@@ -24,9 +21,8 @@ export function IconButton({
   color?: ColorName;
   size?: number;
 }) {
-  const phone = usePhone();
   return (
-    <Touchable onPress={onPress} accessibilityLabel={label} accessibilityRole="button" hitSlop={6} rounded={radius.sm} style={[styles.iconButton, phone && styles.iconButtonPhone]}>
+    <Touchable onPress={onPress} accessibilityLabel={label} accessibilityRole="button" hitSlop={6} rounded={radius.sm} style={styles.iconButton}>
       <Icon name={icon} size={size} color={color} />
     </Touchable>
   );
@@ -53,7 +49,6 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
-  const phone = usePhone();
   return (
     <Pressable
       onPress={onPress}
@@ -70,7 +65,7 @@ export function Button({
               : kind === 'subtle'
                 ? { backgroundColor: on ? c.chipHover : c.chip }
                 : { backgroundColor: pressed ? c.pressed : hovered ? c.hover : 'transparent' };
-        return [styles.button, phone && styles.buttonPhone, look, { opacity: disabled ? 0.4 : 1 }, pressed && { transform: [{ scale: 0.98 }] }, style];
+        return [styles.button, look, { opacity: disabled ? 0.4 : 1 }, pressed && { transform: [{ scale: 0.98 }] }, style];
       }}>
       {(state) => {
         const hovered = (state as { hovered?: boolean }).hovered || state.pressed;
@@ -133,7 +128,6 @@ const smooth = Platform.OS === 'web' ? ({ transitionProperty: 'background-color,
  */
 export function ToolChip({ icon, label, onPress, active, folder }: { icon: IconName; label: string; onPress: (e: GestureResponderEvent) => void; active?: boolean; folder?: boolean }) {
   const c = useColors();
-  const phone = usePhone();
   const on = !!active && !folder;
   return (
     <Pressable
@@ -145,7 +139,7 @@ export function ToolChip({ icon, label, onPress, active, folder }: { icon: IconN
         const { hovered, pressed } = state as Hover;
         const hot = hovered || pressed;
         const bg = folder ? (hot ? c.folderChipHover : c.folderChip) : on ? c.chipOn : hot ? c.chip : c.chipQuiet;
-        return [styles.toolChip, phone && styles.toolChipPhone, smooth, { backgroundColor: bg, borderColor: on ? c.chipOnBorder : 'transparent' }];
+        return [styles.toolChip, smooth, { backgroundColor: bg, borderColor: on ? c.chipOnBorder : 'transparent' }];
       }}>
       {(state) => {
         const { hovered, pressed } = state as Hover;
@@ -153,7 +147,7 @@ export function ToolChip({ icon, label, onPress, active, folder }: { icon: IconN
         const tone: ColorName = folder ? (hot ? 'folderChipTextHover' : 'folderChipText') : on ? 'chipOnText' : hot ? 'text' : 'textSecondary';
         return (
           <>
-            <Icon name={icon} size={phone ? 16 : 13} color={tone} />
+            <Icon name={icon} size={13} color={tone} />
             <Text variant="control" color={tone} numberOfLines={1}>{label}</Text>
           </>
         );
@@ -165,7 +159,6 @@ export function ToolChip({ icon, label, onPress, active, folder }: { icon: IconN
 /** Um botão só com ícone na barra de uma tarefa aberta: o "…" e o apagar. */
 export function ToolIconButton({ icon, label, onPress, danger }: { icon: IconName; label: string; onPress: (e: GestureResponderEvent) => void; danger?: boolean }) {
   const c = useColors();
-  const phone = usePhone();
   return (
     <Pressable
       onPress={onPress}
@@ -174,26 +167,25 @@ export function ToolIconButton({ icon, label, onPress, danger }: { icon: IconNam
       hitSlop={4}
       style={(state) => {
         const { hovered, pressed } = state as Hover;
-        return [styles.toolIcon, phone && styles.toolIconPhone, smooth, { backgroundColor: hovered || pressed ? (danger ? c.dangerHover : c.chip) : 'transparent' }];
+        return [styles.toolIcon, smooth, { backgroundColor: hovered || pressed ? (danger ? c.dangerHover : c.chip) : 'transparent' }];
       }}>
       {(state) => {
         const { hovered, pressed } = state as Hover;
-        return <Icon name={icon} size={phone ? 18 : 14} color={hovered || pressed ? (danger ? 'danger' : 'text') : 'textTertiary'} />;
+        return <Icon name={icon} size={14} color={hovered || pressed ? (danger ? 'danger' : 'text') : 'textTertiary'} />;
       }}
     </Pressable>
   );
 }
 
 /** Uma escolha entre poucas opções, lado a lado. */
-export function Segmented<T extends string>({ value, options, onChange, fill }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; /** No telemóvel, ocupa a largura toda. */ fill?: boolean }) {
+export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   const c = useColors();
-  const phone = usePhone();
   return (
-    <View style={[styles.segmented, phone && styles.segmentedPhone, phone && fill && { alignSelf: 'stretch' }, { backgroundColor: c.surface, borderColor: c.border }]}>
+    <View style={[styles.segmented, { backgroundColor: c.surface, borderColor: c.border }]}>
       {options.map((o) => {
         const active = o.value === value;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: active }} style={[styles.segment, phone && styles.segmentPhone, phone && fill && { flex: 1 }, active && { backgroundColor: c.chip }]}>
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: active }} style={[styles.segment, active && { backgroundColor: c.chip }]}>
             {({ hovered }: { pressed: boolean; hovered?: boolean }) => (
               <Text variant="control" color={active || hovered ? 'text' : 'textSecondary'}>{o.label}</Text>
             )}
@@ -231,30 +223,23 @@ export function Row({ children, gap = 2, style }: { children: ReactNode; gap?: k
 
 const styles = StyleSheet.create({
   iconButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  iconButtonPhone: { width: 44, height: 44 },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 11, minHeight: 28, borderRadius: radius.button },
-  buttonPhone: { minHeight: 44, paddingHorizontal: 16 },
   field: { borderRadius: radius.button, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 9, minHeight: 36 },
   bare: { padding: 0, backgroundColor: 'transparent', borderWidth: 0 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, height: 26 },
   toolChip: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 26, paddingHorizontal: 9, borderRadius: radius.sm, borderWidth: 1 },
-  toolChipPhone: { height: 40, flexShrink: 1, minWidth: 0, paddingHorizontal: 8, marginHorizontal: 2, borderRadius: radius.button },
-  toolIconPhone: { width: 40, height: 40 },
   toolIcon: { width: 26, height: 26, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   // 32 de altura, como os outros controlos; o canto acompanha o das opções lá dentro.
   // Uma caixa de 28 com contorno; o escolhido é uma peça mais clara lá dentro.
   segmented: { flexDirection: 'row', alignItems: 'center', gap: 1, height: 28, borderRadius: radius.button, borderWidth: 1, padding: 2, alignSelf: 'flex-start' },
-  segmentedPhone: { height: 40, padding: 3 },
-  segmentPhone: { height: 32, paddingHorizontal: 14, alignItems: 'center' },
   segment: { height: 22, justifyContent: 'center', paddingHorizontal: 10, borderRadius: radius.xs },
   empty: { alignItems: 'center', justifyContent: 'center', paddingVertical: 72, gap: space[3] },
 });
 
 /** Uma opção dentro de um popover ou menu. */
 export function MenuItem({ icon, label, detail, checked, onPress, destructive }: { icon?: IconName; label: string; detail?: string; checked?: boolean; onPress: () => void; destructive?: boolean }) {
-  const phone = usePhone();
   return (
-    <Touchable onPress={onPress} rounded={radius.sm} style={[menuStyles.item, phone && { minHeight: 44 }]} accessibilityRole="menuitem" accessibilityLabel={detail ? `${label}, ${detail}` : label} accessibilityState={{ checked: !!checked }}>
+    <Touchable onPress={onPress} rounded={radius.sm} style={menuStyles.item} accessibilityRole="menuitem" accessibilityLabel={detail ? `${label}, ${detail}` : label} accessibilityState={{ checked: !!checked }}>
       {icon ? <Icon name={icon} size={16} color={destructive ? 'danger' : 'textSecondary'} /> : null}
       <Text variant="row" color={destructive ? 'danger' : 'text'} style={{ flex: 1 }} numberOfLines={1}>{label}</Text>
       {detail ? <Text variant="meta" color="textTertiary">{detail}</Text> : null}
