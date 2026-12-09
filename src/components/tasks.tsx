@@ -13,7 +13,7 @@ import { useTaskNotes } from '@/lib/taskNotes';
 import { ParaCategory, recurrenceName, type ChecklistItem, type Note, type Priority, type Recurrence, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { spring, timing } from '@/theme/motion';
-import { font, layout, radius, space, tabular } from '@/theme/tokens';
+import { font, layout, phoneScreen, radius, space, tabular } from '@/theme/tokens';
 import { useColors, useDense } from '@/theme/theme';
 import { Anchored, Field, Icon, Menu, MenuItem, Sheet, Text, ToolChip, ToolIconButton, Touchable, useIsWide, type IconName } from '@/ui';
 
@@ -56,7 +56,8 @@ export function Checkbox({ checked, onPress, size, label }: { checked: boolean; 
       <Animated.View
         style={[
           styles.check,
-          { width: side, height: side, borderRadius: Math.round((side * 4) / 15), borderColor: checked ? c.doneText : c.control, backgroundColor: checked ? c.doneFill : 'transparent' },
+          // No telemóvel, redonda, como na direção do Juice.
+          { width: side, height: side, borderRadius: dense ? Math.round((side * 4) / 15) : side / 2, borderWidth: dense ? undefined : 1.25, borderColor: checked ? c.doneText : c.control, backgroundColor: checked ? c.doneFill : 'transparent' },
           bounce,
         ]}>
         {checked && (
@@ -74,6 +75,8 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
   const c = useColors();
   if (priority >= 4) return null;
   const tone = (['p1', 'p2', 'p3'] as const)[priority - 1];
+  // No telemóvel, só o texto, sem a etiqueta à volta.
+  if (phoneScreen) return <Text variant="badge" color={tone} style={tabular} accessibilityLabel={`Prioridade ${priority}`}>P{priority}</Text>;
   return (
     <View style={[styles.tag, { backgroundColor: c[`${tone}Soft`] }]} accessibilityLabel={`Prioridade ${priority}`}>
       <Text variant="badge" color={tone} style={tabular}>P{priority}</Text>

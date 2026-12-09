@@ -62,7 +62,8 @@ export default function Notes() {
       actions={
         <>
           {wide && search}
-          <Button kind="primary" icon="add" title="Nova nota" onPress={create} style={wide ? styles.newNote : styles.newNotePhone} />
+          {/* No telemóvel, um botão discreto: nada de azul cheio a pesar no cabeçalho. */}
+          <Button kind={wide ? 'primary' : 'plain'} icon="add" title="Nova nota" onPress={create} style={wide ? styles.newNote : styles.newNotePhone} />
         </>
       }>
       {!wide && <View style={{ marginBottom: space[5] }}>{search}</View>}
@@ -78,7 +79,8 @@ export default function Notes() {
         <Empty icon="document-text-outline" label="Ainda não há notas" />
       ) : (
         <View style={{ gap: space[8] }}>
-          <View style={{ gap: space[3] }}>
+          {/* No telemóvel, os cartões repetiam as notas que já estão nas pastas por baixo. */}
+          {wide && <View style={{ gap: space[3] }}>
             <Text variant="label" color="textTertiary">Recentes</Text>
             <View style={[styles.cards, !wide && { flexDirection: 'column' }]}>
               {all.slice(0, 3).map((n) => (
@@ -86,7 +88,7 @@ export default function Notes() {
               ))}
               {wide && all.length < 3 && Array.from({ length: 3 - all.length }, (_, i) => <View key={i} style={{ flex: 1 }} />)}
             </View>
-          </View>
+          </View>}
 
           <View style={[styles.groups, !wide && { flexDirection: 'column', flexWrap: 'nowrap', rowGap: space[6] }]}>
             {groups.map((g) => (

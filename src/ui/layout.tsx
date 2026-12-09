@@ -113,10 +113,12 @@ export function TitleIcon({ name }: { name: IconName }) {
  * fina por baixo. É a única linha que a app desenha numa lista.
  */
 export function SectionHeader({ title, trailing, color = 'text', style }: { title: string; trailing?: ReactNode; color?: 'text' | 'accentText' | 'textSecondary'; style?: StyleProp<ViewStyle> }) {
+  const wide = useIsWide();
   return (
     <View style={[{ marginTop: space[8], marginBottom: 0 }, style]}>
       <View style={styles.sectionRow}>
-        <Text variant="headline" color={color} style={{ flex: 1 }} numberOfLines={1} accessibilityRole="header">{title}</Text>
+        {/* No telemóvel, um rótulo pequeno e discreto: as tarefas é que contam. */}
+        <Text variant="headline" color={wide || color !== 'text' ? color : 'textSecondary'} style={[{ flex: 1 }, !wide && styles.sectionPhone]} numberOfLines={1} accessibilityRole="header">{title}</Text>
         {trailing}
       </View>
       <Separator />
@@ -157,6 +159,7 @@ export function ListRow({
 }
 
 const styles = StyleSheet.create({
+  sectionPhone: { fontSize: 13, lineHeight: 18, fontWeight: '500', letterSpacing: 0.2 },
   back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginLeft: -8, paddingRight: 8, height: 32, marginBottom: space[2] },
   backPhone: { height: 44, marginBottom: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },

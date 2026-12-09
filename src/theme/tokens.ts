@@ -144,9 +144,28 @@ export function withAlpha(hex: string, alpha: number): string {
   return `${hex}${Math.round(Math.max(0, Math.min(1, alpha)) * 255).toString(16).padStart(2, '0')}`;
 }
 
+/**
+ * É um telemóvel (a PWA no iPhone)? Decide-se pelo tamanho do ecrã, não da
+ * janela, para o Mac não mudar ao encolher a janela.
+ */
+export const phoneScreen = typeof window !== 'undefined' && !!window.screen && Math.min(window.screen.width, window.screen.height) < 600;
+
+/**
+ * No telemóvel, o escuro da direção do Juice: fundo quase preto, fios finos e
+ * as caixas de concluir num cinzento mais claro, para o ecrã ficar calmo.
+ */
+const phoneNight: Partial<Record<keyof typeof ramps, string>> = {
+  bg: '#080808',
+  surface: '#121214',
+  border: '#222222',
+  rowLine: '#222222',
+  control: '#77777A',
+};
+
 const build = (dark: boolean): Colors =>
   ({
     ...Object.fromEntries(Object.entries(ramps).map(([k, [light, night]]) => [k, dark ? night : light])),
+    ...(dark && phoneScreen ? phoneNight : {}),
     dark,
   }) as Colors;
 
@@ -207,7 +226,7 @@ export type TypeStyle = keyof typeof wideType;
 export type TypeScale = Record<TypeStyle, TextStyle>;
 
 const phoneType: TypeScale = {
-  largeTitle: { ...font('600'), fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
+  largeTitle: { ...font('500'), fontSize: 34, lineHeight: 40, letterSpacing: -1.2 },
   title: { ...font('600'), fontSize: 20, lineHeight: 25, letterSpacing: -0.4 },
   headline: { ...font('600'), fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
   body: { ...font('400'), fontSize: 16, lineHeight: 24 },
@@ -233,10 +252,8 @@ export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12
 /** Os cantos do Juice: etiqueta 5, entrada da sidebar 6, botão 7, faixa 8, cartão 10, janela 12. */
 /**
  * Num telemóvel (a PWA no iPhone) os cantos são mais secos: com tudo
- * arredondado como no Mac, o ecrã pequeno parecia cheio de pílulas. Decide-se
- * pelo tamanho do ecrã, não da janela, para o Mac não mudar ao encolher.
+ * arredondado como no Mac, o ecrã pequeno parecia cheio de pílulas.
  */
-const phoneScreen = typeof window !== 'undefined' && !!window.screen && Math.min(window.screen.width, window.screen.height) < 600;
 
 export const radius = phoneScreen
   ? ({ xs: 3, sm: 4, button: 5, banner: 6, md: 6, lg: 8, xl: 10, full: 999 } as const)
