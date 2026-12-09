@@ -68,6 +68,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     ].join('\n');
   }, [scrollbar]);
 
+  // Na web (e na app instalada no ecrã principal do iPhone), a barra de estado
+  // e o fundo da página seguem o tema escolhido na app, não só o do sistema:
+  // com a app escura e o iPhone claro, a barra de cima ficava branca.
+  const bg = value.colors.bg;
+  const dark = value.colors.dark;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = bg;
+    document.head.appendChild(meta);
+    document.documentElement.style.backgroundColor = bg;
+    document.body.style.backgroundColor = bg;
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  }, [bg, dark]);
+
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
