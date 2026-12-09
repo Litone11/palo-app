@@ -57,14 +57,17 @@ export default function Notes() {
   return (
     <Page
       title="Notas"
-      icon={<TitleIcon name="document-text-outline" />}
+      icon={wide ? <TitleIcon name="document-text-outline" /> : undefined}
       width={layout.dashboardWidth}
+      // No telemóvel é um separador: sem voltar, e a nota nova vem do + verde da barra de baixo.
+      root={!wide}
       actions={
-        <>
-          {wide && search}
-          {/* No telemóvel, um botão discreto: nada de azul cheio a pesar no cabeçalho. */}
-          <Button kind={wide ? 'primary' : 'plain'} icon="add" title="Nova nota" onPress={create} style={wide ? styles.newNote : styles.newNotePhone} />
-        </>
+        wide ? (
+          <>
+            {search}
+            <Button kind="primary" icon="add" title="Nova nota" onPress={create} style={styles.newNote} />
+          </>
+        ) : undefined
       }>
       {!wide && <View style={{ marginBottom: space[5] }}>{search}</View>}
 
@@ -168,7 +171,6 @@ function NoteRow({ note, line, wide }: { note: Note; line?: boolean; wide: boole
 const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: space[2], height: 28, paddingHorizontal: space[3], borderRadius: radius.sm, backgroundColor: 'rgba(128,128,128,0.10)' },
   searchPhone: { height: 40, borderRadius: radius.button },
-  newNotePhone: { minHeight: 36, paddingHorizontal: 12, gap: 4 },
   cardPhone: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: 0, padding: space[4], gap: 6 },
   rowPhone: { minHeight: 44, paddingHorizontal: 0 },
   newNote: { minHeight: 26, paddingHorizontal: 9, paddingRight: 10, gap: 4 },

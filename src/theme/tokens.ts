@@ -271,6 +271,12 @@ export const tabular: TextStyle = { fontVariant: ['tabular-nums'] };
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48 } as const;
 
 /** Os cantos do Juice: etiqueta 5, entrada da sidebar 6, botão 7, faixa 8, cartão 10, janela 12. */
+/**
+ * As cores com significado no telemóvel: o verde do + e do progresso, e os
+ * ícones da frase do dia. Iguais no claro e no escuro.
+ */
+export const hue = { green: '#34C77B', blue: '#4C9EFF', orange: '#FF9F43', purple: '#A98BFF' } as const;
+
 /** Num telemóvel (a PWA no iPhone) os cantos são bem redondos, como no iOS. */
 
 export const radius = phoneScreen

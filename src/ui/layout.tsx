@@ -51,9 +51,9 @@ export function Page({
   const wide = useIsWide();
   const insets = useSafeAreaInsets();
   const inset = wide ? layout.pageInsetWide : layout.pageInsetPhone;
-  // No telemóvel cada ecrã foi empurrado por cima da lista de entrada, por isso
-  // tem sempre por onde voltar.
-  const backTo = back ?? (wide || root ? undefined : { label: 'Listas', onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) });
+  // No telemóvel, fora dos separadores, cada ecrã foi empurrado por cima de
+  // outro, por isso tem sempre por onde voltar.
+  const backTo = back ?? (wide || root ? undefined : { label: 'Voltar', onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) });
   const column: ViewStyle = { width: '100%', maxWidth: width + inset * 2, paddingHorizontal: inset, alignSelf: 'center' };
   const subtitleRight = wide && !actions && !!subtitle;
 
