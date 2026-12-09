@@ -306,7 +306,7 @@ export function SearchPalette() {
   let index = -1;
 
   return (
-    <Sheet float={Platform.OS === 'web'} open={open} onClose={close} width={showPreview || words.length ? 780 : 600}>
+    <Sheet open={open} onClose={close} width={showPreview || words.length ? 780 : 600}>
       <View style={[styles.head, { paddingTop: wide ? space[3] : space[2] }]}>
         <Icon name="search" size={18} color="textTertiary" />
         <Field
@@ -445,7 +445,6 @@ function folderKind(data: Data, f: Folder) {
 function RowView({ row, words, selected, compact, onHover, onPress }: { row: Row; words: string[]; selected: boolean; compact: boolean; onHover: () => void; onPress: () => void }) {
   const store = useStore();
   const c = useColors();
-  const wide = useIsWide();
   const hover = Platform.OS === 'web' ? { onHoverIn: onHover } : null;
 
   if (row.type === 'more') {
@@ -463,7 +462,7 @@ function RowView({ row, words, selected, compact, onHover, onPress }: { row: Row
       <Touchable selected={selected} onPress={onPress} {...hover} style={styles.row}>
         <Icon name={icon} size={16} color={row.type === 'go' ? 'textTertiary' : 'accentText'} />
         <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{label}</Text>
-        {row.type === 'create' && wide && <Text variant="small" color="textTertiary">↵ para criar</Text>}
+        {row.type === 'create' && <Text variant="small" color="textTertiary">↵ para criar</Text>}
       </Touchable>
     );
   }

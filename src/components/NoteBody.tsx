@@ -9,7 +9,7 @@ import type { Note, Task } from '@/lib/types';
 import { webData } from '@/lib/web';
 import { elevation, radius, space, tabular, type TypeScale } from '@/theme/tokens';
 import { useColors, useType } from '@/theme/theme';
-import { Icon, Text, useIsWide, useToast, type IconName } from '@/ui';
+import { Icon, Text, useToast, type IconName } from '@/ui';
 
 import { ReorderItem, useReorder } from './Reorder';
 
@@ -74,7 +74,6 @@ const variantOf = (b: Block, type: TypeScale): TextStyle =>
 export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> }) {
   const c = useColors();
   const type = useType();
-  const wide = useIsWide();
   const store = useStore();
   const lines = note.body.split('\n');
   const blocks = lines.map(parseLine);
@@ -154,7 +153,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
     });
     // A procurar: as que começam pelo que se escreveu primeiro, depois as mais recentes.
     if (pick) hits.sort((a, b) => Number(fold(b.title).startsWith(q)) - Number(fold(a.title).startsWith(q)) || b.updated_at.localeCompare(a.updated_at));
-    return hits.slice(0, pick && wide ? 7 : 4);
+    return hits.slice(0, pick ? 7 : 4);
   };
   const link = (i: number, t: Task) => {
     skipBlur.current = true;
@@ -393,7 +392,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
                   }}
                   multiline
                   scrollEnabled={false}
-                  placeholder={picking === i ? 'Procurar uma tarefa…' : (lines.length === 1 && i === 0) || (focused === i && !b.text && b.kind === 'p') ? (wide ? 'Escreve, ou carrega em / para inserir um bloco' : 'Escreve…') : undefined}
+                  placeholder={picking === i ? 'Procurar uma tarefa…' : (lines.length === 1 && i === 0) || (focused === i && !b.text && b.kind === 'p') ? 'Escreve, ou carrega em / para inserir um bloco' : undefined}
                   placeholderTextColor={c.textQuaternary}
                   accessibilityLabel={b.kind === 'check' ? 'Tarefa' : undefined}
                   style={[
@@ -414,13 +413,12 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
               {hints.length > 0 && (
                 <View style={[styles.hints, { backgroundColor: c.raised, borderColor: c.border }]}>
                   <Text variant="small" color="textTertiary" style={styles.hintHead}>
-                    {picking === i ? `Meter aqui uma tarefa que já existe${wide ? ' · ↑↓ e Enter' : ''}` : `Ligar a uma tarefa que já existe${wide ? ' · Tab escolhe a primeira' : ''}`}
+                    {picking === i ? `Meter aqui uma tarefa que já existe${web ? ' · ↑↓ e Enter' : ''}` : `Ligar a uma tarefa que já existe${web ? ' · Tab escolhe a primeira' : ''}`}
                   </Text>
                   {hints.map((t, j) => (
                     <Pressable
                       key={t.id}
-                      // No telemóvel, tocar numa sugestão não tira o foco à linha (e escolhe ao levantar o dedo).
-                      {...(wide ? { onPressIn: () => link(i, t) } : { onPress: () => link(i, t), onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() })}
+                      onPressIn={() => link(i, t)}
                       onHoverIn={() => picking === i && setHintIdx(j)}
                       accessibilityRole="button"
                       accessibilityLabel={`Ligar a ${t.title}`}
@@ -434,7 +432,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
               )}
 
                 {/* O + e a pega, na margem: só com o rato por cima. */}
-                {s.enabled && wide && (
+                {s.enabled && (
                   <View style={[styles.handles, { top: padTop + (embed ? 8 : 0) + ((style.lineHeight ?? HANDLE) - HANDLE) / 2, opacity: hover === i || s.dragging ? 1 : 0 }]}>
                     <Pressable onPress={() => insertBelow(i)} accessibilityRole="button" accessibilityLabel="Novo bloco por baixo" style={(state) => [styles.handle, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
                       <Icon name="add" size={20} color="textTertiary" />
@@ -488,10 +486,6 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
     </View>
   );
 }
-
-
-
-
 
 /** À direita de uma tarefa no texto: quando, onde vive, e abrir. */
 function TaskMeta({ task, onOpen }: { task: Task; onOpen: () => void }) {
@@ -549,7 +543,6 @@ const styles = StyleSheet.create({
   // A tarefa no texto: uma linha com fundo, como um bloco metido na nota.
   // Com a margem negativa, a caixa fica alinhada com as caixas das outras linhas.
   embed: { alignItems: 'center', marginVertical: 8, marginLeft: -space[3], paddingVertical: 11, paddingLeft: space[3], paddingRight: space[2], borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
-  // Fixa por cima do teclado (o `bottom` vem da janela visível).
   lifted: { borderRadius: radius.sm },
   // Na margem, bem fora do bloco: o + e a pega, do tamanho de um botão.
   handles: { position: 'absolute', left: -84, flexDirection: 'row', alignItems: 'center', gap: 4, height: HANDLE },
