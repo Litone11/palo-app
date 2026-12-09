@@ -1,10 +1,11 @@
+import { GlassView, isGlassEffectAPIAvailable } from 'expo-glass-effect';
 import { router, usePathname, type Href } from 'expo-router';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '@/lib/store';
 import { useColors } from '@/theme/theme';
-import { hue, radius, space } from '@/theme/tokens';
+import { hue, radius, space, withAlpha } from '@/theme/tokens';
 import { Icon, Text, Touchable, type IconName } from '@/ui';
 
 import { useFrame } from './editing';
@@ -25,6 +26,12 @@ export const tabPaths = tabs.map((t) => t.path);
  * A navegação do telemóvel: uma cápsula a flutuar em baixo com os quatro
  * separadores (o ativo mostra o nome) e, à parte, o + verde. Trocar de
  * separador substitui o ecrã, como numa barra de separadores do iOS.
+ *
+ * No iOS 26 a cápsula e o + são Liquid Glass nativo (GlassView, do
+ * expo-glass-effect): o vidro deixa ver o conteúdo por trás e reage ao
+ * toque. Na web (a PWA) o efeito é aproximado com CSS — fundo translúcido
+ * e backdrop-filter. Sem a API (iOS antigo, Android), fica o aspeto sólido
+ * de antes, com a cor e a sombra.
  */
 export function TabBar() {
   const c = useColors();
@@ -35,6 +42,19 @@ export function TabBar() {
   // Durante uma seleção a barra das ações ocupa o fundo; com uma tarefa aberta,
   // a barra sai da frente para não tapar o editor.
   if (selecting || editing) return null;
+
+  // Liquid Glass só existe no iOS 26+; nas outras plataformas o GlassView
+  // cai para uma View normal, por isso o fundo sólido só se aplica sem vidro.
+  const glass = Platform.OS === 'ios' && isGlassEffectAPIAvailable();
+  const scheme = c.dark ? 'dark' : 'light';
+  // Na web o GlassView é uma View normal: o efeito de vidro faz-se com CSS —
+  // fundo translúcido, desfoque do que está por trás e um filete claro em cima.
+  const webPill = Platform.OS === 'web'
+    ? { backgroundColor: withAlpha(c.raised, 0.72), backdropFilter: 'blur(20px) saturate(180%)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 30px rgba(0,0,0,0.35)' } as object
+    : undefined;
+  const webAdd = Platform.OS === 'web'
+    ? { backgroundColor: withAlpha(hue.green, 0.85), backdropFilter: 'blur(16px) saturate(160%)', boxShadow: `0 0 26px ${hue.green}73, inset 0 1px 0 rgba(255,255,255,0.35)` } as object
+    : undefined;
 
   const add = () => {
     if (path === '/notes') return router.navigate(`/note/${addNote().id}`);
@@ -47,7 +67,12 @@ export function TabBar() {
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: insets.bottom + space[3] }]}>
-      <View style={[styles.pill, { backgroundColor: c.raised, borderColor: c.raisedBorder }, shadow]} accessibilityRole="tablist">
+      <GlassView
+        isInteractive
+        glassEffectStyle="regular"
+        colorScheme={scheme}
+        style={[styles.pill, { borderColor: c.raisedBorder }, !glass && { backgroundColor: c.raised }, !glass && shadow, webPill]}
+        accessibilityRole="tablist">
         {tabs.map((t) => {
           const on = path === t.path;
           return (
@@ -64,12 +89,17 @@ export function TabBar() {
             </Touchable>
           );
         })}
-      </View>
-      <View style={[styles.add, glow]}>
+      </GlassView>
+      <GlassView
+        isInteractive
+        glassEffectStyle="clear"
+        tintColor={hue.green}
+        colorScheme={scheme}
+        style={[styles.add, !glass && { backgroundColor: hue.green }, !glass && glow, webAdd]}>
         <Touchable rounded={radius.full} style={styles.addHit} accessibilityLabel={path === '/notes' ? 'Nova nota' : 'Nova tarefa'} onPress={add}>
           <Icon name="add" size={30} color="onAccent" />
         </Touchable>
-      </View>
+      </GlassView>
     </View>
   );
 }
@@ -84,6 +114,6 @@ const styles = StyleSheet.create({
   tab: { height: 48, minWidth: 50, borderRadius: radius.full, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   tabOn: { paddingHorizontal: 16 },
   label: { fontSize: 15 },
-  add: { width: 60, height: 60, borderRadius: 30, backgroundColor: hue.green },
+  add: { width: 60, height: 60, borderRadius: 30 },
   addHit: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });
