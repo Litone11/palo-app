@@ -9,7 +9,7 @@ import { byOrder, live, noteExcerpt, noteTitle, useStore } from '@/lib/store';
 import { type Folder, type Note } from '@/lib/types';
 import { layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Button, Empty, Field, Icon, Page, Text, TitleIcon, Touchable, useIsWide } from '@/ui';
+import { Button, Card, Empty, Field, Icon, Page, Text, TitleIcon, Touchable, useIsWide } from '@/ui';
 import { NoteContextMenu } from '@/components/NoteMenu';
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -94,9 +94,11 @@ export default function Notes() {
             {groups.map((g) => (
               <View key={g.folder?.id ?? 'loose'} style={wide ? third : { width: '100%' }}>
                 <GroupHead folder={g.folder} folders={folders} count={g.notes.length} />
-                {g.notes.map((n) => (
-                  <NoteRow key={n.id} note={n} line wide={wide} />
-                ))}
+                <Card>
+                  {g.notes.map((n) => (
+                    <NoteRow key={n.id} note={n} line={wide} wide={wide} />
+                  ))}
+                </Card>
               </View>
             ))}
           </View>

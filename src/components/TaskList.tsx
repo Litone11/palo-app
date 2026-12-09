@@ -423,6 +423,8 @@ export function TaskSection({
     return areaColors.get(folderId);
   };
   const noteOf = useTaskNotes();
+  const c = useColors();
+  const inCard = !wide && Platform.OS === 'web' && (display.length > 0 || !!add);
   const steps = new Map<string, { done: number; total: number }>();
   for (const item of store.checklist_items) {
     const n = steps.get(item.task_id) ?? { done: 0, total: 0 };
@@ -438,6 +440,9 @@ export function TaskSection({
       {zone?.empty && display.length === 0 && !incomingSlot ? (
         <Text variant="meta" color="textQuaternary" style={styles.zoneEmpty}>{zone.empty}</Text>
       ) : null}
+      {/* No telemóvel, as linhas vivem num cartão de cantos redondos (o fio da última fica cortado). */}
+      <View style={inCard ? [styles.card, { backgroundColor: c.card }] : undefined}>
+      <View style={inCard ? styles.cardInner : undefined}>
       {display.map((t, i) => (
         <TaskItem
           key={t.id}
@@ -464,6 +469,8 @@ export function TaskSection({
       ))}
       <Gap h={incomingSlot?.h ?? 0} />
       {add && !wide && Platform.OS === 'web' && <AddRow fields={add} />}
+      </View>
+      </View>
       <View>{children}</View>
     </View>
   );
@@ -758,7 +765,8 @@ function GestureRow({ task, section, wide, canDrag, editing, active, away, offse
       <GestureDetector gesture={gesture}>
         <Animated.View
           onLayout={(e) => resize(Math.round(e.nativeEvent.layout.height))}
-          style={[slide, { backgroundColor: c.bg, borderRadius: radius.md }, active && { ...elevation(2, c), backgroundColor: c.raised }]}>
+          // No telemóvel a linha vive num cartão: o fundo é o dele, sem cantos próprios.
+          style={[slide, !wide && Platform.OS === 'web' ? { backgroundColor: c.card } : { backgroundColor: c.bg, borderRadius: radius.md }, active && { ...elevation(2, c), backgroundColor: c.raised }]}>
           {children}
         </Animated.View>
       </GestureDetector>
@@ -803,6 +811,8 @@ export function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][
 
 const styles = StyleSheet.create({
   zoneEmpty: { paddingVertical: 9, paddingHorizontal: 4 },
+  card: { borderRadius: radius.lg, overflow: 'hidden', paddingHorizontal: 8 },
+  cardInner: { marginBottom: -1 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
   addIcon: { width: 20, alignItems: 'center' },
   swipeBack: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, borderRadius: radius.md },

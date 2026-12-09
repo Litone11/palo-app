@@ -151,15 +151,36 @@ export function withAlpha(hex: string, alpha: number): string {
 export const phoneScreen = typeof window !== 'undefined' && !!window.screen && Math.min(window.screen.width, window.screen.height) < 600;
 
 /**
- * No telemóvel, o escuro da direção do Juice: fundo quase preto, fios finos e
- * as caixas de concluir num cinzento mais claro, para o ecrã ficar calmo.
+ * No telemóvel, o escuro da direção do Juice, inteiro e neutro: fundo quase
+ * preto, e tudo o que fica por cima (cartões, menus, botões, campos) em
+ * cinzentos sem azul, um degrau de cada vez, para não destoar do fundo.
  */
 const phoneNight: Partial<Record<keyof typeof ramps, string>> = {
-  bg: '#080808',
-  surface: '#121214',
-  border: '#222222',
-  rowLine: '#222222',
-  control: '#77777A',
+  bg: '#0A0A0B',
+  sidebar: '#0A0A0B',
+  titlebar: '#0A0A0B',
+  card: '#151517',
+  surface: '#151517',
+  raised: '#1C1C1E',
+  bar: '#1C1C1E',
+  well: '#1C1C1E',
+  selected: '#1C1C1E',
+  chip: '#2A2A2D',
+  chipHover: '#333336',
+  raisedBorder: '#2C2C2F',
+  separator: '#232325',
+  border: '#232325',
+  borderHover: '#2E2E31',
+  rowLine: '#1F1F21',
+  track: '#262628',
+  scrollbar: '#2A2A2D',
+  text: '#F2F2F4',
+  textSecondary: '#A1A1A6',
+  textTertiary: '#8E8E93',
+  textQuaternary: '#6E6E73',
+  textSidebar: '#A1A1A6',
+  iconSidebar: '#8E8E93',
+  control: '#6E6E73',
 };
 
 const build = (dark: boolean): Colors =>
@@ -250,13 +271,10 @@ export const tabular: TextStyle = { fontVariant: ['tabular-nums'] };
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48 } as const;
 
 /** Os cantos do Juice: etiqueta 5, entrada da sidebar 6, botão 7, faixa 8, cartão 10, janela 12. */
-/**
- * Num telemóvel (a PWA no iPhone) os cantos são mais secos: com tudo
- * arredondado como no Mac, o ecrã pequeno parecia cheio de pílulas.
- */
+/** Num telemóvel (a PWA no iPhone) os cantos são bem redondos, como no iOS. */
 
 export const radius = phoneScreen
-  ? ({ xs: 3, sm: 4, button: 5, banner: 6, md: 6, lg: 8, xl: 10, full: 999 } as const)
+  ? ({ xs: 6, sm: 8, button: 10, banner: 12, md: 14, lg: 16, xl: 22, full: 999 } as const)
   : ({ xs: 5, sm: 6, button: 7, banner: 8, md: 10, lg: 12, xl: 12, full: 999 } as const);
 
 export const layout = {

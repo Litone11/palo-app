@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, useColorScheme, useWindowDimensions } from 'react-native';
 
-import { darkColors, layout, lightColors, typeScale, type Colors, type TypeScale } from './tokens';
+import { darkColors, layout, lightColors, phoneScreen, typeScale, type Colors, type TypeScale } from './tokens';
 
 export type Appearance = 'system' | 'light' | 'dark';
 
@@ -62,7 +62,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     // E como numa app do Mac, o texto da interface não se seleciona (arrastar
     // tarefas deixava-o pintado de azul); só o que se escreve: campos e notas.
     tag.textContent = [
-      `* { scrollbar-width: thin; scrollbar-color: ${scrollbar} transparent; }`,
+      // No telemóvel, sem barra nenhuma, como nas apps do iPhone.
+      phoneScreen ? '* { scrollbar-width: none; } *::-webkit-scrollbar { display: none; }' : `* { scrollbar-width: thin; scrollbar-color: ${scrollbar} transparent; }`,
       'body { -webkit-user-select: none; user-select: none; }',
       'input, textarea, [contenteditable]:not([contenteditable="false"]) { -webkit-user-select: text; user-select: text; }',
     ].join('\n');

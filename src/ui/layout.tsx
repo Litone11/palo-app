@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { layout, space } from '@/theme/tokens';
+import { layout, radius, space } from '@/theme/tokens';
 import { useColors, useDense } from '@/theme/theme';
 
 import { Icon, type IconName } from './Icon';
@@ -116,13 +116,35 @@ export function TitleIcon({ name }: { name: IconName }) {
 export function SectionHeader({ title, trailing, color = 'text', style }: { title: string; trailing?: ReactNode; color?: 'text' | 'accentText' | 'textSecondary'; style?: StyleProp<ViewStyle> }) {
   const wide = useIsWide();
   return (
-    <View style={[{ marginTop: space[8], marginBottom: 0 }, style]}>
+    <View style={[{ marginTop: wide ? space[8] : space[6], marginBottom: wide ? 0 : space[2] }, style]}>
       <View style={styles.sectionRow}>
         {/* No telemóvel, um rótulo pequeno e discreto: as tarefas é que contam. */}
         <Text variant="headline" color={wide || color !== 'text' ? color : 'textSecondary'} style={[{ flex: 1 }, !wide && styles.sectionPhone]} numberOfLines={1} accessibilityRole="header">{title}</Text>
         {trailing}
       </View>
-      <Separator />
+      {wide && <Separator />}
+    </View>
+  );
+}
+
+/**
+ * Um cartão de cantos redondos com linhas lá dentro, separadas por um fio
+ * (como nas Definições do iPhone). Só no telemóvel; nos ecrãs largos as
+ * linhas ficam como estão. `inset` diz onde começa o fio (depois do ícone).
+ */
+export function Card({ children, inset = 0, pad = true, style }: { children: ReactNode; inset?: number; pad?: boolean; style?: StyleProp<ViewStyle> }) {
+  const c = useColors();
+  const wide = useIsWide();
+  if (wide) return <>{children}</>;
+  const rows = Children.toArray(children);
+  return (
+    <View style={[styles.card, { backgroundColor: c.card }, pad && styles.cardPad, style]}>
+      {rows.map((row, i) => (
+        <View key={i}>
+          {i > 0 && <View style={[styles.cardRule, { backgroundColor: c.rowLine, marginLeft: inset }]} />}
+          {row}
+        </View>
+      ))}
     </View>
   );
 }
@@ -160,7 +182,10 @@ export function ListRow({
 }
 
 const styles = StyleSheet.create({
-  sectionPhone: { fontSize: 13, lineHeight: 18, fontWeight: '500', letterSpacing: 0.2 },
+  card: { borderRadius: radius.lg, overflow: 'hidden' },
+  cardPad: { paddingHorizontal: space[4] },
+  cardRule: { height: StyleSheet.hairlineWidth },
+  sectionPhone: { fontSize: 13, lineHeight: 18, fontWeight: '500', letterSpacing: 0.2, paddingHorizontal: 4, marginBottom: 2 },
   back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginLeft: -8, paddingRight: 8, height: 32, marginBottom: space[2] },
   backPhone: { height: 44, marginBottom: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
