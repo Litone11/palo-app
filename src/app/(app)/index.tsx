@@ -3,8 +3,8 @@ import { View } from 'react-native';
 
 import { useFrame } from '@/components/editing';
 import { NavLink, ProjectLink, useFolderTree, useNavGroups } from '@/components/Shell';
-import { space } from '@/theme/tokens';
-import { Icon, IconButton, ListRow, Page, Text, Touchable, useIsWide, type IconName } from '@/ui';
+import { layout, space } from '@/theme/tokens';
+import { Icon, IconButton, Page, Text, Touchable, useIsWide, type IconName } from '@/ui';
 
 /**
  * Nos ecrãs largos a sidebar já mostra as listas, por isso abre-se no Painel.
@@ -28,10 +28,11 @@ export default function Home() {
 
       {tree.loose.map((p) => <ProjectLink key={p.id} folder={p} active={false} large />)}
       {tree.areas.map(({ area, projects }) => (
-        <View key={area.id} style={{ marginTop: space[5] }}>
-          <Touchable onPress={() => router.navigate(`/folder/${area.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 46, paddingHorizontal: space[2] }}>
-            <Icon name="cube-outline" size={20} color="textSecondary" />
-            <Text variant="rowStrong" style={{ flex: 1, fontSize: 17 }} numberOfLines={1}>{area.name || 'Sem nome'}</Text>
+        <View key={area.id} style={{ marginTop: space[6] }}>
+          <Touchable onPress={() => router.navigate(`/folder/${area.id}`)} accessibilityRole="link" accessibilityLabel={area.name || 'Sem nome'} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: layout.rowHeight, paddingHorizontal: space[2] }}>
+            <Icon name="cube-outline" size={16} color="textTertiary" />
+            <Text variant="control" color="textTertiary" style={{ flex: 1, fontSize: 14, letterSpacing: 0.1 }} numberOfLines={1}>{area.name || 'Sem nome'}</Text>
+            <Icon name="chevron-forward" size={14} color="textQuaternary" />
           </Touchable>
           {projects.map((p) => <ProjectLink key={p.id} folder={p} active={false} large />)}
         </View>
@@ -48,5 +49,12 @@ export default function Home() {
 }
 
 function LinkRow({ icon, label, href }: { icon: IconName; label: string; href: Href }) {
-  return <ListRow leading={<Icon name={icon} size={18} color="textTertiary" />} title={label} onPress={() => router.navigate(href)} />;
+  return (
+    <Touchable onPress={() => router.navigate(href)} accessibilityRole="link" accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 46, paddingHorizontal: space[2] }}>
+      <View style={{ width: 20, alignItems: 'center' }}>
+        <Icon name={icon} size={20} color="textTertiary" />
+      </View>
+      <Text variant="row" color="textSecondary" style={{ flex: 1, fontSize: 17 }}>{label}</Text>
+    </Touchable>
+  );
 }
