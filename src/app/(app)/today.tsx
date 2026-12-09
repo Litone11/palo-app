@@ -24,7 +24,7 @@ export default function Today() {
       icon={<TitleIcon name="star-outline" />}
       subtitle={`${weekdays[now.getDay()]}, ${now.getDate()} de ${months[now.getMonth()]}`}
       actions={wide ? <NewTaskButton /> : undefined}>
-      <TaskSection tasks={day} context="today" zone={{ id: 'today:day', patch: when.today() }} add={when.today()} />
+      <TaskSection tasks={day} context="today" zone={{ id: 'today:day', patch: when.today() }} />
       {evening.length > 0 && <TaskSection title="Esta noite" trailing={<Icon name="moon-outline" size={15} color="textTertiary" />} tasks={evening} context="today" zone={{ id: 'today:evening', patch: when.evening() }} />}
       {all.length === 0 && <Empty icon="star-outline" />}
     </Page>

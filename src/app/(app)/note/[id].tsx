@@ -73,8 +73,8 @@ function NoteEditor({ note }: { note: Note }) {
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 160 }} keyboardShouldPersistTaps="handled">
       {/* A barra de cima: de onde se veio, quando se mexeu e as opções. */}
       <View style={[styles.bar, { paddingTop: wide ? 0 : insets.top, paddingHorizontal: wide ? space[6] : inset - space[2] }, wide && { borderBottomColor: c.separator, borderBottomWidth: StyleSheet.hairlineWidth }]}>
-        <Pressable onPress={back} accessibilityRole="link" accessibilityLabel="Voltar às notas" style={(state) => [styles.crumb, !wide && styles.crumbPhone, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
-          {!wide && <Icon name="chevron-back" size={20} color="accentText" />}
+        <Pressable onPress={back} accessibilityRole="link" accessibilityLabel="Voltar às notas" style={(state) => [styles.crumb, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
+          {!wide && <Icon name="chevron-back" size={16} color="accentText" />}
           <Text variant="crumb" color={wide ? 'textTertiary' : 'accentText'}>Notas</Text>
         </Pressable>
         {wide && (
@@ -161,7 +161,6 @@ function Chip({ onPress, label, children }: { onPress: (e: GestureResponderEvent
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: space[1], minHeight: 48 },
-  crumbPhone: { height: 44, minWidth: 44 },
   crumb: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 28, paddingHorizontal: space[2], borderRadius: 6 },
   column: { width: '100%', maxWidth: layout.readingWidth + layout.pageInsetWide * 2, alignSelf: 'center' },
   title: { fontSize: 34, lineHeight: 42, fontWeight: '700', letterSpacing: -0.7 },
