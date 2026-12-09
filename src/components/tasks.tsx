@@ -440,7 +440,7 @@ function PriorityMenu({ value, onPick }: { value: Priority; onPick: (p: Priority
  * Um passo da tarefa aberta. O x para o tirar só aparece com o rato por cima
  * (ou com o foco); no telemóvel, onde não há rato, está sempre lá.
  */
-function StepRow({ item, inline }: { item: ChecklistItem; inline?: boolean }) {
+function StepRow({ item, inline, hoverOnly }: { item: ChecklistItem; inline?: boolean; hoverOnly?: boolean }) {
   const c = useColors();
   const store = useStore();
   const [hover, setHover] = useState(false);
@@ -466,7 +466,7 @@ function StepRow({ item, inline }: { item: ChecklistItem; inline?: boolean }) {
         hitSlop={4}
         style={(state) => {
           const { hovered, pressed } = state as { pressed: boolean; hovered?: boolean };
-          return [styles.stepRemove, smoothBg, { opacity: !inline || hover || focus ? 1 : 0, backgroundColor: hovered || pressed ? c.pressed : 'transparent' }];
+          return [styles.stepRemove, smoothBg, { opacity: !hoverOnly || hover || focus ? 1 : 0, backgroundColor: hovered || pressed ? c.pressed : 'transparent' }];
         }}>
         {(state) => <Icon name="close" size={12} color={(state as { hovered?: boolean }).hovered ? 'text' : 'textQuaternary'} />}
       </Pressable>
@@ -644,7 +644,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
             {stepsOpen && (
               <View style={styles.steps}>
                 {steps.map((s) => (
-                  <StepRow key={s.id} item={s} inline />
+                  <StepRow key={s.id} item={s} inline hoverOnly={inline || pop} />
                 ))}
                 <View style={styles.stepAdd}>
                   <View style={styles.stepIcon}>
