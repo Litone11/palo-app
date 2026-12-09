@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View, type TextInputInstance, type TextInputKeyPressEvent, type TextStyle } from 'react-native';
 
 import { Checkbox, PriorityBadge } from '@/components/tasks';
@@ -166,8 +166,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
   /** O menu do "/" da linha i, se estiver aberto: as opções que batem. */
   const slashFor = (i: number) => {
     const b = blocks[i];
-    // No telemóvel não há "/": a barra por cima do teclado escolhe o tipo.
-    const q = wide && focused === i && b ? slashQuery(b) : null;
+    const q = focused === i && b ? slashQuery(b) : null;
     if (q === null || slashOff === `${i}:${b.text}`) return null;
     const options = kindsFor(q);
     return options.length ? options : null;
@@ -178,38 +177,6 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
     setPicking(pick === 'existing' ? i : null);
     const kind: Kind = pick === 'existing' ? 'check' : pick;
     commit(replace(i, serialize({ ...blocks[i], kind, text: '', checked: false, taskId: null, n: 1 })), { i, at: 0 });
-  };
-  /** Muda o tipo da linha, mantendo o texto; tocar outra vez no mesmo volta a texto. */
-  const setKind = (i: number, kind: Kind) => {
-    const b = blocks[i];
-    setPicking(null);
-    setHintIdx(0);
-    commit(replace(i, serialize({ ...b, kind: b.kind === kind ? 'p' : kind, checked: false, taskId: null, n: 1 })), { i, at: b.text.length });
-  };
-  /**
-   * Procurar uma tarefa que já existe. Numa linha de texto, a procura abre
-   * numa linha nova por baixo (o texto não se perde); numa caixa de visto
-   * ainda sem tarefa, o que está escrito serve de pesquisa.
-   */
-  const pickExisting = (i: number) => {
-    const b = blocks[i];
-    setHintIdx(0);
-    if (b.text && b.kind !== 'check') {
-      setPicking(i + 1);
-      commit([...lines.slice(0, i + 1), serialize({ ...b, kind: 'check', text: '', checked: false, taskId: null }), ...lines.slice(i + 1)], { i: i + 1, at: 0 });
-      return;
-    }
-    setPicking(i);
-    commit(replace(i, serialize({ ...b, kind: 'check', checked: false, taskId: null })), { i, at: b.text.length });
-  };
-  /** Sobe ou desce a linha, em vez de a arrastar. */
-  const move = (i: number, dir: -1 | 1) => {
-    const to = dir < 0 ? prevShown(i) : nextShown(i);
-    if (to < 0) return;
-    const next = [...lines];
-    const [m] = next.splice(i, 1);
-    next.splice(to, 0, m);
-    commit(next, { i: to, at: blocks[i].text.length });
   };
   /** O + à esquerda: um bloco novo por baixo, já com o menu aberto. */
   const insertBelow = (i: number) => {
@@ -512,21 +479,6 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
           </ReorderItem>
         );
       })}
-      {!wide && web && focused !== null && blocks[focused] && (
-        <Portal>
-          <BlockBar
-            block={blocks[focused]}
-            linked={!!taskOf(blocks[focused])}
-            picking={picking === focused}
-            canUp={prevShown(focused) >= 0}
-            canDown={nextShown(focused) >= 0}
-            onKind={(k) => setKind(focused, k)}
-            onExisting={() => pickExisting(focused)}
-            onMove={(d) => move(focused, d)}
-            onDone={() => (inputs.current[focused] as unknown as HTMLElement | null)?.blur()}
-          />
-        </Portal>
-      )}
       {/* Tocar por baixo do texto continua a escrever no fim. */}
       <Pressable
         accessible={false}
@@ -537,104 +489,9 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
   );
 }
 
-/**
- * Mete o filho diretamente no <body> (só na web): o ecrã onde a nota vive tem
- * um ancestral com transform e rolável, que faria a barra fixa andar com ele.
- */
-function Portal({ children }: { children: ReactNode }) {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { createPortal } = require('react-dom') as { createPortal: (n: ReactNode, t: Element) => ReactNode };
-  return <>{createPortal(children, document.body)}</>;
-}
 
-/** Quanto o teclado tapa por baixo (a janela visível encolhe, a fixa não). */
-function useKeyboardInset() {
-  const [inset, setInset] = useState(0);
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const update = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
-    update();
-    vv.addEventListener('resize', update);
-    vv.addEventListener('scroll', update);
-    return () => {
-      vv.removeEventListener('resize', update);
-      vv.removeEventListener('scroll', update);
-    };
-  }, []);
-  return inset;
-}
 
-function BarBtn({ label, on, off, onPress, children }: { label: string; on?: boolean; off?: boolean; onPress: () => void; children: ReactNode }) {
-  const c = useColors();
-  return (
-    <Pressable
-      onPress={off ? undefined : onPress}
-      // Não deixar o toque tirar o foco ao campo (e fechar o teclado).
-      {...({ onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } as object)}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: !!on, disabled: !!off }}
-      style={[styles.barBtn, on && { backgroundColor: c.hover }, off && { opacity: 0.3 }]}>
-      {children}
-    </Pressable>
-  );
-}
 
-/**
- * No telemóvel: uma barra por cima do teclado, como a das Notas da Apple, com
- * os tipos de bloco mais usados e subir/descer a linha (no lugar do "/", do
- * + e da pega de arrastar). Os botões não tiram o foco ao campo.
- */
-function BlockBar({ block, linked, picking, canUp, canDown, onKind, onExisting, onMove, onDone }: {
-  block: Block;
-  linked: boolean;
-  picking: boolean;
-  canUp: boolean;
-  canDown: boolean;
-  onKind: (k: Kind) => void;
-  onExisting: () => void;
-  onMove: (dir: -1 | 1) => void;
-  onDone: () => void;
-}) {
-  const c = useColors();
-  const bottom = useKeyboardInset();
-  const k = block.kind;
-  // Uma tarefa da app (ligada) não muda de tipo por aqui: só sobe e desce.
-  const lock = linked;
-  // Títulos: um toque faz título 1, e cada toque seguinte desce um nível.
-  const heading = k === 'h1' ? 'h2' : k === 'h2' ? 'h3' : k === 'h3' ? 'p' : 'h1';
-  const tint = (on: boolean) => (on ? 'accentText' : 'textSecondary');
-  return (
-    <View style={[styles.bar, { bottom, backgroundColor: c.raised, borderTopColor: c.border }]}>
-      <BarBtn label="Texto" on={k === 'p'} off={lock} onPress={() => onKind('p')}>
-        <Icon name="text-outline" size={20} color={tint(k === 'p' && !picking)} />
-      </BarBtn>
-      <BarBtn label="Título" on={k[0] === 'h'} off={lock} onPress={() => onKind(heading)}>
-        <Text variant="control" color={tint(k[0] === 'h')}>{k[0] === 'h' ? `H${k[1]}` : 'H'}</Text>
-      </BarBtn>
-      <BarBtn label="Lista" on={k === 'bullet'} off={lock} onPress={() => onKind('bullet')}>
-        <Icon name="list-outline" size={21} color={tint(k === 'bullet')} />
-      </BarBtn>
-      <BarBtn label="Tarefa" on={k === 'check' && !picking && !linked} off={lock} onPress={() => onKind('check')}>
-        <Icon name="checkbox-outline" size={20} color={tint(k === 'check' && !picking && !linked)} />
-      </BarBtn>
-      <BarBtn label="Tarefa que já existe" on={picking} off={lock} onPress={onExisting}>
-        <Icon name="link-outline" size={21} color={tint(picking)} />
-      </BarBtn>
-      <View style={{ flex: 1 }} />
-      <BarBtn label="Subir a linha" off={!canUp} onPress={() => onMove(-1)}>
-        <Icon name="arrow-up" size={20} color="textSecondary" />
-      </BarBtn>
-      <BarBtn label="Descer a linha" off={!canDown} onPress={() => onMove(1)}>
-        <Icon name="arrow-down" size={20} color="textSecondary" />
-      </BarBtn>
-      <BarBtn label="Fechar o teclado" onPress={onDone}>
-        <Icon name="chevron-down" size={22} color="textSecondary" />
-      </BarBtn>
-    </View>
-  );
-}
 
 /** À direita de uma tarefa no texto: quando, onde vive, e abrir. */
 function TaskMeta({ task, onOpen }: { task: Task; onOpen: () => void }) {
@@ -693,8 +550,6 @@ const styles = StyleSheet.create({
   // Com a margem negativa, a caixa fica alinhada com as caixas das outras linhas.
   embed: { alignItems: 'center', marginVertical: 8, marginLeft: -space[3], paddingVertical: 11, paddingLeft: space[3], paddingRight: space[2], borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   // Fixa por cima do teclado (o `bottom` vem da janela visível).
-  bar: { position: 'fixed', left: 0, right: 0, zIndex: 50, flexDirection: 'row', alignItems: 'center', gap: 2, height: 46, paddingHorizontal: space[2], borderTopWidth: StyleSheet.hairlineWidth } as object,
-  barBtn: { width: 42, height: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   lifted: { borderRadius: radius.sm },
   // Na margem, bem fora do bloco: o + e a pega, do tamanho de um botão.
   handles: { position: 'absolute', left: -84, flexDirection: 'row', alignItems: 'center', gap: 4, height: HANDLE },
