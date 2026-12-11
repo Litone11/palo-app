@@ -34,6 +34,11 @@
           background-color: #18191B;
         }
       }
+      /* Na PWA do iPhone a página desenha-se por baixo das horas, mas o iOS dá-lhe
+         a altura do ecrã sem essa faixa, e sobrava uma tira vazia em baixo. */
+      html {
+        height: calc(100% + env(safe-area-inset-top));
+      }
       body {
         overflow: hidden;
         /* Sem o "puxar" da página inteira nem o realce cinzento ao tocar. */
