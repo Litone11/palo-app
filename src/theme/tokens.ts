@@ -144,9 +144,49 @@ export function withAlpha(hex: string, alpha: number): string {
   return `${hex}${Math.round(Math.max(0, Math.min(1, alpha)) * 255).toString(16).padStart(2, '0')}`;
 }
 
+/**
+ * É um telemóvel (a PWA no iPhone)? Decide-se pelo tamanho do ecrã, não da
+ * janela, para o Mac não mudar ao encolher a janela.
+ */
+export const phoneScreen = typeof window !== 'undefined' && !!window.screen && Math.min(window.screen.width, window.screen.height) < 600;
+
+/**
+ * No telemóvel, o escuro da direção do Juice, inteiro e neutro: fundo quase
+ * preto, e tudo o que fica por cima (cartões, menus, botões, campos) em
+ * cinzentos sem azul, um degrau de cada vez, para não destoar do fundo.
+ */
+const phoneNight: Partial<Record<keyof typeof ramps, string>> = {
+  bg: '#0A0A0B',
+  sidebar: '#0A0A0B',
+  titlebar: '#0A0A0B',
+  card: '#151517',
+  surface: '#151517',
+  raised: '#1C1C1E',
+  bar: '#1C1C1E',
+  well: '#1C1C1E',
+  selected: '#1C1C1E',
+  chip: '#2A2A2D',
+  chipHover: '#333336',
+  raisedBorder: '#2C2C2F',
+  separator: '#232325',
+  border: '#232325',
+  borderHover: '#2E2E31',
+  rowLine: '#1F1F21',
+  track: '#262628',
+  scrollbar: '#2A2A2D',
+  text: '#F2F2F4',
+  textSecondary: '#A1A1A6',
+  textTertiary: '#8E8E93',
+  textQuaternary: '#6E6E73',
+  textSidebar: '#A1A1A6',
+  iconSidebar: '#8E8E93',
+  control: '#6E6E73',
+};
+
 const build = (dark: boolean): Colors =>
   ({
     ...Object.fromEntries(Object.entries(ramps).map(([k, [light, night]]) => [k, dark ? night : light])),
+    ...(dark && phoneScreen ? phoneNight : {}),
     dark,
   }) as Colors;
 
@@ -207,7 +247,7 @@ export type TypeStyle = keyof typeof wideType;
 export type TypeScale = Record<TypeStyle, TextStyle>;
 
 const phoneType: TypeScale = {
-  largeTitle: { ...font('600'), fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
+  largeTitle: { ...font('500'), fontSize: 34, lineHeight: 40, letterSpacing: -1.2 },
   title: { ...font('600'), fontSize: 20, lineHeight: 25, letterSpacing: -0.4 },
   headline: { ...font('600'), fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
   body: { ...font('400'), fontSize: 16, lineHeight: 24 },
@@ -231,7 +271,17 @@ export const tabular: TextStyle = { fontVariant: ['tabular-nums'] };
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48 } as const;
 
 /** Os cantos do Juice: etiqueta 5, entrada da sidebar 6, botão 7, faixa 8, cartão 10, janela 12. */
-export const radius = { xs: 5, sm: 6, button: 7, banner: 8, md: 10, lg: 12, xl: 12, full: 999 } as const;
+/**
+ * As cores com significado no telemóvel: o verde do + e do progresso, e os
+ * ícones da frase do dia. Iguais no claro e no escuro.
+ */
+export const hue = { green: '#34C77B', blue: '#4C9EFF', orange: '#FF9F43', purple: '#A98BFF' } as const;
+
+/** Num telemóvel (a PWA no iPhone) os cantos são bem redondos, como no iOS. */
+
+export const radius = phoneScreen
+  ? ({ xs: 6, sm: 8, button: 10, banner: 12, md: 14, lg: 16, xl: 22, full: 999 } as const)
+  : ({ xs: 5, sm: 6, button: 7, banner: 8, md: 10, lg: 12, xl: 12, full: 999 } as const);
 
 export const layout = {
   /** Altura mínima de uma linha: o alvo de toque. */

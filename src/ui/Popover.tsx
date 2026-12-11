@@ -96,7 +96,14 @@ export function Popover({
 }) {
   const c = useColors();
   const window = useWindowDimensions();
-  const wide = window.width >= layout.wideBreakpoint;
+  // Na web (também a PWA no telemóvel) o popover abre junto ao botão, como no
+  // Mac: nada de folhas a subir do fundo. Só a app nativa usa a folha.
+  const wide = window.width >= layout.wideBreakpoint || Platform.OS === 'web';
+  const narrow = window.width < layout.wideBreakpoint;
+  // Num ecrã estreito, nunca mais largo do que o ecrã, e sempre por baixo/cima do botão.
+  // Os grandes (datas, a tarefa) ocupam a largura do ecrã; os menus ficam do tamanho deles.
+  width = narrow && width >= 260 ? window.width - space[2] * 2 : Math.min(width, window.width - space[2] * 2);
+  if (narrow) beside = false;
   const [shown, setShown] = useState<Rect | null>(anchor);
   const [height, setHeight] = useState(0);
   const progress = useSharedValue(0);
@@ -211,7 +218,7 @@ export function Popover({
       />
       <Animated.View
         onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
-        style={[styles.popover, { left, top, width, backgroundColor: c.raised, borderColor: c.border, ...elevation(2, c) }, style]}>
+        style={[styles.popover, { left, top, width, maxHeight: window.height - margin * 2, backgroundColor: c.raised, borderColor: c.border, ...elevation(2, c) }, style]}>
         {children}
       </Animated.View>
     </Modal>

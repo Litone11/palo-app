@@ -2,17 +2,17 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Calendar, type CalendarView } from '@/components/calendar/Calendar';
-import { MonthView } from '@/components/MonthView';
 import { useCapture } from '@/components/Shell';
+import { WeekCalendar } from '@/components/WeekCalendar';
 import { groupBy, TaskSection, useSticky } from '@/components/TaskList';
 import { NO_AREA, useHiddenAreas } from '@/lib/areaFilter';
 import { daysFrom, monthLong } from '@/lib/dates';
 import { areaOf } from '@/lib/folders';
-import { byListOrder, isUpcoming, listName, when } from '@/lib/lists';
+import { byListOrder, isUpcoming, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
 import { useColors } from '@/theme/theme';
 import { layout, space } from '@/theme/tokens';
-import { Empty, Page, Segmented, TitleIcon, useIsWide } from '@/ui';
+import { Empty, useIsWide } from '@/ui';
 
 const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -43,21 +43,8 @@ export default function Upcoming() {
     const setView = (v: string) => router.setParams({ view: v === 'month' ? undefined : v });
     return <CalendarPage view={mode} onView={setView} />;
   }
-  const month = view === 'month';
-  return (
-    <Page
-      title={listName.upcoming}
-      icon={<TitleIcon name="calendar-outline" />}
-      actions={
-        <Segmented
-          value={month ? 'month' : 'list'}
-          options={[{ value: 'list', label: 'Lista' }, { value: 'month', label: 'Mês' }]}
-          onChange={(v) => router.setParams({ view: v === 'month' ? 'month' : undefined })}
-        />
-      }>
-      {month ? <MonthView /> : <UpcomingList />}
-    </Page>
-  );
+  // No telemóvel é o separador Calendário: a semana com a linha do tempo.
+  return <WeekCalendar />;
 }
 
 function UpcomingList() {
@@ -78,8 +65,18 @@ function UpcomingList() {
   return (
     <>
       {groups.map(([title, items], i) => (
-        <TaskSection key={title} title={title} tasks={items} context="upcoming" first={i === 0} />
+        // O primeiro grupo, se for de um só dia, ganha "Adicionar tarefa" (no telemóvel), já com essa data.
+        // Em todos ficava repetido; para outro dia há o Mês.
+        <TaskSection
+          key={title}
+          title={title}
+          tasks={items}
+          context="upcoming"
+          first={i === 0}
+          add={i === 0 && items[0].when_date && items.every((t) => t.when_date === items[0].when_date) ? when.on(new Date(items[0].when_date)) : undefined}
+        />
       ))}
+      {shown.length === 0 && <TaskSection tasks={[]} context="upcoming" add={when.tomorrow()} />}
       {shown.length === 0 && <Empty icon="calendar-outline" />}
     </>
   );

@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, useColorScheme, useWindowDimensions } from 'react-native';
 
-import { darkColors, layout, lightColors, typeScale, type Colors, type TypeScale } from './tokens';
+import { darkColors, layout, lightColors, phoneScreen, typeScale, type Colors, type TypeScale } from './tokens';
 
 export type Appearance = 'system' | 'light' | 'dark';
 
@@ -62,11 +62,29 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     // E como numa app do Mac, o texto da interface não se seleciona (arrastar
     // tarefas deixava-o pintado de azul); só o que se escreve: campos e notas.
     tag.textContent = [
-      `* { scrollbar-width: thin; scrollbar-color: ${scrollbar} transparent; }`,
+      // No telemóvel, sem barra nenhuma, como nas apps do iPhone.
+      phoneScreen ? '* { scrollbar-width: none; } *::-webkit-scrollbar { display: none; }' : `* { scrollbar-width: thin; scrollbar-color: ${scrollbar} transparent; }`,
       'body { -webkit-user-select: none; user-select: none; }',
       'input, textarea, [contenteditable]:not([contenteditable="false"]) { -webkit-user-select: text; user-select: text; }',
     ].join('\n');
   }, [scrollbar]);
+
+  // Na web (e na app instalada no ecrã principal do iPhone), a barra de estado
+  // e o fundo da página seguem o tema escolhido na app, não só o do sistema:
+  // com a app escura e o iPhone claro, a barra de cima ficava branca.
+  const bg = value.colors.bg;
+  const dark = value.colors.dark;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = bg;
+    document.head.appendChild(meta);
+    document.documentElement.style.backgroundColor = bg;
+    document.body.style.backgroundColor = bg;
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  }, [bg, dark]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

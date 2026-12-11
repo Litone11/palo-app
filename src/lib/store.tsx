@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { randomUUID } from 'expo-crypto';
+import { newId } from './uuid';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useAuth } from './auth';
@@ -171,7 +171,7 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
 
     const addTask: Store['addTask'] = (fields = {}) => {
       const task: Task = {
-        id: randomUUID(),
+        id: newId(),
         title: '',
         notes: '',
         when_date: null,
@@ -197,7 +197,7 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
 
     const addChecklistItem: Store['addChecklistItem'] = (taskId, title) => {
       const item: ChecklistItem = {
-        id: randomUUID(),
+        id: newId(),
         task_id: taskId,
         title,
         is_done: false,
@@ -252,7 +252,7 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
       },
       addFolder: (fields) => {
         const folder: Folder = {
-          id: randomUUID(),
+          id: newId(),
           color_hex: '#5B74C4',
           icon_name: 'folder',
           sort_order: data.folders.length,
@@ -271,14 +271,14 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
       },
       updateFolder: (id, patch) => patchRow('folders', id, patch),
       addNote: (fields = {}) => {
-        const note: Note = { id: randomUUID(), title: '', body: '', owner: '', folder_id: null, deleted_at: null, ...stamp(), ...fields };
+        const note: Note = { id: newId(), title: '', body: '', owner: '', folder_id: null, deleted_at: null, ...stamp(), ...fields };
         insertRow('notes', note);
         return note;
       },
       updateNote: (id, patch) => patchRow('notes', id, patch),
       addHeading: (folderId, title = '') => {
         const heading: Heading = {
-          id: randomUUID(),
+          id: newId(),
           folder_id: folderId,
           title,
           color_hex: null,

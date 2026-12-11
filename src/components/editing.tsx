@@ -9,8 +9,9 @@ import type { Task } from '@/lib/types';
  * lista (acabou de ser concluída, ou está aberta e mudou de dia).
  */
 
-export type Editing = { id: string; discardIfEmpty?: boolean };
-type OpenTask = (id: string, options?: { discardIfEmpty?: boolean }) => void;
+/** `inline`: abre no sítio, dentro da lista (no telemóvel também), sem a folha que sobe do fundo. */
+export type Editing = { id: string; discardIfEmpty?: boolean; inline?: boolean };
+type OpenTask = (id: string, options?: { discardIfEmpty?: boolean; inline?: boolean }) => void;
 
 /**
  * Onde se pode largar uma tarefa arrastada: uma lista do sistema ou uma pasta

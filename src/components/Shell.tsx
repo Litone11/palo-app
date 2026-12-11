@@ -43,8 +43,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
 }
 
 /**
- * O botão + do telemóvel. Cria a tarefa onde se está e abre-a já a escrever;
- * se sair sem título, desaparece.
+ * O botão + do telemóvel, nos ecrãs sem lista onde escrever (Listas, Em breve,
+ * Painel): leva à Entrada e cria lá a tarefa, aberta no sítio e a escrever,
+ * sem folha a subir; se sair sem título, desaparece.
  */
 export function AddButton() {
   const c = useColors();
@@ -53,15 +54,19 @@ export function AddButton() {
   const { open, defaults, selecting } = useFrame();
   // Durante uma seleção, a barra das ações ocupa o fundo; o + sai da frente.
   if (selecting) return null;
+  // Na web a saída animada podia ficar presa, e o + continuava por cima do ecrã seguinte.
   return (
-    <Animated.View entering={FadeIn.duration(timing.fast.duration)} exiting={FadeOut.duration(120)} style={[styles.fab, { bottom: insets.bottom + space[5], backgroundColor: c.accent, ...elevation(3, c) }]}>
+    <Animated.View entering={FadeIn.duration(timing.fast.duration)} exiting={Platform.OS === 'web' ? undefined : FadeOut.duration(120)} style={[styles.fab, { bottom: insets.bottom + space[5], backgroundColor: c.accent, ...elevation(3, c) }]}>
       <Touchable
         rounded={radius.full}
         style={styles.fabHit}
         accessibilityLabel="Nova tarefa"
         onPress={() => {
           const task = addTask(defaults);
-          open(task.id, { discardIfEmpty: true });
+          if (Platform.OS === 'web' && !task.when_date && !task.folder_id) {
+            router.navigate('/inbox');
+            open(task.id, { discardIfEmpty: true, inline: true });
+          } else open(task.id, { discardIfEmpty: true });
         }}>
         <Icon name="add" size={30} color="onAccent" />
       </Touchable>

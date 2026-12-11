@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { layout, space } from '@/theme/tokens';
+import { layout, radius, space } from '@/theme/tokens';
 import { useColors, useDense } from '@/theme/theme';
 
 import { Icon, type IconName } from './Icon';
@@ -51,16 +51,16 @@ export function Page({
   const wide = useIsWide();
   const insets = useSafeAreaInsets();
   const inset = wide ? layout.pageInsetWide : layout.pageInsetPhone;
-  // No telemóvel cada ecrã foi empurrado por cima da lista de entrada, por isso
-  // tem sempre por onde voltar.
-  const backTo = back ?? (wide || root ? undefined : { label: 'Listas', onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) });
+  // No telemóvel, fora dos separadores, cada ecrã foi empurrado por cima de
+  // outro, por isso tem sempre por onde voltar.
+  const backTo = back ?? (wide || root ? undefined : { label: 'Voltar', onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) });
   const column: ViewStyle = { width: '100%', maxWidth: width + inset * 2, paddingHorizontal: inset, alignSelf: 'center' };
   const subtitleRight = wide && !actions && !!subtitle;
 
   const header = (
-    <View style={[column, { paddingTop: wide ? 40 : insets.top + space[4], paddingBottom: wide ? 26 : space[6] }]}>
+    <View style={[column, { paddingTop: wide ? 40 : insets.top + (backTo ? space[1] : space[4]), paddingBottom: wide ? 26 : space[6] }]}>
       {backTo && (
-        <Touchable onPress={backTo.onPress} rounded={6} style={styles.back} accessibilityRole="button" accessibilityLabel={`Voltar a ${backTo.label}`}>
+        <Touchable onPress={backTo.onPress} rounded={6} style={[styles.back, !wide && styles.backPhone]} accessibilityRole="button" accessibilityLabel={`Voltar a ${backTo.label}`}>
           <Icon name="chevron-back" size={wide ? 16 : 20} color="accentText" />
           <Text variant="control" color="accentText">{backTo.label}</Text>
         </Touchable>
@@ -68,7 +68,8 @@ export function Page({
       <View style={styles.titleRow}>
         {icon}
         {editTitle ? (
-          <Field bare variant="largeTitle" value={title} onChangeText={editTitle.onChange} placeholder={editTitle.placeholder} autoFocus={editTitle.autoFocus} style={{ flex: 1 }} />
+          // No telemóvel um nome comprido parte em duas linhas, em vez de ficar cortado.
+          <Field bare variant="largeTitle" value={title} onChangeText={(v) => editTitle.onChange(v.replace(/\s*\n+\s*/g, ' '))} placeholder={editTitle.placeholder} autoFocus={editTitle.autoFocus} multiline={!wide} submitBehavior="blurAndSubmit" style={{ flex: 1, minWidth: 0 }} />
         ) : (
           <Text variant="largeTitle" numberOfLines={2} style={{ flex: 1 }} accessibilityRole="header">{title}</Text>
         )}
@@ -113,13 +114,37 @@ export function TitleIcon({ name }: { name: IconName }) {
  * fina por baixo. É a única linha que a app desenha numa lista.
  */
 export function SectionHeader({ title, trailing, color = 'text', style }: { title: string; trailing?: ReactNode; color?: 'text' | 'accentText' | 'textSecondary'; style?: StyleProp<ViewStyle> }) {
+  const wide = useIsWide();
   return (
-    <View style={[{ marginTop: space[8], marginBottom: 0 }, style]}>
+    <View style={[{ marginTop: wide ? space[8] : space[6], marginBottom: wide ? 0 : space[2] }, style]}>
       <View style={styles.sectionRow}>
-        <Text variant="headline" color={color} style={{ flex: 1 }} numberOfLines={1} accessibilityRole="header">{title}</Text>
+        {/* No telemóvel, um rótulo pequeno e discreto: as tarefas é que contam. */}
+        <Text variant="headline" color={wide || color !== 'text' ? color : 'textSecondary'} style={[{ flex: 1 }, !wide && styles.sectionPhone]} numberOfLines={1} accessibilityRole="header">{title}</Text>
         {trailing}
       </View>
-      <Separator />
+      {wide && <Separator />}
+    </View>
+  );
+}
+
+/**
+ * Um cartão de cantos redondos com linhas lá dentro, separadas por um fio
+ * (como nas Definições do iPhone). Só no telemóvel; nos ecrãs largos as
+ * linhas ficam como estão. `inset` diz onde começa o fio (depois do ícone).
+ */
+export function Card({ children, inset = 0, pad = true, style }: { children: ReactNode; inset?: number; pad?: boolean; style?: StyleProp<ViewStyle> }) {
+  const c = useColors();
+  const wide = useIsWide();
+  if (wide) return <>{children}</>;
+  const rows = Children.toArray(children);
+  return (
+    <View style={[styles.card, { backgroundColor: c.card }, pad && styles.cardPad, style]}>
+      {rows.map((row, i) => (
+        <View key={i}>
+          {i > 0 && <View style={[styles.cardRule, { backgroundColor: c.rowLine, marginLeft: inset }]} />}
+          {row}
+        </View>
+      ))}
     </View>
   );
 }
@@ -157,7 +182,12 @@ export function ListRow({
 }
 
 const styles = StyleSheet.create({
+  card: { borderRadius: radius.lg, overflow: 'hidden' },
+  cardPad: { paddingHorizontal: space[4] },
+  cardRule: { height: StyleSheet.hairlineWidth },
+  sectionPhone: { fontSize: 13, lineHeight: 18, fontWeight: '500', letterSpacing: 0.2, paddingHorizontal: 4, marginBottom: 2 },
   back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginLeft: -8, paddingRight: 8, height: 32, marginBottom: space[2] },
+  backPhone: { height: 44, marginBottom: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   // Como o cabeçalho de secção do Juice: o nome, e por baixo o fio que abre a lista.

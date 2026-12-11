@@ -24,8 +24,8 @@
       "favicon": "./assets/images/favicon.png",
       "name": "PALO",
       "shortName": "PALO",
-      "themeColor": "#3F5BC8",
-      "backgroundColor": "#F6F6F7"
+      "backgroundColor": "#F6F6F7",
+      "lang": "pt-PT"
     },
     "plugins": [
       "expo-router",

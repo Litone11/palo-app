@@ -9,7 +9,7 @@ import { byOrder, live, noteExcerpt, noteTitle, useStore } from '@/lib/store';
 import { type Folder, type Note } from '@/lib/types';
 import { layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Button, Empty, Field, Icon, Page, Text, TitleIcon, Touchable, useIsWide } from '@/ui';
+import { Button, Card, Empty, Field, Icon, Page, Text, TitleIcon, Touchable, useIsWide } from '@/ui';
 import { NoteContextMenu } from '@/components/NoteMenu';
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -48,8 +48,8 @@ export default function Notes() {
   if (loose.length) groups.push({ folder: null, notes: loose });
 
   const search = (
-    <View style={[styles.search, wide && { width: 240 }]}>
-      <Icon name="search" size={14} color="textTertiary" />
+    <View style={[styles.search, wide ? { width: 240 } : styles.searchPhone]}>
+      <Icon name="search" size={wide ? 14 : 16} color="textTertiary" />
       <Field bare value={query} onChangeText={setQuery} placeholder="Procurar nas notas" style={{ flex: 1 }} />
     </View>
   );
@@ -57,20 +57,24 @@ export default function Notes() {
   return (
     <Page
       title="Notas"
-      icon={<TitleIcon name="document-text-outline" />}
+      icon={wide ? <TitleIcon name="document-text-outline" /> : undefined}
       width={layout.dashboardWidth}
+      // No telemóvel é um separador: sem voltar, e a nota nova vem do + verde da barra de baixo.
+      root={!wide}
       actions={
-        <>
-          {wide && search}
-          <Button kind="primary" icon="add" title="Nova nota" onPress={create} style={styles.newNote} />
-        </>
+        wide ? (
+          <>
+            {search}
+            <Button kind="primary" icon="add" title="Nova nota" onPress={create} style={styles.newNote} />
+          </>
+        ) : undefined
       }>
       {!wide && <View style={{ marginBottom: space[5] }}>{search}</View>}
 
       {q ? (
         <View>
           {found.map((n) => (
-            <NoteRow key={n.id} note={n} />
+            <NoteRow key={n.id} note={n} wide={wide} />
           ))}
           {found.length === 0 && <Empty icon="search-outline" label="Nenhuma nota tem isto" />}
         </View>
@@ -78,23 +82,26 @@ export default function Notes() {
         <Empty icon="document-text-outline" label="Ainda não há notas" />
       ) : (
         <View style={{ gap: space[8] }}>
-          <View style={{ gap: space[3] }}>
+          {/* No telemóvel, os cartões repetiam as notas que já estão nas pastas por baixo. */}
+          {wide && <View style={{ gap: space[3] }}>
             <Text variant="label" color="textTertiary">Recentes</Text>
             <View style={[styles.cards, !wide && { flexDirection: 'column' }]}>
               {all.slice(0, 3).map((n) => (
-                <NoteCard key={n.id} note={n} folders={folders} open={openCount(n)} />
+                <NoteCard key={n.id} note={n} folders={folders} open={openCount(n)} wide={wide} />
               ))}
               {wide && all.length < 3 && Array.from({ length: 3 - all.length }, (_, i) => <View key={i} style={{ flex: 1 }} />)}
             </View>
-          </View>
+          </View>}
 
-          <View style={[styles.groups, !wide && { flexDirection: 'column' }]}>
+          <View style={[styles.groups, !wide && { flexDirection: 'column', flexWrap: 'nowrap', rowGap: space[6] }]}>
             {groups.map((g) => (
-              <View key={g.folder?.id ?? 'loose'} style={wide ? third : undefined}>
+              <View key={g.folder?.id ?? 'loose'} style={wide ? third : { width: '100%' }}>
                 <GroupHead folder={g.folder} folders={folders} count={g.notes.length} />
-                {g.notes.map((n) => (
-                  <NoteRow key={n.id} note={n} line />
-                ))}
+                <Card>
+                  {g.notes.map((n) => (
+                    <NoteRow key={n.id} note={n} line={wide} wide={wide} />
+                  ))}
+                </Card>
               </View>
             ))}
           </View>
@@ -111,19 +118,19 @@ function useDot(folder: Folder | null | undefined, folders: Folder[]) {
   return areaOf(folder.id, folders)?.color_hex || c.textQuaternary;
 }
 
-function NoteCard({ note, folders, open }: { note: Note; folders: Folder[]; open: number }) {
+function NoteCard({ note, folders, open, wide }: { note: Note; folders: Folder[]; open: number; wide: boolean }) {
   const c = useColors();
   const folder = folders.find((f) => f.id === note.folder_id && !f.deleted_at);
   const dot = useDot(folder, folders);
   const excerpt = noteExcerpt(note);
   return (
-    <NoteContextMenu note={note} style={{ flex: 1 }}>
+    <NoteContextMenu note={note} style={wide ? { flex: 1 } : undefined}>
     <Pressable
       onPress={() => router.navigate(`/note/${note.id}`)}
       accessibilityRole="link"
-      style={(state) => [styles.card, smooth, { backgroundColor: c.card, borderColor: (state as Hover).hovered ? c.borderHover : c.border }]}>
+      style={(state) => [styles.card, !wide && styles.cardPhone, smooth, { backgroundColor: c.card, borderColor: (state as Hover).hovered ? c.borderHover : c.border }]}>
       <Text variant="headline" numberOfLines={1}>{noteTitle(note)}</Text>
-      <Text variant="body" color="textSecondary" numberOfLines={3} style={{ flex: 1 }}>{excerpt || ' '}</Text>
+      <Text variant={wide ? 'body' : 'row'} color="textSecondary" numberOfLines={wide ? 3 : 2} style={wide ? { flex: 1 } : undefined}>{excerpt || ' '}</Text>
       <View style={styles.cardFoot}>
         {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
         <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1 }}>{folder?.name || 'Sem pasta'}</Text>
@@ -147,13 +154,13 @@ function GroupHead({ folder, folders, count }: { folder: Folder | null; folders:
   );
 }
 
-function NoteRow({ note, line }: { note: Note; line?: boolean }) {
+function NoteRow({ note, line, wide }: { note: Note; line?: boolean; wide: boolean }) {
   const c = useColors();
   return (
     <NoteContextMenu note={note}>
     <Touchable
       onPress={() => router.navigate(`/note/${note.id}`)}
-      style={[styles.row, line && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator, borderRadius: 0 }]}>
+      style={[styles.row, !wide && styles.rowPhone, line && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator, borderRadius: 0 }]}>
       <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{noteTitle(note)}</Text>
       <Text variant="meta" color="textTertiary" style={tabular}>{relativeAge(note.updated_at)}</Text>
     </Touchable>
@@ -163,6 +170,9 @@ function NoteRow({ note, line }: { note: Note; line?: boolean }) {
 
 const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: space[2], height: 28, paddingHorizontal: space[3], borderRadius: radius.sm, backgroundColor: 'rgba(128,128,128,0.10)' },
+  searchPhone: { height: 40, borderRadius: radius.button },
+  cardPhone: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: 0, padding: space[4], gap: 6 },
+  rowPhone: { minHeight: 44, paddingHorizontal: 0 },
   newNote: { minHeight: 26, paddingHorizontal: 9, paddingRight: 10, gap: 4 },
   cards: { flexDirection: 'row', gap: space[3] },
   card: { flex: 1, minHeight: 150, padding: space[4], gap: space[2], borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
