@@ -1,12 +1,13 @@
 import { Redirect, Slot, Stack, usePathname } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddButton, AppFrame, Sidebar } from '@/components/Shell';
 import { TabBar, tabPaths } from '@/components/TabBar';
 import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
-import { useColors } from '@/theme/theme';
+import { useColors, useStatusBarRequest } from '@/theme/theme';
 import { useIsWide, useToast } from '@/ui';
 
 // Ecrãs onde o + não cria uma tarefa (ou não faz sentido).
@@ -46,9 +47,25 @@ export default function AppLayout() {
           {tabPaths.includes(path) ? <TabBar /> : !noAdd.some((p) => path.startsWith(p)) && <AddButton />}
         </View>
       )}
+      <StatusShade />
       <ErrorToast />
     </AppFrame>
   );
+}
+
+/**
+ * Na PWA do iPhone a app desenha por baixo da barra de estado (as horas e a
+ * bateria), e esta faixa pinta-a: com a cor da página, ou com a que o ecrã
+ * pedir (o cabeçalho do calendário). Assim o conteúdo não passa por baixo
+ * das horas ao fazer scroll. O texto dessa barra é sempre branco, por isso no
+ * tema claro a faixa fica escura.
+ */
+function StatusShade() {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  const asked = useStatusBarRequest();
+  if (Platform.OS !== 'web' || !insets.top) return null;
+  return <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, zIndex: 1000, backgroundColor: c.dark ? (asked ?? c.bg) : '#1C1C1E' }} />;
 }
 
 /** Um erro de rede vira uma pílula como as outras, em vez de uma faixa vermelha. */

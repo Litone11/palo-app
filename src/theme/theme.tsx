@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Platform, useColorScheme, useWindowDimensions } from 'react-native';
 
 import { darkColors, layout, lightColors, phoneScreen, typeScale, type Colors, type TypeScale } from './tokens';
@@ -79,7 +79,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
     const meta = document.createElement('meta');
     meta.name = 'theme-color';
-    meta.content = statusOverride ?? bg;
+    meta.content = bg;
     document.head.appendChild(meta);
     document.documentElement.style.backgroundColor = bg;
     document.body.style.backgroundColor = bg;
@@ -90,26 +90,33 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * Pinta a barra de estado (as horas e a bateria) com outra cor enquanto o
- * ecrã está aberto: na PWA do iPhone ela segue o theme-color. Ao sair volta
- * à cor da página.
+ * A cor da faixa da barra de estado (as horas e a bateria) enquanto o ecrã
+ * está aberto. Na PWA do iPhone a app desenha por baixo dessa barra
+ * (black-translucent), e o StatusShade pinta a faixa: por defeito com a cor
+ * da página, ou com a que um ecrã pedir aqui. Ao sair, volta à da página.
  */
 export function useStatusBarColor(color: string) {
-  const bg = useContext(ThemeContext).colors.bg;
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    const set = (v: string) => document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => (m.content = v));
-    statusOverride = color;
-    set(color);
-    return () => {
-      statusOverride = null;
-      set(bg);
-    };
-  }, [color, bg]);
+    setStatusColor(color);
+    return () => setStatusColor(null);
+  }, [color]);
 }
 
-/** A cor pedida por um ecrã para a barra de estado; o tema respeita-a ao repor a meta. */
-let statusOverride: string | null = null;
+/** A cor pedida por um ecrã para a barra de estado, ou null (a da página). */
+export function useStatusBarRequest(): string | null {
+  return useSyncExternalStore(subscribeStatus, () => statusColor, () => null);
+}
+
+let statusColor: string | null = null;
+const statusListeners = new Set<() => void>();
+const setStatusColor = (v: string | null) => {
+  statusColor = v;
+  statusListeners.forEach((l) => l());
+};
+const subscribeStatus = (l: () => void) => {
+  statusListeners.add(l);
+  return () => statusListeners.delete(l);
+};
 
 export const useTheme = () => useContext(ThemeContext);
 export const useColors = () => useContext(ThemeContext).colors;
