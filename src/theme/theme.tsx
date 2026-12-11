@@ -79,7 +79,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
     const meta = document.createElement('meta');
     meta.name = 'theme-color';
-    meta.content = bg;
+    meta.content = statusOverride ?? bg;
     document.head.appendChild(meta);
     document.documentElement.style.backgroundColor = bg;
     document.body.style.backgroundColor = bg;
@@ -88,6 +88,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
+
+/**
+ * Pinta a barra de estado (as horas e a bateria) com outra cor enquanto o
+ * ecrã está aberto: na PWA do iPhone ela segue o theme-color. Ao sair volta
+ * à cor da página.
+ */
+export function useStatusBarColor(color: string) {
+  const bg = useContext(ThemeContext).colors.bg;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const set = (v: string) => document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => (m.content = v));
+    statusOverride = color;
+    set(color);
+    return () => {
+      statusOverride = null;
+      set(bg);
+    };
+  }, [color, bg]);
+}
+
+/** A cor pedida por um ecrã para a barra de estado; o tema respeita-a ao repor a meta. */
+let statusOverride: string | null = null;
 
 export const useTheme = () => useContext(ThemeContext);
 export const useColors = () => useContext(ThemeContext).colors;

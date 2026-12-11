@@ -8,7 +8,7 @@ import { addDays, monthLong, sameDay, startOfDay } from '@/lib/dates';
 import { byListOrder, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
 import type { Task } from '@/lib/types';
-import { useColors } from '@/theme/theme';
+import { useColors, useStatusBarColor } from '@/theme/theme';
 import { hue, layout, radius, space, tabular } from '@/theme/tokens';
 import { IconButton, Text, Touchable } from '@/ui';
 
@@ -36,6 +36,7 @@ export function WeekCalendar() {
   const { tasks } = useStore();
   const { open } = useFrame();
   const today = startOfDay(new Date());
+  useStatusBarColor(c.card);
   const [selected, setSelected] = useState(today);
   useCapture(when.on(selected));
 
@@ -57,8 +58,8 @@ export function WeekCalendar() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      {/* O topo é da cor da página (e da barra de estado): sem bloco à parte, nada se parte. */}
-      <View style={[styles.head, { paddingTop: insets.top + space[3] }]}>
+      {/* O topo é um bloco de cor própria, e a barra de estado (horas, bateria) toma a mesma cor: um só bloco até cima. */}
+      <View style={[styles.head, { paddingTop: insets.top + space[3], backgroundColor: c.card, borderColor: c.border }]}>
         <View style={styles.headRow}>
           <IconButton icon="chevron-back" label="Semana anterior" onPress={() => setSelected(addDays(selected, -7))} />
           <Touchable onPress={() => setSelected(today)} accessibilityRole="button" accessibilityLabel="Ir para hoje" rounded={radius.full} style={styles.month}>
@@ -159,13 +160,13 @@ function Timeline({ tasks, now, onOpen }: { tasks: Task[]; now: number | null; o
 }
 
 const styles = StyleSheet.create({
-  head: { paddingHorizontal: space[3], paddingBottom: space[2] },
+  head: { borderBottomLeftRadius: radius.xl + 6, borderBottomRightRadius: radius.xl + 6, borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: space[3], paddingBottom: space[3] },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   month: { paddingHorizontal: space[3], minHeight: 40, justifyContent: 'center' },
   strip: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space[3] },
   day: { width: 44, paddingVertical: 8, alignItems: 'center', gap: 3 },
   dot: { width: 5, height: 5, borderRadius: 3 },
-  page: { paddingHorizontal: layout.pageInsetPhone, paddingTop: space[4], gap: space[5] },
+  page: { paddingHorizontal: layout.pageInsetPhone, paddingTop: space[6], gap: space[5] },
   summary: { fontFamily: 'Inter_500Medium', fontWeight: '500', fontSize: 26, lineHeight: 33, letterSpacing: -0.6 },
   stats: { flexDirection: 'row', gap: space[4], marginTop: -space[2] },
   tlHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: space[3] },
