@@ -57,7 +57,8 @@ export function WeekCalendar() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={[styles.head, { paddingTop: insets.top + space[3], backgroundColor: c.card, borderColor: c.border }]}>
+      {/* O topo é da cor da página (e da barra de estado): sem bloco à parte, nada se parte. */}
+      <View style={[styles.head, { paddingTop: insets.top + space[3] }]}>
         <View style={styles.headRow}>
           <IconButton icon="chevron-back" label="Semana anterior" onPress={() => setSelected(addDays(selected, -7))} />
           <Touchable onPress={() => setSelected(today)} accessibilityRole="button" accessibilityLabel="Ir para hoje" rounded={radius.full} style={styles.month}>
@@ -89,7 +90,10 @@ export function WeekCalendar() {
             <>{name} está <RNText style={{ color: c.text }}>livre</RNText>.</>
           ) : (
             <>
-              {name} tem <RNText style={{ color: c.text }}>{n(timed.length, 'tarefa com hora', 'tarefas com hora')}</RNText> e <RNText style={{ color: c.text }}>{n(untimed.length, 'sem hora', 'sem hora')}</RNText>.
+              {name} tem{' '}
+              {timed.length > 0 && <RNText style={{ color: c.text }}>{n(timed.length, 'tarefa com hora', 'tarefas com hora')}</RNText>}
+              {timed.length > 0 && untimed.length > 0 && ' e '}
+              {untimed.length > 0 && <RNText style={{ color: c.text }}>{timed.length > 0 ? `${untimed.length} sem hora` : n(untimed.length, 'tarefa', 'tarefas')}</RNText>}.
               {freeFrom !== null && freeFrom < 24 * 60 ? <> Livre depois das <RNText style={{ color: c.text }}>{clockOf(freeFrom)}</RNText>.</> : null}
             </>
           )}
@@ -101,7 +105,7 @@ export function WeekCalendar() {
           </View>
         )}
 
-        <TaskSection title="Sem hora" tasks={untimed} context="upcoming" add={when.on(selected)} />
+        <TaskSection title={untimed.length ? 'Sem hora' : undefined} tasks={untimed} context="upcoming" add={when.on(selected)} />
 
         {timed.length > 0 && <Timeline tasks={timed} now={diff === 0 ? minutesOf(new Date().toISOString()) : null} onOpen={(id) => open(id)} />}
       </ScrollView>
@@ -155,13 +159,13 @@ function Timeline({ tasks, now, onOpen }: { tasks: Task[]; now: number | null; o
 }
 
 const styles = StyleSheet.create({
-  head: { borderBottomLeftRadius: radius.xl + 6, borderBottomRightRadius: radius.xl + 6, borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: space[3], paddingBottom: space[3] },
+  head: { paddingHorizontal: space[3], paddingBottom: space[2] },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   month: { paddingHorizontal: space[3], minHeight: 40, justifyContent: 'center' },
   strip: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space[3] },
   day: { width: 44, paddingVertical: 8, alignItems: 'center', gap: 3 },
   dot: { width: 5, height: 5, borderRadius: 3 },
-  page: { paddingHorizontal: layout.pageInsetPhone, paddingTop: space[6], gap: space[5] },
+  page: { paddingHorizontal: layout.pageInsetPhone, paddingTop: space[4], gap: space[5] },
   summary: { fontFamily: 'Inter_500Medium', fontWeight: '500', fontSize: 26, lineHeight: 33, letterSpacing: -0.6 },
   stats: { flexDirection: 'row', gap: space[4], marginTop: -space[2] },
   tlHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: space[3] },
