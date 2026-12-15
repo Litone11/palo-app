@@ -1,5 +1,8 @@
 # Plano de design do frontend
 
+> **Nota:** o PALO passou a ser só para o computador (o browser e o Mac). O que
+> este plano diz sobre o telemóvel e o iPad já não se aplica.
+
 O objetivo é uma app calma, rápida e muito bem acabada. Inspira-se na
 filosofia do Things 3, sem copiar o aspeto dele:
 
