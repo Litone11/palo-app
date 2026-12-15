@@ -9,7 +9,7 @@ import type { Task } from '@/lib/types';
  * lista (acabou de ser concluída, ou está aberta e mudou de dia).
  */
 
-/** `inline`: abre no sítio, dentro da lista (no telemóvel também), sem a folha que sobe do fundo. */
+/** `inline`: abre no sítio, dentro da lista. */
 export type Editing = { id: string; discardIfEmpty?: boolean; inline?: boolean };
 type OpenTask = (id: string, options?: { discardIfEmpty?: boolean; inline?: boolean }) => void;
 
@@ -21,7 +21,7 @@ export type DropTarget = 'inbox' | 'today' | `folder:${string}` | `zone:${string
 
 export type DropSlot = { zone: DropTarget; index: number; h: number };
 
-/** O menu de uma ou mais tarefas: no ponto do clique direito, ou numa folha no telemóvel. */
+/** O menu de uma ou mais tarefas: no ponto do clique direito, ou junto à barra de seleção. */
 export type TaskMenu = { ids: string[]; at: { x: number; y: number } | null; mode?: 'all' | 'when' | 'move' };
 
 type Frame = {
@@ -29,11 +29,9 @@ type Frame = {
   menu: TaskMenu | null;
   openMenu: (m: TaskMenu) => void;
   closeMenu: () => void;
-  /** As tarefas selecionadas (teclado, ⌘-clique, toque longo). */
+  /** As tarefas selecionadas (teclado, ⌘-clique, shift-clique). */
   selection: string[];
-  /** No telemóvel, depois de um toque longo: tocar seleciona em vez de abrir. */
-  selecting: boolean;
-  select: (ids: string[], options?: { selecting?: boolean }) => void;
+  select: (ids: string[]) => void;
   clearSelection: () => void;
   /** Por cima de que lista da sidebar está a tarefa arrastada. */
   dropHover: DropTarget | null;
@@ -57,7 +55,6 @@ const FrameContext = createContext<Frame>({
   openMenu: () => {},
   closeMenu: () => {},
   selection: [],
-  selecting: false,
   select: () => {},
   clearSelection: () => {},
   dropHover: null,
@@ -82,20 +79,13 @@ export function FrameProvider({ children }: { children: ReactNode }) {
   const [lingering, setLingering] = useState<string[]>([]);
   const [defaults, setDefaultsState] = useState<Partial<Task>>({});
   const [selection, setSelection] = useState<string[]>([]);
-  const [selecting, setSelecting] = useState(false);
   const [dropHover, setDropHoverState] = useState<DropTarget | null>(null);
   const [dropSlot, setDropSlotState] = useState<DropSlot | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menu, setMenu] = useState<TaskMenu | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
-  const select = useCallback((ids: string[], options?: { selecting?: boolean }) => {
-    setSelection(ids);
-    if (options?.selecting !== undefined) setSelecting(options.selecting);
-  }, []);
-  const clearSelection = useCallback(() => {
-    setSelection([]);
-    setSelecting(false);
-  }, []);
+  const select = useCallback((ids: string[]) => setSelection(ids), []);
+  const clearSelection = useCallback(() => setSelection([]), []);
   const setDropHover = useCallback((t: DropTarget | null) => setDropHoverState((cur) => (cur === t ? cur : t)), []);
   const setDropSlot = useCallback(
     (s: DropSlot | null) => setDropSlotState((cur) => (cur === s || (cur && s && cur.zone === s.zone && cur.index === s.index && cur.h === s.h) ? cur : s)),
@@ -115,8 +105,8 @@ export function FrameProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Frame>(() => {
     const kept = new Set(lingering);
     if (editing) kept.add(editing.id);
-    return { editing, menu, openMenu: setMenu, closeMenu, open, close, kept, linger, defaults, setDefaults, selection, selecting, select, clearSelection, dropHover, setDropHover, dropSlot, setDropSlot, searchOpen, setSearchOpen };
-  }, [editing, menu, closeMenu, open, close, lingering, linger, defaults, setDefaults, selection, selecting, select, clearSelection, dropHover, setDropHover, dropSlot, setDropSlot, searchOpen]);
+    return { editing, menu, openMenu: setMenu, closeMenu, open, close, kept, linger, defaults, setDefaults, selection, select, clearSelection, dropHover, setDropHover, dropSlot, setDropSlot, searchOpen, setSearchOpen };
+  }, [editing, menu, closeMenu, open, close, lingering, linger, defaults, setDefaults, selection, select, clearSelection, dropHover, setDropHover, dropSlot, setDropSlot, searchOpen]);
 
   return <FrameContext.Provider value={value}>{children}</FrameContext.Provider>;
 }

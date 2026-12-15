@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { folderIcon } from '@/lib/folders';
 import { byOrder, live, useStore } from '@/lib/store';
@@ -130,8 +129,8 @@ export function KeyboardShortcuts() {
 }
 
 /**
- * O menu de uma ou várias tarefas: clique direito, deslizar para a direita no
- * telemóvel, ou os botões da barra de seleção. "Quando" e "Mover" abrem no
+ * O menu de uma ou várias tarefas: clique direito, ou os botões da barra de
+ * seleção. "Quando" e "Mover" abrem no
  * próprio menu, sem saltar para outro.
  */
 export function TaskMenuHost() {
@@ -214,41 +213,36 @@ export function TaskMenuHost() {
 }
 
 /**
- * A barra que aparece com duas ou mais tarefas selecionadas (ou depois de um
- * toque longo no telemóvel): as ações valem para todas.
+ * A barra que aparece com duas ou mais tarefas selecionadas: as ações valem
+ * para todas.
  */
 export function SelectionBar() {
   const c = useColors();
-  const insets = useSafeAreaInsets();
   const frame = useFrame();
   const actions = useTaskActions();
-  const { selection, selecting } = frame;
-  if (selection.length < 2 && !selecting) return null;
+  const { selection } = frame;
+  if (selection.length < 2) return null;
   const ids = selection;
   const button = (icon: IconName, label: string, onPress: () => void) => (
     <IconButton icon={icon} label={label} color="text" onPress={onPress} />
   );
   return (
-    <View pointerEvents="box-none" style={[styles.barHost, { bottom: insets.bottom + space[5] + (Platform.OS === 'web' ? 0 : 64) }]}>
+    <View pointerEvents="box-none" style={[styles.barHost, { bottom: space[5] }]}>
       <Animated.View entering={FadeInDown.springify().damping(spring.standard.damping).stiffness(spring.standard.stiffness).mass(spring.standard.mass)} exiting={FadeOutDown.duration(140)} style={[styles.bar, { backgroundColor: c.raised, borderColor: c.border, ...elevation(3, c) }]}>
         <Text variant="control" style={{ paddingHorizontal: space[2] }}>
-          {ids.length === 0 ? 'Escolher tarefas' : ids.length === 1 ? '1 selecionada' : `${ids.length} selecionadas`}
+          {`${ids.length} selecionadas`}
         </Text>
-        {ids.length > 0 && (
-          <>
-            {button('calendar-outline', 'Quando', () => frame.openMenu({ ids, at: null, mode: 'when' }))}
-            {button('folder-outline', 'Mover', () => frame.openMenu({ ids, at: null, mode: 'move' }))}
-            {button('checkmark-circle-outline', 'Concluir', () => {
-              ids.forEach((id) => frame.linger(id));
-              actions.complete(ids);
-              frame.clearSelection();
-            })}
-            {button('trash-outline', 'Apagar', () => {
-              actions.trash(ids);
-              frame.clearSelection();
-            })}
-          </>
-        )}
+        {button('calendar-outline', 'Quando', () => frame.openMenu({ ids, at: null, mode: 'when' }))}
+        {button('folder-outline', 'Mover', () => frame.openMenu({ ids, at: null, mode: 'move' }))}
+        {button('checkmark-circle-outline', 'Concluir', () => {
+          ids.forEach((id) => frame.linger(id));
+          actions.complete(ids);
+          frame.clearSelection();
+        })}
+        {button('trash-outline', 'Apagar', () => {
+          actions.trash(ids);
+          frame.clearSelection();
+        })}
         <View style={[styles.barDivider, { backgroundColor: c.separator }]} />
         <IconButton icon="close" label="Largar a seleção" color="textTertiary" onPress={frame.clearSelection} />
       </Animated.View>

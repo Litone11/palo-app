@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react';
 
 import { useToast } from '@/ui';
 
-import { haptic } from './haptics';
 import { when } from './lists';
 import { useStore } from './store';
 import type { Task } from './types';
@@ -32,11 +31,9 @@ export function useTaskActions() {
         const list = find(ids);
         const allDone = list.every((t) => t.is_completed);
         for (const t of list) if (t.is_completed === allDone) toggleTask(t);
-        haptic('tap');
       },
       trash: (ids: string[]) => {
         for (const id of ids) trash('tasks', id);
-        haptic('destructive');
         toast(ids.length === 1 ? 'Tarefa apagada' : `${ids.length} tarefas apagadas`, {
           label: 'Desfazer',
           onPress: () => ids.forEach((id) => restore('tasks', id)),

@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { elevation, layout, radius, space } from '@/theme/tokens';
 import { spring } from '@/theme/motion';
@@ -23,7 +22,6 @@ const DURATION = 5000;
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const c = useColors();
-  const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<Toast | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const counter = useRef(0);
@@ -63,7 +61,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <View pointerEvents="box-none" style={[styles.host, { bottom: insets.bottom + (Platform.OS === 'web' ? space[6] : 88) }]}>
+      <View pointerEvents="box-none" style={[styles.host, { bottom: space[6] }]}>
         {toast && (
           <Animated.View key={toast.id} entering={FadeInDown.springify().damping(spring.standard.damping).stiffness(spring.standard.stiffness).mass(spring.standard.mass)} exiting={FadeOutDown.duration(160)} accessibilityLiveRegion="polite" style={[styles.toast, { backgroundColor: c.dark ? c.raised : '#1F1F23', ...elevation(3, c) }]}>
             <Text variant="control" style={{ color: '#F4F4F5' }}>{toast.message}</Text>

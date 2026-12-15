@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 
 import { Calendar, type CalendarView } from '@/components/calendar/Calendar';
 import { useCapture } from '@/components/Shell';
-import { WeekCalendar } from '@/components/WeekCalendar';
 import { groupBy, TaskSection, useSticky } from '@/components/TaskList';
 import { NO_AREA, useHiddenAreas } from '@/lib/areaFilter';
 import { daysFrom, monthLong } from '@/lib/dates';
@@ -12,7 +11,7 @@ import { byListOrder, isUpcoming, when } from '@/lib/lists';
 import { useStore } from '@/lib/store';
 import { useColors } from '@/theme/theme';
 import { layout, space } from '@/theme/tokens';
-import { Empty, useIsWide } from '@/ui';
+import { Empty } from '@/ui';
 
 const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -31,31 +30,24 @@ function bucket(iso: string, now: Date): string {
 }
 
 /**
- * Nos ecrãs largos, "Em breve" é um calendário: o mês por defeito, a semana,
- * ou a lista de sempre. No telemóvel continua a lista, com o mês à parte.
- * A escolha fica no endereço, e voltar atrás mantém-na.
+ * "Em breve" é um calendário: o mês por defeito, a semana, o dia, ou a lista
+ * de sempre. A escolha fica no endereço, e voltar atrás mantém-na.
  */
 export default function Upcoming() {
-  const wide = useIsWide();
   const { view } = useLocalSearchParams<{ view?: string }>();
-  if (wide) {
-    const mode = view === 'list' ? 'list' : view === 'week' ? 'week' : view === 'day' ? 'day' : 'month';
-    const setView = (v: string) => router.setParams({ view: v === 'month' ? undefined : v });
-    return <CalendarPage view={mode} onView={setView} />;
-  }
-  // No telemóvel é o separador Calendário: a semana com a linha do tempo.
-  return <WeekCalendar />;
+  const mode = view === 'list' ? 'list' : view === 'week' ? 'week' : view === 'day' ? 'day' : 'month';
+  const setView = (v: string) => router.setParams({ view: v === 'month' ? undefined : v });
+  return <CalendarPage view={mode} onView={setView} />;
 }
 
 function UpcomingList() {
-  const wide = useIsWide();
   const { tasks, folders } = useStore();
   const hidden = useHiddenAreas();
   const now = new Date();
   useCapture(when.tomorrow());
 
-  // No ecrã largo a lista vive no calendário, e esconde as áreas que ele esconde.
-  const visible = (folderId: string | null) => !wide || !hidden.size || !hidden.has(areaOf(folderId, folders)?.id ?? NO_AREA);
+  // A lista vive no calendário, e esconde as áreas que ele esconde.
+  const visible = (folderId: string | null) => !hidden.size || !hidden.has(areaOf(folderId, folders)?.id ?? NO_AREA);
   const shown = useSticky(tasks.filter((t) => isUpcoming(t, now) && visible(t.folder_id))).sort(
     (a, b) => (a.when_date ?? '').localeCompare(b.when_date ?? '') || byListOrder(a, b),
   );
@@ -65,18 +57,8 @@ function UpcomingList() {
   return (
     <>
       {groups.map(([title, items], i) => (
-        // O primeiro grupo, se for de um só dia, ganha "Adicionar tarefa" (no telemóvel), já com essa data.
-        // Em todos ficava repetido; para outro dia há o Mês.
-        <TaskSection
-          key={title}
-          title={title}
-          tasks={items}
-          context="upcoming"
-          first={i === 0}
-          add={i === 0 && items[0].when_date && items.every((t) => t.when_date === items[0].when_date) ? when.on(new Date(items[0].when_date)) : undefined}
-        />
+        <TaskSection key={title} title={title} tasks={items} context="upcoming" first={i === 0} />
       ))}
-      {shown.length === 0 && <TaskSection tasks={[]} context="upcoming" add={when.tomorrow()} />}
       {shown.length === 0 && <Empty icon="calendar-outline" />}
     </>
   );

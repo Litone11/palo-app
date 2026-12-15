@@ -3,7 +3,7 @@ import { randomUUID } from 'expo-crypto';
 /**
  * Um id novo (UUID v4). Na web, `crypto.randomUUID` só existe em páginas
  * seguras (https ou localhost): aberta pelo endereço da rede de casa
- * (http://192.168…), como no iPhone, falhava e não se criava nada. Aí faz-se
+ * (http://192.168…), falhava e não se criava nada. Aí faz-se
  * à mão com `getRandomValues`, que existe sempre.
  */
 export function newId(): string {

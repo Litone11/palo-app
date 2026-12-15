@@ -3,22 +3,10 @@
     "name": "PALO",
     "slug": "palo-app",
     "version": "1.0.0",
-    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "palo",
     "userInterfaceStyle": "automatic",
-    "ios": {
-      "bundleIdentifier": "com.litone.palo.app",
-      "supportsTablet": true,
-      "config": { "usesNonExemptEncryption": false }
-    },
-    "android": {
-      "package": "com.litone.palo.app",
-      "adaptiveIcon": {
-        "backgroundColor": "#111111",
-        "foregroundImage": "./assets/images/adaptive-icon.png"
-      }
-    },
+    "platforms": ["web"],
     "web": {
       "output": "single",
       "favicon": "./assets/images/favicon.png",
@@ -27,18 +15,7 @@
       "backgroundColor": "#F6F6F7",
       "lang": "pt-PT"
     },
-    "plugins": [
-      "expo-router",
-      [
-        "expo-splash-screen",
-        {
-          "backgroundColor": "#F4F1EC",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 120,
-          "dark": { "backgroundColor": "#0E0E10" }
-        }
-      ]
-    ],
+    "plugins": ["expo-router"],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true

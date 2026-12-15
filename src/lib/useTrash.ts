@@ -2,7 +2,6 @@ import { useCallback } from 'react';
 
 import { useToast } from '@/ui';
 
-import { haptic } from './haptics';
 import { useStore } from './store';
 import type { TableName } from './types';
 
@@ -15,7 +14,6 @@ export function useTrash() {
   return useCallback(
     (table: TableName, id: string) => {
       trash(table, id);
-      haptic('destructive');
       toast(noun[table], { label: 'Desfazer', onPress: () => restore(table, id) });
     },
     [trash, restore, toast],

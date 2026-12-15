@@ -5,7 +5,6 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { folderIcon } from '@/lib/folders';
 import { formatDue, startOfDay } from '@/lib/dates';
 import { isToday, when } from '@/lib/lists';
-import { haptic } from '@/lib/haptics';
 import { parseQuickAdd } from '@/lib/quickAdd';
 import { webData } from '@/lib/web';
 import { byOrder, live, noteTitle, useStore } from '@/lib/store';
@@ -13,9 +12,9 @@ import { useTaskNotes } from '@/lib/taskNotes';
 import { ParaCategory, recurrenceName, type ChecklistItem, type Note, type Priority, type Recurrence, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { spring, timing } from '@/theme/motion';
-import { font, layout, phoneScreen, radius, space, tabular } from '@/theme/tokens';
-import { useColors, useDense } from '@/theme/theme';
-import { Anchored, Field, Icon, Menu, MenuItem, Sheet, Text, ToolChip, ToolIconButton, Touchable, useIsWide, type IconName } from '@/ui';
+import { font, layout, radius, space, tabular } from '@/theme/tokens';
+import { useColors } from '@/theme/theme';
+import { Anchored, Field, Icon, Menu, MenuItem, Text, ToolChip, ToolIconButton, Touchable, type IconName } from '@/ui';
 
 import { NoteLink, openNote } from './NoteLink';
 import { WhenPicker, whenText } from './WhenPicker';
@@ -29,8 +28,7 @@ import { useFrame } from './editing';
  */
 export function Checkbox({ checked, onPress, size, label }: { checked: boolean; onPress: () => void; size?: number; label?: string }) {
   const c = useColors();
-  const dense = useDense();
-  const side = size ?? (dense ? 15 : 20);
+  const side = size ?? 15;
   const scale = useSharedValue(1);
   // O visto só cresce quando é tocado aqui: ao abrir uma lista de tarefas feitas
   // (o Registo) os vistos já lá estão, não aparecem um a um.
@@ -41,23 +39,18 @@ export function Checkbox({ checked, onPress, size, label }: { checked: boolean; 
       onPress={() => {
         if (!checked) {
           scale.set(withSequence(withTiming(0.78, timing.fast), withSpring(1, spring.snappy)));
-          haptic('tap');
         }
         setTouched(true);
         onPress();
       }}
       hitSlop={12}
-      // Na web o hitSlop não conta: no telemóvel a caixa tinha 18 pontos e
-      // falhava-se o toque. A almofada à volta dá-lhe ~44 sem mexer no desenho.
-      style={!dense && Platform.OS === 'web' ? styles.checkPad : undefined}
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked }}>
       <Animated.View
         style={[
           styles.check,
-          // No telemóvel, redonda, como na direção do Juice.
-          { width: side, height: side, borderRadius: dense ? Math.round((side * 4) / 15) : side / 2, borderWidth: dense ? undefined : 1.25, borderColor: checked ? c.doneText : c.control, backgroundColor: checked ? c.doneFill : 'transparent' },
+          { width: side, height: side, borderRadius: Math.round((side * 4) / 15), borderColor: checked ? c.doneText : c.control, backgroundColor: checked ? c.doneFill : 'transparent' },
           bounce,
         ]}>
         {checked && (
@@ -75,8 +68,6 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
   const c = useColors();
   if (priority >= 4) return null;
   const tone = (['p1', 'p2', 'p3'] as const)[priority - 1];
-  // No telemóvel, só o texto, sem a etiqueta à volta.
-  if (phoneScreen) return <Text variant="badge" color={tone} style={tabular} accessibilityLabel={`Prioridade ${priority}`}>P{priority}</Text>;
   return (
     <View style={[styles.tag, { backgroundColor: c[`${tone}Soft`] }]} accessibilityLabel={`Prioridade ${priority}`}>
       <Text variant="badge" color={tone} style={tabular}>P{priority}</Text>
@@ -109,7 +100,6 @@ export type RowHandlers = {
 export const TaskRow = memo(function TaskRow({
   task,
   context,
-  wide,
   selected,
   editing,
   folderName,
@@ -121,7 +111,6 @@ export const TaskRow = memo(function TaskRow({
 }: {
   task: Task;
   context: RowContext;
-  wide: boolean;
   selected: boolean;
   editing: boolean;
   /** O projeto ou área da tarefa, quando não é a própria lista. */
@@ -138,11 +127,10 @@ export const TaskRow = memo(function TaskRow({
   // Em "Qualquer altura" e nas pastas, uma estrela diz "isto é para hoje".
   const showStar = today && (context === 'folder' || context === 'note');
   const showWhen = !!task.when_date && !today && !task.is_completed && context !== 'upcoming' && context !== 'logbook';
-  const folder = wide ? folderName : undefined;
+  const folder = folderName;
   const rowLine = useColors().rowLine;
 
   // A tarefa abre no sítio, como um cartão no meio da lista.
-  // No telemóvel também, quando foi aberta a partir da lista (`editing` só vem a true aí).
   if (editing) return <TaskCard task={task} />;
 
   // O que se vê, dito por extenso para o leitor de ecrã; os gestos de deslizar
@@ -167,7 +155,7 @@ export const TaskRow = memo(function TaskRow({
         onPress={(e) => handlers.press(task, e)}
         selected={selected}
         rounded={radius.button}
-        style={[styles.item, wide && styles.itemWide]}
+        style={[styles.item, styles.itemWide]}
         accessibilityRole="button"
         accessibilityLabel={spoken}
         accessibilityHint="Abre a tarefa"
@@ -218,7 +206,6 @@ export const TaskRow = memo(function TaskRow({
  */
 export function QuickAdd({ defaults = {}, placeholder }: { defaults?: Partial<Task>; placeholder?: string }) {
   const c = useColors();
-  const dense = useDense();
   const { addTask, folders } = useStore();
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
@@ -248,7 +235,7 @@ export function QuickAdd({ defaults = {}, placeholder }: { defaults?: Partial<Ta
 
   return (
     <View style={[styles.row, { borderBottomColor: focused ? c.accentText : c.rowLine }]} {...webData({ quickadd: '1' })}>
-      <View style={[styles.addRing, { width: dense ? 15 : 18, height: dense ? 15 : 18, borderRadius: dense ? 4 : 5, borderColor: focused ? c.accent : c.control }]}>
+      <View style={[styles.addRing, { width: 15, height: 15, borderRadius: 4, borderColor: focused ? c.accent : c.control }]}>
         <Icon name="add" size={13} color={focused ? 'accentText' : 'textTertiary'} />
       </View>
       <Field
@@ -296,28 +283,6 @@ function useCloseEditor() {
 }
 
 /**
- * O editor no telemóvel: uma folha que sobe do fundo. Nos ecrãs largos a
- * tarefa abre no sítio (`TaskCard`) e esta folha não aparece.
- */
-export function TaskEditor() {
-  const store = useStore();
-  const wide = useIsWide();
-  const { editing } = useFrame();
-  const trash = useTrash();
-  const close = useCloseEditor();
-  const task = store.tasks.find((t) => t.id === editing?.id);
-  const [last, setLast] = useState<Task | undefined>(task);
-  if (task && task !== last) setLast(task);
-  const shown = task ?? last;
-
-  return (
-    <Sheet float={Platform.OS === 'web'} open={!wide && !editing?.inline && !!task && !task.deleted_at} onClose={close}>
-      {shown && <EditorBody task={shown} onClose={close} onTrash={() => { trash('tasks', shown.id); close(); }} />}
-    </Sheet>
-  );
-}
-
-/**
  * A tarefa abre a descer 4 px e a crescer quase nada, em 180 ms. Feito à mão:
  * um `Keyframe` do Reanimated na web deixa o cartão em `position: absolute`, e
  * a lista mede a linha com 0 de altura.
@@ -336,8 +301,7 @@ function useCardOpen() {
 
 /**
  * Na web um campo de várias linhas nasce com duas e não muda de altura. Este
- * começa com uma e acompanha o texto, a crescer e a encolher; no telemóvel o
- * campo já o faz sozinho.
+ * começa com uma e acompanha o texto, a crescer e a encolher.
  */
 const oneRow = Platform.OS === 'web' ? ({ rows: 1 } as object) : {};
 function useGrow(value: string) {
@@ -445,19 +409,18 @@ function PriorityMenu({ value, onPick }: { value: Priority; onPick: (p: Priority
 
 /**
  * Um passo da tarefa aberta. O x para o tirar só aparece com o rato por cima
- * (ou com o foco); no telemóvel, onde não há rato, está sempre lá.
+ * (ou com o foco).
  */
 function StepRow({ item, inline, hoverOnly }: { item: ChecklistItem; inline?: boolean; hoverOnly?: boolean }) {
   const c = useColors();
   const store = useStore();
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
-  const wide = useIsWide();
   return (
     <View
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
-      style={[styles.step, !wide && { minHeight: 40 }, smoothBg, { backgroundColor: hover ? c.hoverSoft : 'transparent' }]}>
+      style={[styles.step, smoothBg, { backgroundColor: hover ? c.hoverSoft : 'transparent' }]}>
       <Checkbox size={13} checked={item.is_done} label={item.title} onPress={() => store.updateChecklistItem(item.id, { is_done: !item.is_done })} />
       <Field
         bare
@@ -487,7 +450,6 @@ const smoothBg = Platform.OS === 'web' ? ({ transitionProperty: 'background-colo
 /** Um botão só com ícone na barra do cartão do calendário; acende a azul quando a tarefa tem aquilo. */
 function BarIcon({ icon, label, active, onPress }: { icon: IconName; label: string; active?: boolean; onPress: (e: GestureResponderEvent) => void }) {
   const c = useColors();
-  const wide = useIsWide();
   return (
     <Pressable
       onPress={onPress}
@@ -498,11 +460,11 @@ function BarIcon({ icon, label, active, onPress }: { icon: IconName; label: stri
       {...(Platform.OS === 'web' ? ({ title: label } as object) : {})}
       style={(state) => {
         const { hovered, pressed } = state as { hovered?: boolean; pressed: boolean };
-        return [styles.barIcon, !wide && styles.barIconPhone, smoothBg, { backgroundColor: active ? c.chipOn : hovered || pressed ? c.chip : 'transparent' }];
+        return [styles.barIcon, smoothBg, { backgroundColor: active ? c.chipOn : hovered || pressed ? c.chip : 'transparent' }];
       }}>
       {(state) => {
         const hot = (state as { hovered?: boolean }).hovered || state.pressed;
-        return <Icon name={icon} size={wide ? 15 : 19} color={active ? 'chipOnText' : hot ? 'text' : 'textSecondary'} />;
+        return <Icon name={icon} size={15} color={active ? 'chipOnText' : hot ? 'text' : 'textSecondary'} />;
       }}
     </Pressable>
   );
@@ -510,12 +472,11 @@ function BarIcon({ icon, label, active, onPress }: { icon: IconName; label: stri
 
 /**
  * A tarefa aberta, igual em todo o lado: o título e o quando, e uma barra de
- * ícones no fundo. `inline` é o cartão na lista, `pop` o do calendário; sem
- * nenhum, a folha do telemóvel. As notas e os passos só
+ * ícones no fundo. `inline` é o cartão na lista, `pop` o do calendário.
+ * As notas e os passos só
  * aparecem quando se pedem (ou quando já os há), para não parecerem obrigatórios.
  */
 export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task; onClose: () => void; onTrash: () => void; inline?: boolean; pop?: boolean }) {
-  const isWideScreen = useIsWide();
   const c = useColors();
   const store = useStore();
   const { linger } = useFrame();
@@ -622,7 +583,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
             multiline
             {...oneRow}
             ref={titleRef}
-            style={[{ flex: 1 }, inline ? styles.cardTitle : styles.popTitle, !inline && !isWideScreen && styles.popTitlePhone, done]}
+            style={[{ flex: 1 }, inline ? styles.cardTitle : styles.popTitle, done]}
             autoFocus={!task.title || inline}
           />
         </View>
@@ -631,7 +592,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
           <View style={[styles.popBody, { paddingLeft: indent }]}>
             {meta ? (
               <Anchored width={300} trigger={(open) => (
-                <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Quando: ${meta}`} style={[styles.popWhen, !isWideScreen && { minHeight: 36 }]}>
+                <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Quando: ${meta}`} style={styles.popWhen}>
                   <Icon name={whenIcon} size={12} color="chipOnText" />
                   <Text variant="meta" color="chipOnText" numberOfLines={1}>{meta}</Text>
                 </Pressable>
@@ -657,7 +618,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
                 {steps.map((s) => (
                   <StepRow key={s.id} item={s} inline hoverOnly={inline || pop} />
                 ))}
-                <View style={[styles.stepAdd, !isWideScreen && { minHeight: 40 }]}>
+                <View style={styles.stepAdd}>
                   <View style={styles.stepIcon}>
                     <Icon name="add" size={13} color="textQuaternary" />
                   </View>
@@ -683,7 +644,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
         )}
       </View>
 
-      <View style={[styles.popBar, !isWideScreen && styles.popBarPhone, { backgroundColor: c.bar, borderTopColor: c.border }]}>
+      <View style={[styles.popBar, { backgroundColor: c.bar, borderTopColor: c.border }]}>
         <Anchored width={300} trigger={(open) => <BarIcon icon={whenIcon} label={whenLabel ? `Quando: ${whenLabel}` : 'Quando'} active={!!whenLabel} onPress={open} />}>
           {(close) => <WhenPicker value={task} onChange={update} onClose={close} />}
         </Anchored>
@@ -749,7 +710,6 @@ const styles = StyleSheet.create({
   // Uma tarefa: o fio por baixo no `frame`, o fundo arredondado no `item`, que
   // sai um pouco para os lados para o visto ficar onde estava.
   frame: { paddingVertical: 2, borderBottomWidth: StyleSheet.hairlineWidth },
-  checkPad: { padding: 12, margin: -12 },
   item: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight, paddingVertical: 4, paddingHorizontal: space[1] + 4, marginHorizontal: -4 },
   itemWide: { minHeight: 32, gap: 10 },
   tag: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.xs, flexShrink: 0 },
@@ -766,16 +726,13 @@ const styles = StyleSheet.create({
   card: { marginVertical: 14, marginHorizontal: -4, borderRadius: radius.md, borderWidth: 1, overflow: 'hidden' },
   editorHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
   cardTitle: { ...font('400'), fontSize: 14.5, lineHeight: 19.5, letterSpacing: -0.1, paddingVertical: 2 },
-  // A tarefa aberta (na lista, no calendário, na folha do telemóvel): o título e o que já há; por baixo, a barra.
+  // A tarefa aberta (na lista, no calendário): o título e o que já há; por baixo, a barra.
   popMain: { paddingTop: 16, paddingHorizontal: 18, paddingBottom: 16, gap: 8 },
-  popTitlePhone: { fontSize: 18, lineHeight: 24 },
   popTitle: { ...font('500'), fontSize: 15.5, lineHeight: 21, letterSpacing: -0.2, paddingVertical: 1 },
   popBody: { gap: 10 },
   popWhen: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 20 },
-  popBarPhone: { paddingHorizontal: 6, paddingVertical: 6, gap: 0 },
   popBar: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
   barIcon: { width: 30, height: 30, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  barIconPhone: { width: 40, height: 40 },
   barRule: { width: 1, height: 16, marginHorizontal: 5 },
   notes: { minHeight: 22 },
   notesWide: { fontSize: 12.5, lineHeight: 18.75 },

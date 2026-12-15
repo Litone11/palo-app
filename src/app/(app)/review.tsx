@@ -8,7 +8,6 @@ import { TaskSection, useSticky } from '@/components/TaskList';
 import { Checkbox } from '@/components/tasks';
 import { relativeAge } from '@/lib/dates';
 import { folderIcon, folderNotes, folderTasks, lastActivity } from '@/lib/folders';
-import { haptic } from '@/lib/haptics';
 import { byListOrder, isInbox } from '@/lib/lists';
 import { isActiveProject } from '@/lib/projects';
 import { byOrder, live, useStore } from '@/lib/store';
@@ -127,7 +126,6 @@ export default function Review() {
     setLast(at);
     setChecked(new Set());
     setOpen(null);
-    haptic('drop');
     toast('Revisão feita. Até para a semana.');
   };
 

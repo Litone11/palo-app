@@ -3,21 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <!-- viewport-fit=cover deixa a app ir até aos cantos; as margens seguras vêm do env(). maximum-scale=1 evita o zoom ao tocar num campo no iPhone. -->
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>%WEB_TITLE%</title>
     <meta name="description" content="Tarefas e notas, arrumadas por projetos e áreas." />
 
-    <!-- Instalar no ecrã principal (PWA) -->
+    <!-- Instalar como app no Chrome ou no Edge do computador. -->
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="PALO" />
-    <!-- A app desenha por baixo da barra de estado; a faixa dela é pintada pela própria app (StatusShade), com a cor de cada ecrã. -->
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="format-detection" content="telephone=no" />
-    <!-- A barra de estado com a cor do fundo da app, clara ou escura. -->
+    <!-- A barra da janela com a cor do fundo da app, clara ou escura. -->
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#18191B" />
 
@@ -34,17 +26,10 @@
           background-color: #18191B;
         }
       }
-      /* Na PWA do iPhone a página desenha-se por baixo das horas, mas o iOS dá-lhe
-         a altura do ecrã sem essa faixa, e sobrava uma tira vazia em baixo. */
-      html {
-        height: calc(100% + env(safe-area-inset-top));
-      }
       body {
         overflow: hidden;
-        /* Sem o "puxar" da página inteira nem o realce cinzento ao tocar. */
+        /* Sem o "puxar" da página inteira. */
         overscroll-behavior: none;
-        -webkit-tap-highlight-color: transparent;
-        -webkit-text-size-adjust: 100%;
       }
       #root {
         display: flex;

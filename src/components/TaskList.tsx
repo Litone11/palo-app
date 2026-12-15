@@ -1,10 +1,9 @@
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
-import { GestureDetector, useCompetingGestures, useLongPressGesture, usePanGesture } from 'react-native-gesture-handler';
+import { Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { areaOf } from '@/lib/folders';
-import { haptic } from '@/lib/haptics';
 import { useStore } from '@/lib/store';
 import { useTaskActions } from '@/lib/taskActions';
 import { useTaskNotes } from '@/lib/taskNotes';
@@ -13,7 +12,7 @@ import type { Note, Task } from '@/lib/types';
 import { spring, timing } from '@/theme/motion';
 import { elevation, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Icon, SectionHeader, Text, useIsWide } from '@/ui';
+import { SectionHeader, Text } from '@/ui';
 
 import { useFrame, type DropSlot, type DropTarget } from './editing';
 import { TaskRow, type RowContext, type RowHandlers } from './tasks';
@@ -155,7 +154,6 @@ export function TaskSection({
   first,
   zone,
   head,
-  add,
   children,
 }: {
   title?: string;
@@ -166,21 +164,18 @@ export function TaskSection({
   zone?: { id: string; patch: Partial<Task>; empty?: string };
   /** Um cabeçalho próprio (o título editável de uma secção do projeto); também conta para largar. */
   head?: ReactNode;
-  /** No telemóvel, uma linha "Adicionar tarefa" no fim, que cria a tarefa aqui com isto. */
-  add?: Partial<Task>;
   children?: ReactNode;
 }) {
   const frame = useFrame();
-  const wide = useIsWide();
   const store = useStore();
   const actions = useTaskActions();
   const section = useId();
   const [drag, setDrag] = useState<Drag | null>(null);
   const layouts = useRef(new Map<string, { y: number; h: number }>());
-  // Largar um arrasto ou acabar um toque longo também larga um clique; esse não abre nada.
+  // Largar um arrasto também larga um clique; esse não abre nada.
   const swallowPress = useRef(false);
   const ids = tasks.map((t) => t.id);
-  const canReorder = wide && context !== 'logbook' && context !== 'upcoming';
+  const canReorder = context !== 'logbook' && context !== 'upcoming';
   const zoneKey: DropTarget | null = zone ? `zone:${zone.id}` : null;
   const zonePatch = zone ? JSON.stringify(zone.patch) : null;
   useEffect(() => {
@@ -239,13 +234,7 @@ export function TaskSection({
         return;
       }
     }
-    if (frame.selecting) {
-      const next = sel.includes(task.id) ? sel.filter((x) => x !== task.id) : [...sel, task.id];
-      frame.select(next, { selecting: next.length > 0 });
-      return;
-    }
     frame.select([task.id]);
-    // No telemóvel também abre no sítio, dentro da lista: nada de folha a subir.
     frame.open(task.id, { inline: true });
   };
 
@@ -317,7 +306,6 @@ export function TaskSection({
     }
     zoneRows = null;
     frame.setDropSlot(null);
-    haptic('drop');
     setDrag(null);
   };
 
@@ -384,18 +372,6 @@ export function TaskSection({
       frame.setDropHover(hover);
     },
     dragEnd: (id) => drop(id),
-    longPress: (id) => {
-      swallowPress.current = true;
-      haptic('select');
-      frame.select([...new Set([...frame.selection, id])], { selecting: true });
-    },
-    swipe: (id, dir) => {
-      if (dir === 'left') actions.trash([id]);
-      else {
-        frame.select([id]);
-        frame.openMenu({ ids: [id], at: null, mode: 'when' });
-      }
-    },
   };
   const latest = useRef(current);
   useLayoutEffect(() => {
@@ -409,8 +385,6 @@ export function TaskSection({
     dragStart: (id) => latest.current.dragStart(id),
     dragMove: (id, dy, x, y) => latest.current.dragMove(id, dy, x, y),
     dragEnd: (id) => latest.current.dragEnd(id),
-    longPress: (id) => latest.current.longPress(id),
-    swipe: (id, dir) => latest.current.swipe(id, dir),
   }));
 
   // O que cada linha mostra e não está na tarefa: o nome da pasta e os passos.
@@ -423,8 +397,6 @@ export function TaskSection({
     return areaColors.get(folderId);
   };
   const noteOf = useTaskNotes();
-  const c = useColors();
-  const inCard = !wide && Platform.OS === 'web' && (display.length > 0 || !!add);
   const steps = new Map<string, { done: number; total: number }>();
   for (const item of store.checklist_items) {
     const n = steps.get(item.task_id) ?? { done: 0, total: 0 };
@@ -440,19 +412,15 @@ export function TaskSection({
       {zone?.empty && display.length === 0 && !incomingSlot ? (
         <Text variant="meta" color="textQuaternary" style={styles.zoneEmpty}>{zone.empty}</Text>
       ) : null}
-      {/* No telemóvel, as linhas vivem num cartão de cantos redondos (o fio da última fica cortado). */}
-      <View style={inCard ? [styles.card, { backgroundColor: c.card }] : undefined}>
-      <View style={inCard ? styles.cardInner : undefined}>
       {display.map((t, i) => (
         <TaskItem
           key={t.id}
           task={t}
           context={context}
           section={section}
-          wide={wide}
           canDrag={canReorder}
           selected={frame.selection.includes(t.id)}
-          editing={frame.editing?.id === t.id && (wide || !!frame.editing.inline)}
+          editing={frame.editing?.id === t.id}
           active={drag?.id === t.id}
           away={drag?.id === t.id && !!frame.dropSlot}
           offset={shift(i, drag?.h ?? 0, t.id)}
@@ -468,33 +436,8 @@ export function TaskSection({
         />
       ))}
       <Gap h={incomingSlot?.h ?? 0} />
-      {add && !wide && Platform.OS === 'web' && <AddRow fields={add} />}
-      </View>
-      </View>
       <View>{children}</View>
     </View>
-  );
-}
-
-/**
- * No telemóvel, adicionar acontece na própria lista: a linha cria a tarefa no
- * fim, já aberta no sítio e a escrever; se ficar sem título, desaparece.
- */
-function AddRow({ fields }: { fields: Partial<Task> }) {
-  const { addTask } = useStore();
-  const frame = useFrame();
-  const c = useColors();
-  return (
-    <Pressable
-      onPress={() => frame.open(addTask({ ...frame.defaults, ...fields }).id, { discardIfEmpty: true, inline: true })}
-      accessibilityRole="button"
-      accessibilityLabel="Adicionar tarefa"
-      style={({ pressed }) => [styles.addRow, { borderBottomColor: c.rowLine, opacity: pressed ? 0.5 : 1 }]}>
-      <View style={styles.addIcon}>
-        <Icon name="add" size={18} color="textTertiary" />
-      </View>
-      <Text variant="row" color="textTertiary">Adicionar tarefa</Text>
-    </Pressable>
   );
 }
 
@@ -520,22 +463,17 @@ function withGone(tasks: Task[], gone: Map<string, { task: Task; at: number }>):
   return out;
 }
 
-const SWIPE = 72;
-
 type SectionHandlers = RowHandlers & {
   layout: (id: string, e: LayoutChangeEvent) => void;
   dragStart: (id: string) => void;
   dragMove: (id: string, dy: number, x: number, y: number) => void;
   dragEnd: (id: string) => void;
-  longPress: (id: string) => void;
-  swipe: (id: string, dir: 'left' | 'right') => void;
 };
 
 type ItemProps = {
   task: Task;
   context: RowContext;
   section: string;
-  wide: boolean;
   canDrag: boolean;
   selected: boolean;
   editing: boolean;
@@ -558,10 +496,10 @@ type ItemProps = {
 
 /** Uma linha da lista com os seus gestos. Só se redesenha quando muda alguma destas props. */
 const TaskItem = memo(function TaskItem(props: ItemProps) {
-  const { task, context, wide, selected, editing, folderName, areaColor, stepsDone, stepsTotal, note, handlers } = props;
+  const { task, context, selected, editing, folderName, areaColor, stepsDone, stepsTotal, note, handlers } = props;
   return (
     <GestureRow {...props}>
-      <TaskRow task={task} context={context} wide={wide} selected={selected} editing={editing} folderName={folderName} areaColor={areaColor} stepsDone={stepsDone} stepsTotal={stepsTotal} note={note} handlers={handlers} />
+      <TaskRow task={task} context={context} selected={selected} editing={editing} folderName={folderName} areaColor={areaColor} stepsDone={stepsDone} stepsTotal={stepsTotal} note={note} handlers={handlers} />
     </GestureRow>
   );
 });
@@ -570,16 +508,13 @@ const TaskItem = memo(function TaskItem(props: ItemProps) {
 const offscreen = (Platform.OS === 'web' ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 44px' } : {}) as object;
 
 /**
- * Os gestos de uma linha. No computador, arrastar com o rato reordena (e pode
- * largar-se na sidebar). No telemóvel, deslizar para a direita escolhe
- * "Quando", para a esquerda apaga, e um toque longo começa uma seleção.
+ * Os gestos de uma linha: arrastar com o rato reordena (e pode largar-se na
+ * sidebar).
  */
-function GestureRow({ task, section, wide, canDrag, editing, active, away, offset, animate, appear, collapse, handlers, children }: ItemProps & { children: ReactNode }) {
+function GestureRow({ task, section, canDrag, editing, active, away, offset, animate, appear, collapse, handlers, children }: ItemProps & { children: ReactNode }) {
   const id = task.id;
   const c = useColors();
   const ty = useSharedValue(0);
-  const tx = useSharedValue(0);
-  const [swipeDir, setSwipeDir] = useState<'left' | 'right' | null>(null);
   // A altura da linha fica presa à última medida: quando o conteúdo muda
   // (abrir a tarefa no sítio, fechá-la), a caixa não salta — anima até à
   // altura nova. -1 é "ainda não medida", e aí manda o conteúdo.
@@ -653,7 +588,7 @@ function GestureRow({ task, section, wide, canDrag, editing, active, away, offse
     ty.set(f.dy - (placed - f.top));
   };
   const dragPan = usePanGesture({
-    enabled: wide && canDrag,
+    enabled: canDrag,
     minDistance: 6,
     runOnJS: true,
     onBegin: (e) => {
@@ -688,29 +623,6 @@ function GestureRow({ task, section, wide, canDrag, editing, active, away, offse
     },
   });
 
-  const swipePan = usePanGesture({
-    enabled: !wide,
-    activeOffsetX: [-14, 14],
-    failOffsetY: [-10, 10],
-    runOnJS: true,
-    onUpdate: (e) => {
-      tx.set(e.translationX);
-      const dir = e.translationX > 0 ? 'right' : 'left';
-      if (dir !== swipeDir) setSwipeDir(dir);
-    },
-    onDeactivate: (e) => {
-      const fired = Math.abs(e.translationX) > SWIPE;
-      tx.set(withSpring(0, spring.snappy));
-      setTimeout(() => setSwipeDir(null), 250);
-      if (fired) {
-        haptic(e.translationX < 0 ? 'destructive' : 'tap');
-        handlers.swipe(id, e.translationX < 0 ? 'left' : 'right');
-      }
-    },
-  });
-
-  const longPress = useLongPressGesture({ enabled: !wide, minDuration: 450, runOnJS: true, onActivate: () => handlers.longPress(id) });
-  const gesture = useCompetingGestures(wide ? dragPan : swipePan, longPress);
 
   // O deslocamento das outras linhas durante um arrasto. Muda no mesmo commit
   // em que a ordem nova chega ao ecrã (useLayoutEffect, antes de pintar): se
@@ -748,7 +660,6 @@ function GestureRow({ task, section, wide, canDrag, editing, active, away, offse
     transform: [{ translateY: active ? ty.get() : shiftY.get() + ty.get() }],
     zIndex: active || ty.get() !== 0 ? 10 : 0,
   }), [active]);
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: tx.get() }] }));
 
   return (
     <Animated.View
@@ -756,17 +667,10 @@ function GestureRow({ task, section, wide, canDrag, editing, active, away, offse
       style={[style, box, !editing && !active && offscreen]}
       pointerEvents={collapse ? 'none' : 'auto'}
       {...webData(collapse ? { leaving: id } : { taskId: id, section })}>
-      {!wide && swipeDir && (
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, styles.swipeBack, { backgroundColor: swipeDir === 'left' ? c.dangerSoft : c.accentSoft, justifyContent: swipeDir === 'left' ? 'flex-end' : 'flex-start' }]}>
-          <Icon name={swipeDir === 'left' ? 'trash-outline' : 'calendar-outline'} size={18} color={swipeDir === 'left' ? 'danger' : 'accentText'} />
-          <Text variant="meta" color={swipeDir === 'left' ? 'danger' : 'accentText'}>{swipeDir === 'left' ? 'Apagar' : 'Quando'}</Text>
-        </View>
-      )}
-      <GestureDetector gesture={gesture}>
+      <GestureDetector gesture={dragPan}>
         <Animated.View
           onLayout={(e) => resize(Math.round(e.nativeEvent.layout.height))}
-          // No telemóvel a linha vive num cartão: o fundo é o dele, sem cantos próprios.
-          style={[slide, !wide && Platform.OS === 'web' ? { backgroundColor: c.card } : { backgroundColor: c.bg, borderRadius: radius.md }, active && { ...elevation(2, c), backgroundColor: c.raised }]}>
+          style={[{ backgroundColor: c.bg, borderRadius: radius.md }, active && { ...elevation(2, c), backgroundColor: c.raised }]}>
           {children}
         </Animated.View>
       </GestureDetector>
@@ -811,9 +715,4 @@ export function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][
 
 const styles = StyleSheet.create({
   zoneEmpty: { paddingVertical: 9, paddingHorizontal: 4 },
-  card: { borderRadius: radius.lg, overflow: 'hidden', paddingHorizontal: 8 },
-  cardInner: { marginBottom: -1 },
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
-  addIcon: { width: 20, alignItems: 'center' },
-  swipeBack: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, borderRadius: radius.md },
 });

@@ -3,10 +3,8 @@ import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, type Gestu
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { spring, timing } from '@/theme/motion';
-import { elevation, layout, radius, space } from '@/theme/tokens';
+import { elevation, radius, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-
-import { Sheet } from './Sheet';
 
 type Rect = { x: number; y: number; width: number; height: number };
 
@@ -74,7 +72,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 
 /**
  * Um painel pequeno que nasce do botão que o abriu: escolher "Quando", uma
- * pasta, uma cor. No telemóvel não há onde o pendurar, e vira uma folha.
+ * pasta, uma cor.
  * Com `beside`, abre ao lado (à direita, ou à esquerda se não couber), como
  * os eventos num calendário: assim não tapa o que está por cima e por baixo.
  */
@@ -96,14 +94,8 @@ export function Popover({
 }) {
   const c = useColors();
   const window = useWindowDimensions();
-  // Na web (também a PWA no telemóvel) o popover abre junto ao botão, como no
-  // Mac: nada de folhas a subir do fundo. Só a app nativa usa a folha.
-  const wide = window.width >= layout.wideBreakpoint || Platform.OS === 'web';
-  const narrow = window.width < layout.wideBreakpoint;
-  // Num ecrã estreito, nunca mais largo do que o ecrã, e sempre por baixo/cima do botão.
-  // Os grandes (datas, a tarefa) ocupam a largura do ecrã; os menus ficam do tamanho deles.
-  width = narrow && width >= 260 ? window.width - space[2] * 2 : Math.min(width, window.width - space[2] * 2);
-  if (narrow) beside = false;
+  // Nunca mais largo do que a janela.
+  width = Math.min(width, window.width - space[2] * 2);
   const [shown, setShown] = useState<Rect | null>(anchor);
   const [height, setHeight] = useState(0);
   const progress = useSharedValue(0);
@@ -159,7 +151,6 @@ export function Popover({
   // por baixo do botão, sem saltar no primeiro frame.
   const measured = height > 0;
   useEffect(() => {
-    if (!wide) return;
     if (anchor) {
       instant.current = false;
       if (measured) progress.set(withSpring(1, spring.snappy));
@@ -178,7 +169,7 @@ export function Popover({
       setHeight(0);
     }, EXIT_MS);
     return () => clearTimeout(t);
-  }, [anchor, wide, measured, progress]);
+  }, [anchor, measured, progress]);
 
   // Por baixo do botão, alinhado à esquerda; se não couber, por cima e encostado.
   const margin = space[2];
@@ -193,7 +184,6 @@ export function Popover({
     return { opacity: p, transform: [{ translateX: (1 - p) * fromX }, { translateY: (1 - p) * fromY }, { scale: 0.97 + 0.03 * p }] };
   }, [fromX, fromY]);
 
-  if (!wide) return <Sheet open={anchor !== null} onClose={onClose}>{children}</Sheet>;
   if (!shown) return null;
 
   const left = beside

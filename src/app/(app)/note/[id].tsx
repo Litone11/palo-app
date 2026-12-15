@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent, type TextStyle } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NoteBody, type NoteBodyHandle } from '@/components/NoteBody';
 import { NoteMenu } from '@/components/NoteMenu';
@@ -14,7 +13,7 @@ import { byOrder, live, useStore } from '@/lib/store';
 import { ParaCategory, type Note } from '@/lib/types';
 import { layout, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Anchored, Empty, Field, Icon, IconButton, Menu, MenuItem, Page, Text, useIsWide } from '@/ui';
+import { Anchored, Empty, Field, Icon, IconButton, Menu, MenuItem, Page, Text } from '@/ui';
 
 type Hover = { pressed: boolean; hovered?: boolean };
 
@@ -43,8 +42,6 @@ export default function NoteScreen() {
 
 function NoteEditor({ note }: { note: Note }) {
   const c = useColors();
-  const wide = useIsWide();
-  const insets = useSafeAreaInsets();
   const store = useStore();
 
   const body = useRef<NoteBodyHandle>(null);
@@ -63,7 +60,7 @@ function NoteEditor({ note }: { note: Note }) {
   }, [note.id, strayKey]);
   const folders = live(store.folders).filter((f) => f.category !== ParaCategory.Archive).sort(byOrder);
   const folder = folders.find((f) => f.id === note.folder_id);
-  const inset = wide ? layout.pageInsetWide : layout.pageInsetPhone;
+  const inset = layout.pageInsetWide;
   const dot = areaOf(folder?.id, store.folders)?.color_hex || c.textQuaternary;
   const allTasks = store.tasks.filter((t) => inBody.has(t.id) && !t.deleted_at);
   const open = allTasks.filter((t) => !t.is_completed).length;
@@ -72,17 +69,12 @@ function NoteEditor({ note }: { note: Note }) {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 160 }} keyboardShouldPersistTaps="handled">
       {/* A barra de cima: de onde se veio, quando se mexeu e as opções. */}
-      <View style={[styles.bar, { paddingTop: wide ? 0 : insets.top, paddingHorizontal: wide ? space[6] : inset - space[2] }, wide && { borderBottomColor: c.separator, borderBottomWidth: StyleSheet.hairlineWidth }]}>
-        <Pressable onPress={back} accessibilityRole="link" accessibilityLabel="Voltar às notas" style={(state) => [styles.crumb, !wide && styles.crumbPhone, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
-          {!wide && <Icon name="chevron-back" size={20} color="accentText" />}
-          <Text variant="crumb" color={wide ? 'textTertiary' : 'accentText'}>Notas</Text>
+      <View style={[styles.bar, { paddingHorizontal: space[6], borderBottomColor: c.separator, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+        <Pressable onPress={back} accessibilityRole="link" accessibilityLabel="Voltar às notas" style={(state) => [styles.crumb, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
+          <Text variant="crumb" color="textTertiary">Notas</Text>
         </Pressable>
-        {wide && (
-          <>
-            <Icon name="chevron-forward" size={12} color="textQuaternary" />
-            <Text variant="crumb" numberOfLines={1} style={{ flexShrink: 1, paddingHorizontal: space[1] }}>{note.title.trim() || 'Sem título'}</Text>
-          </>
-        )}
+        <Icon name="chevron-forward" size={12} color="textQuaternary" />
+        <Text variant="crumb" numberOfLines={1} style={{ flexShrink: 1, paddingHorizontal: space[1] }}>{note.title.trim() || 'Sem título'}</Text>
         <View style={{ flex: 1 }} />
         <Text variant="meta" color="textTertiary">Editada {relativeAge(note.updated_at)}</Text>
         <Anchored width={240} trigger={(open) => <IconButton icon="ellipsis-horizontal" label="Mais" size={16} color="textTertiary" onPress={open} />}>
@@ -90,7 +82,7 @@ function NoteEditor({ note }: { note: Note }) {
         </Anchored>
       </View>
 
-      <View style={[styles.column, { paddingHorizontal: inset, paddingTop: wide ? space[10] : space[5] }]}>
+      <View style={[styles.column, { paddingHorizontal: inset, paddingTop: space[10] }]}>
         <Field
           bare
           variant="largeTitle"
@@ -161,7 +153,6 @@ function Chip({ onPress, label, children }: { onPress: (e: GestureResponderEvent
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: space[1], minHeight: 48 },
-  crumbPhone: { height: 44, minWidth: 44 },
   crumb: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 28, paddingHorizontal: space[2], borderRadius: 6 },
   column: { width: '100%', maxWidth: layout.readingWidth + layout.pageInsetWide * 2, alignSelf: 'center' },
   title: { fontSize: 34, lineHeight: 42, fontWeight: '700', letterSpacing: -0.7 },

@@ -20,7 +20,7 @@ import { useTrash } from '@/lib/useTrash';
 import { spring } from '@/theme/motion';
 import { elevation, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Anchored, Button, Empty, Field, Icon, IconButton, Menu, MenuItem, Page, ProgressPie, Separator, Text, Touchable, useIsWide, type IconName } from '@/ui';
+import { Anchored, Button, Empty, Field, Icon, IconButton, Menu, MenuItem, Page, ProgressPie, Separator, Text, Touchable, type IconName } from '@/ui';
 import { NoteContextMenu } from '@/components/NoteMenu';
 
 const singular: Record<ParaCategory, string> = {
@@ -66,7 +66,6 @@ export default function FolderScreen() {
 
 function FolderPage({ folder }: { folder: Folder }) {
   const c = useColors();
-  const wide = useIsWide();
   const store = useStore();
   useCapture({ folder_id: folder.id });
   const trash = useTrash();
@@ -176,7 +175,7 @@ function FolderPage({ folder }: { folder: Folder }) {
               </>
             )}
           </Anchored>
-          {wide && !archived && <NewTaskButton />}
+          {!archived && <NewTaskButton />}
         </>
       }>
       <View style={{ gap: isArea ? 30 : 26 }}>
@@ -200,7 +199,7 @@ function FolderPage({ folder }: { folder: Folder }) {
             }>
             {children.length > 0 ? (
               <View style={{ gap: 12 }}>
-                {pairs(children, wide ? 2 : 1).map((row) => (
+                {pairs(children, 2).map((row) => (
                   <View key={row.map((r) => r?.id).join()} style={{ flexDirection: 'row', gap: 12 }}>
                     {row.map((ch, i) => (ch ? <ProjectCard key={ch.id} project={ch} /> : <View key={i} style={styles.cardHost} />))}
                   </View>
@@ -225,8 +224,7 @@ function FolderPage({ folder }: { folder: Folder }) {
             <TaskSection
               tasks={loose}
               context="folder"
-              zone={{ id: `${folder.id}:loose`, patch: { folder_id: folder.id, heading_id: null }, empty: headings.length && wide ? 'Sem tarefas fora das secções' : undefined }}
-              add={{ folder_id: folder.id, heading_id: null }}
+              zone={{ id: `${folder.id}:loose`, patch: { folder_id: folder.id, heading_id: null }, empty: headings.length ? 'Sem tarefas fora das secções' : undefined }}
             />
           </View>
           <Headings headings={headings} open={open} />
@@ -246,7 +244,7 @@ function FolderPage({ folder }: { folder: Folder }) {
           title="Notas"
           count={isArea ? notes.length : undefined}
           action={<SectionAction icon="add" label="Nova nota" onPress={() => router.navigate(`/note/${store.addNote({ folder_id: folder.id }).id}`)} />}>
-          <NotesList notes={notes} withFolder={isArea && wide} />
+          <NotesList notes={notes} withFolder={isArea} />
         </Section>
       </View>
     </Page>
@@ -298,12 +296,10 @@ function LookButton({ label, onPress, children }: { label: string; onPress: (e: 
 
 /** Uma secção da página: o nome, às vezes quantos tem, e uma ação à direita. */
 function Section({ title, count, action, children }: { title: string; count?: number; action?: ReactNode; children: ReactNode }) {
-  const wide = useIsWide();
   return (
     <View>
       <View style={styles.sectionHead}>
-        {/* No telemóvel, um rótulo pequeno e discreto, como as outras secções. */}
-        <Text variant="headline" color={wide ? 'text' : 'textSecondary'} style={wide ? undefined : { fontSize: 13, lineHeight: 18, fontWeight: '500', letterSpacing: 0.2 }} accessibilityRole="header">{title}</Text>
+        <Text variant="headline" accessibilityRole="header">{title}</Text>
         {count !== undefined && <Text variant="small" color="textQuaternary" style={[tabular, { fontWeight: '500' }]}>{count}</Text>}
         <View style={{ flex: 1 }} />
         {action}
@@ -412,15 +408,8 @@ const HEADING_GAP = 26;
  */
 function Headings({ headings, open }: { headings: Heading[]; open: Task[] }) {
   const store = useStore();
-  const wide = useIsWide();
   const commit = (ids: string[]) => ids.forEach((id, i) => store.updateHeading(id, { sort_order: i }));
-  const slot = useReorder('heading', headings.map((h) => h.id), commit, wide);
-  // No telemóvel não há pega para arrastar: o menu da secção sobe-a e desce-a.
-  const move = (i: number, dir: -1 | 1) => {
-    const ids = headings.map((h) => h.id);
-    [ids[i], ids[i + dir]] = [ids[i + dir], ids[i]];
-    commit(ids);
-  };
+  const slot = useReorder('heading', headings.map((h) => h.id), commit, true);
   return (
     <>
       {headings.map((h, i) => (
@@ -429,7 +418,6 @@ function Headings({ headings, open }: { headings: Heading[]; open: Task[] }) {
           heading={h}
           tasks={open.filter((t) => t.heading_id === h.id)}
           slot={slot(i)}
-          move={wide ? undefined : { up: i > 0, down: i < headings.length - 1, by: (dir) => move(i, dir) }}
         />
       ))}
     </>
@@ -440,7 +428,7 @@ function Headings({ headings, open }: { headings: Heading[]; open: Task[] }) {
  * Uma secção dentro do projeto: o título edita-se no sítio, o + cria uma
  * tarefa nela, e o menu só tem "Apagar" — as tarefas ficam no projeto, sem secção.
  */
-function HeadingBlock({ heading, tasks, slot, move }: { heading: Heading; tasks: Task[]; slot: ReorderSlot; move?: HeadingMove }) {
+function HeadingBlock({ heading, tasks, slot }: { heading: Heading; tasks: Task[]; slot: ReorderSlot }) {
   const c = useColors();
   const store = useStore();
   const { open } = useFrame();
@@ -451,7 +439,7 @@ function HeadingBlock({ heading, tasks, slot, move }: { heading: Heading; tasks:
     const task = store.addTask({ folder_id: heading.folder_id, heading_id: heading.id });
     open(task.id, { discardIfEmpty: true, inline: true });
   };
-  const menu = (close: () => void) => <HeadingMenu heading={heading} close={close} addTask={addTask} move={move} />;
+  const menu = (close: () => void) => <HeadingMenu heading={heading} close={close} addTask={addTask} />;
   // A cor da secção pinta o título e o fio por baixo dele; sem cor, os neutros de sempre.
   const tone = heading.color_hex;
 
@@ -498,9 +486,7 @@ function HeadingBlock({ heading, tasks, slot, move }: { heading: Heading; tasks:
 }
 
 /** O menu de uma secção: nova tarefa, a cor (numa segunda página) e apagar. */
-type HeadingMove = { up: boolean; down: boolean; by: (dir: -1 | 1) => void };
-
-function HeadingMenu({ heading, close, addTask, move }: { heading: Heading; close: () => void; addTask: () => void; move?: HeadingMove }) {
+function HeadingMenu({ heading, close, addTask }: { heading: Heading; close: () => void; addTask: () => void }) {
   const store = useStore();
   const [page, setPage] = useState<'menu' | 'color'>('menu');
   if (page === 'color') {
@@ -516,8 +502,6 @@ function HeadingMenu({ heading, close, addTask, move }: { heading: Heading; clos
       <Menu>
         <MenuItem icon="add" label="Nova tarefa" onPress={() => { close(); addTask(); }} />
         <MenuItem icon="color-palette-outline" label="Cor…" onPress={() => setPage('color')} />
-        {move?.up && <MenuItem icon="arrow-up" label="Subir a secção" onPress={() => { close(); move.by(-1); }} />}
-        {move?.down && <MenuItem icon="arrow-down" label="Descer a secção" onPress={() => { close(); move.by(1); }} />}
       </Menu>
       <Separator />
       <Menu>

@@ -12,7 +12,7 @@ import { useTaskActions } from '@/lib/taskActions';
 import { ParaCategory, type Folder, type Note, type Task } from '@/lib/types';
 import { radius, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Field, Icon, Sheet, Text, Touchable, useIsWide, type IconName } from '@/ui';
+import { Field, Icon, Sheet, Text, Touchable, type IconName } from '@/ui';
 
 import { FolderGlyph } from './FolderLook';
 import { useFrame } from './editing';
@@ -205,7 +205,6 @@ export function SearchPalette() {
   const store = useStore();
   const actions = useTaskActions();
   const recent = useRecent();
-  const wide = useIsWide();
   const c = useColors();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -302,12 +301,12 @@ export function SearchPalette() {
     setActive(0);
   };
 
-  const showPreview = wide && words.length > 0 && hits.length > 0;
+  const showPreview = words.length > 0 && hits.length > 0;
   let index = -1;
 
   return (
-    <Sheet float={Platform.OS === 'web'} open={open} onClose={close} width={showPreview || words.length ? 780 : 600}>
-      <View style={[styles.head, { paddingTop: wide ? space[3] : space[2] }]}>
+    <Sheet open={open} onClose={close} width={showPreview || words.length ? 780 : 600}>
+      <View style={[styles.head, { paddingTop: space[3] }]}>
         <Icon name="search" size={18} color="textTertiary" />
         <Field
           bare
@@ -375,8 +374,8 @@ export function SearchPalette() {
       )}
       <View style={[styles.rule, { backgroundColor: c.separator }]} />
 
-      <View style={[styles.body, wide && { height: 420 }]}>
-        <ScrollView style={[{ flex: 1 }, !wide && { maxHeight: 460 }]} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space[2] }}>
+      <View style={[styles.body, { height: 420 }]}>
+        <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space[2] }}>
           {sections.map((s, si) => (
             <View key={si}>
               {s.title ? <Text variant="label" color="textTertiary" style={styles.groupTitle}>{s.title}</Text> : null}
@@ -395,16 +394,14 @@ export function SearchPalette() {
         )}
       </View>
 
-      {wide && (
-        <View style={[styles.foot, { borderTopColor: c.separator }]}>
-          <Text variant="small" color="textTertiary">↑↓ mover</Text>
-          <Text variant="small" color="textTertiary">↵ abrir</Text>
-          {chosenHit?.kind === 'task' && <Text variant="small" color="textTertiary">⌘↵ {chosenHit.task.is_completed ? 'reabrir' : 'concluir'}</Text>}
-          {words.length > 0 && <Text variant="small" color="textTertiary">Tab filtra</Text>}
-          <View style={{ flex: 1 }} />
-          <Text variant="small" color="textTertiary">esc fechar</Text>
-        </View>
-      )}
+      <View style={[styles.foot, { borderTopColor: c.separator }]}>
+        <Text variant="small" color="textTertiary">↑↓ mover</Text>
+        <Text variant="small" color="textTertiary">↵ abrir</Text>
+        {chosenHit?.kind === 'task' && <Text variant="small" color="textTertiary">⌘↵ {chosenHit.task.is_completed ? 'reabrir' : 'concluir'}</Text>}
+        {words.length > 0 && <Text variant="small" color="textTertiary">Tab filtra</Text>}
+        <View style={{ flex: 1 }} />
+        <Text variant="small" color="textTertiary">esc fechar</Text>
+      </View>
     </Sheet>
   );
 }
@@ -445,7 +442,6 @@ function folderKind(data: Data, f: Folder) {
 function RowView({ row, words, selected, compact, onHover, onPress }: { row: Row; words: string[]; selected: boolean; compact: boolean; onHover: () => void; onPress: () => void }) {
   const store = useStore();
   const c = useColors();
-  const wide = useIsWide();
   const hover = Platform.OS === 'web' ? { onHoverIn: onHover } : null;
 
   if (row.type === 'more') {
@@ -463,7 +459,7 @@ function RowView({ row, words, selected, compact, onHover, onPress }: { row: Row
       <Touchable selected={selected} onPress={onPress} {...hover} style={styles.row}>
         <Icon name={icon} size={16} color={row.type === 'go' ? 'textTertiary' : 'accentText'} />
         <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{label}</Text>
-        {row.type === 'create' && wide && <Text variant="small" color="textTertiary">↵ para criar</Text>}
+        {row.type === 'create' && <Text variant="small" color="textTertiary">↵ para criar</Text>}
       </Touchable>
     );
   }

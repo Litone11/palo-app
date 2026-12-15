@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
-import { haptic } from '@/lib/haptics';
 import { useStore } from '@/lib/store';
 import { useTaskNotes } from '@/lib/taskNotes';
 import { recurrenceName } from '@/lib/types';
@@ -100,7 +99,6 @@ export function Ring({ entry, light }: { entry: Entry; light?: boolean }) {
     <Pressable
       hitSlop={6}
       onPress={() => {
-        if (!task.is_completed) haptic('tap');
         store.toggleTask(task);
       }}
       accessibilityRole="checkbox"

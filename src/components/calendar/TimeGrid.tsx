@@ -4,7 +4,6 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { addDays, isWeekend, sameDay, startOfDay } from '@/lib/dates';
-import { haptic } from '@/lib/haptics';
 import { useStore } from '@/lib/store';
 import { useTaskNotes } from '@/lib/taskNotes';
 import { webData } from '@/lib/web';
@@ -404,7 +403,6 @@ function DayColumn({ day, width, timed, single, isToday, nowTop, preview }: { da
     if (p.draft) {
       const d = p.draft;
       setDraft(null);
-      haptic('tap');
       create(day, d.start, rectFor(p.rect, d), d.end - d.start);
       return;
     }
@@ -472,7 +470,6 @@ function TimedBlock({ entry, slot, wide }: { entry: Entry; slot: { col: number; 
     }
     setStretch(null);
     if (next !== base) {
-      haptic('drop');
       store.updateTask(entry.task.id, { duration: next });
     }
   };

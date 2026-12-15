@@ -1,8 +1,6 @@
 import { router, usePathname } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { folderTasks, progress } from '@/lib/folders';
 import { isInbox, isToday, listName, listPath, type SystemList } from '@/lib/lists';
@@ -13,7 +11,6 @@ import { useTrash } from '@/lib/useTrash';
 import { macShell, webData } from '@/lib/web';
 import { ParaCategory, type Folder } from '@/lib/types';
 import { elevation, layout, radius, space, tabular } from '@/theme/tokens';
-import { timing } from '@/theme/motion';
 import { useColors } from '@/theme/theme';
 import { Anchored, Button, Icon, Menu, MenuItem, ProgressPie, Separator, Text, Touchable, Wordmark, type IconName } from '@/ui';
 
@@ -23,7 +20,6 @@ import { FolderGlyph, FolderLook } from './FolderLook';
 import { FrameProvider, useFrame, type DropTarget } from './editing';
 import { KeyboardShortcuts, SearchPalette, SelectionBar, TaskMenuHost } from './interaction';
 import { ReorderItem, useReorder, type DropOut } from './Reorder';
-import { TaskEditor } from './tasks';
 
 // ── Abrir uma tarefa e criar uma nova ────────────────────────────────────────
 
@@ -33,7 +29,6 @@ export function AppFrame({ children }: { children: ReactNode }) {
   return (
     <FrameProvider>
       {children}
-      <TaskEditor />
       <TaskMenuHost />
       <SelectionBar />
       <SearchPalette />
@@ -43,39 +38,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
 }
 
 /**
- * O botão + do telemóvel, nos ecrãs sem lista onde escrever (Listas, Em breve,
- * Painel): leva à Entrada e cria lá a tarefa, aberta no sítio e a escrever,
- * sem folha a subir; se sair sem título, desaparece.
- */
-export function AddButton() {
-  const c = useColors();
-  const insets = useSafeAreaInsets();
-  const { addTask } = useStore();
-  const { open, defaults, selecting } = useFrame();
-  // Durante uma seleção, a barra das ações ocupa o fundo; o + sai da frente.
-  if (selecting) return null;
-  // Na web a saída animada podia ficar presa, e o + continuava por cima do ecrã seguinte.
-  return (
-    <Animated.View entering={FadeIn.duration(timing.fast.duration)} exiting={Platform.OS === 'web' ? undefined : FadeOut.duration(120)} style={[styles.fab, { bottom: insets.bottom + space[5], backgroundColor: c.accent, ...elevation(3, c) }]}>
-      <Touchable
-        rounded={radius.full}
-        style={styles.fabHit}
-        accessibilityLabel="Nova tarefa"
-        onPress={() => {
-          const task = addTask(defaults);
-          if (Platform.OS === 'web' && !task.when_date && !task.folder_id) {
-            router.navigate('/inbox');
-            open(task.id, { discardIfEmpty: true, inline: true });
-          } else open(task.id, { discardIfEmpty: true });
-        }}>
-        <Icon name="add" size={30} color="onAccent" />
-      </Touchable>
-    </Animated.View>
-  );
-}
-
-/**
- * O botão "Nova tarefa" no topo de uma página, no ecrã largo. Cria a tarefa
+ * O botão "Nova tarefa" no topo de uma página. Cria a tarefa
  * onde a página diz (`useCapture`: hoje, a pasta, a Entrada) e abre-a já a
  * escrever; se sair sem título, desaparece.
  */
@@ -200,7 +163,7 @@ export function Sidebar() {
           icon="search"
           label="Procurar"
           onPress={() => setSearchOpen(true)}
-          trailing={Platform.OS === 'web' ? <Text variant="small" color="textQuaternary">⌘K</Text> : undefined}
+          trailing={<Text variant="small" color="textQuaternary">⌘K</Text>}
         />
         {groups.map((group, i) => (
           <View key={i} style={styles.group}>
@@ -513,6 +476,4 @@ const styles = StyleSheet.create({
   linkLarge: { minHeight: 46, gap: 14 },
   // Mais baixo e mais justo do que um botão normal: é uma ação no topo, ao lado do título, não o assunto da página.
   newTask: { minHeight: 26, paddingHorizontal: 9, paddingRight: 10, gap: 4 },
-  fab: { position: 'absolute', right: space[5], width: 56, height: 56, borderRadius: 28 },
-  fabHit: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

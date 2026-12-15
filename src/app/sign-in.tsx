@@ -10,8 +10,8 @@ import { useColors } from '@/theme/theme';
 import { Button, Field, Text } from '@/ui';
 
 /**
- * Entrar ou criar conta. A conta é o que junta os dados do iPhone, do Mac,
- * do Windows e do browser.
+ * Entrar ou criar conta. A conta é o que junta os dados do Mac, do Windows
+ * e do browser.
  */
 export default function SignIn() {
   const c = useColors();

@@ -6,7 +6,6 @@ import { useCapture } from '@/components/editing';
 import { EditorBody } from '@/components/tasks';
 import { NO_AREA, NOTHING_HIDDEN, showAllAreas, toggleArea, useHiddenAreas } from '@/lib/areaFilter';
 import { addDays, formatDue, monthLong, sameDay, startOfDay } from '@/lib/dates';
-import { haptic } from '@/lib/haptics';
 import { isUpcoming, listName, when } from '@/lib/lists';
 import { live, useStore } from '@/lib/store';
 import { ParaCategory } from '@/lib/types';
@@ -208,7 +207,6 @@ export function Calendar({ view: shownAs, onView, list }: { view: CalendarView |
     const unchanged = before && sameDay(before, t.day) && (minutes === null ? !task.has_when_time : task.has_when_time && before.getHours() * 60 + before.getMinutes() === minutes);
     if (unchanged) return;
     store.updateTask(task.id, whenAt(t.day, minutes));
-    haptic('drop');
   }, [store]);
   const registerGrid = useCallback((g: Grid | null) => {
     grid.current = g;

@@ -13,7 +13,7 @@ import { byOrder, live, noteTitle, useStore } from '@/lib/store';
 import { ParaCategory, type Folder, type Note } from '@/lib/types';
 import { layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Button, Icon, Page, Text, TitleIcon, Touchable, useIsWide } from '@/ui';
+import { Button, Icon, Page, Text, TitleIcon, Touchable } from '@/ui';
 import { NoteContextMenu } from '@/components/NoteMenu';
 
 const LAST_REVIEW = 'palo.review.last';
@@ -35,7 +35,6 @@ const greeting = (now: Date) => (now.getHours() < 12 ? 'Bom dia' : now.getHours(
  * abre.
  */
 export default function Dashboard() {
-  const wide = useIsWide();
   const store = useStore();
   const open = useOpenTask();
   const now = new Date();
@@ -54,24 +53,22 @@ export default function Dashboard() {
       subtitle={`${weekdays[now.getDay()]}, ${now.getDate()} de ${months[now.getMonth()]}`}
       width={layout.dashboardWidth}
       actions={
-        wide ? (
-          <>
-            <Button kind="secondary" title="Arquivo" onPress={() => router.navigate('/archive')} />
-            <Button kind="primary" title="＋ Nova" onPress={newTask} />
-          </>
-        ) : undefined
+        <>
+          <Button kind="secondary" title="Arquivo" onPress={() => router.navigate('/archive')} />
+          <Button kind="primary" title="＋ Nova" onPress={newTask} />
+        </>
       }>
       <View style={styles.sections}>
         <ReviewBanner />
 
-        <View style={[styles.split, !wide && styles.stack]}>
-          <View style={wide ? { flex: 1.45 } : undefined}>
+        <View style={styles.split}>
+          <View style={{ flex: 1.45 }}>
             <SectionHead title="Hoje" link={{ label: 'Todas as tarefas →', href: '/today' }} />
             <ListTop />
             <TaskSection tasks={today.slice(0, TODAY_ROWS)} context="today" />
             {today.length === 0 && <Quiet>Nada para hoje.</Quiet>}
           </View>
-          <View style={wide ? { flex: 1 } : undefined}>
+          <View style={{ flex: 1 }}>
             <SectionHead title="Em breve" link={{ label: 'Abrir →', href: '/calendar' }} />
             <ListTop />
             <Upcoming />
@@ -161,7 +158,6 @@ function ReviewBanner() {
  */
 function Upcoming() {
   const c = useColors();
-  const wide = useIsWide();
   const open = useOpenTask();
   const { tasks, folders } = useStore();
   const now = new Date();
@@ -183,7 +179,7 @@ function Upcoming() {
           key={t.id}
           rounded={0}
           onPress={() => {
-            if (wide) router.navigate('/upcoming?view=list');
+            router.navigate('/upcoming?view=list');
             open(t.id);
           }}
           style={[styles.eventRow, { borderBottomColor: c.rowLine }]}
@@ -204,13 +200,12 @@ function Upcoming() {
 /** Os projetos ativos em cartões: o nome, a área, o estado e o progresso. */
 function Projects() {
   const { folders, tasks } = useStore();
-  const wide = useIsWide();
   const [width, setWidth] = useState(0);
   const all = live(folders);
   const projects = all.filter((f) => f.category === ParaCategory.Projects && isActiveProject(f)).sort(byOrder);
   if (projects.length === 0) return null;
-  // Quatro por linha, dois quando o espaço aperta, um no telemóvel.
-  const columns = !wide ? 1 : width >= 760 ? 4 : 2;
+  // Quatro por linha, dois quando o espaço aperta.
+  const columns = width >= 760 ? 4 : 2;
   const gap = 12;
   const cardWidth = width ? (width - gap * (columns - 1)) / columns : undefined;
   return (
@@ -256,7 +251,6 @@ function ProjectCard({ project, area, ratio }: { project: Folder; area?: Folder;
 /** As últimas notas mexidas, numa tabela: nota, projeto, área e há quanto tempo. */
 function Notes() {
   const c = useColors();
-  const wide = useIsWide();
   const { notes, folders } = useStore();
   const recent = live(notes)
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
@@ -274,8 +268,8 @@ function Notes() {
       <SectionHead title="Notas" link={{ label: 'Todas as notas →', href: '/notes' }} />
       <View style={[styles.tableRow, styles.tableHead, { borderTopColor: c.border, borderTopWidth: 1, borderBottomColor: c.border }]}>
         <Text variant="label" color="textQuaternary" style={styles.colNote}>Nota</Text>
-        {wide && <Text variant="label" color="textQuaternary" style={styles.col}>Projeto</Text>}
-        {wide && <Text variant="label" color="textQuaternary" style={styles.col}>Área</Text>}
+        <Text variant="label" color="textQuaternary" style={styles.col}>Projeto</Text>
+        <Text variant="label" color="textQuaternary" style={styles.col}>Área</Text>
         <Text variant="label" color="textQuaternary" style={styles.colEdited}>Editada</Text>
       </View>
       {recent.length === 0 && <Quiet>Ainda não há notas.</Quiet>}
@@ -285,8 +279,8 @@ function Notes() {
           <NoteContextMenu key={n.id} note={n}>
           <Touchable rounded={0} onPress={() => router.navigate(`/note/${n.id}`)} style={[styles.tableRow, styles.tableCell, { borderBottomColor: c.rowLine }]} accessibilityRole="link">
             <Text variant="row" numberOfLines={1} style={styles.colNote}>{noteTitle(n)}</Text>
-            {wide && <Text variant="row" color="textSecondary" numberOfLines={1} style={styles.col}>{w.project}</Text>}
-            {wide && <Text variant="row" color="textSecondary" numberOfLines={1} style={styles.col}>{w.area}</Text>}
+            <Text variant="row" color="textSecondary" numberOfLines={1} style={styles.col}>{w.project}</Text>
+            <Text variant="row" color="textSecondary" numberOfLines={1} style={styles.col}>{w.area}</Text>
             <Text variant="meta" color="textTertiary" numberOfLines={1} style={[tabular, styles.colEdited]}>{relative(n.updated_at)}</Text>
           </Touchable>
           </NoteContextMenu>
@@ -309,7 +303,6 @@ function relative(iso: string) {
 const styles = StyleSheet.create({
   sections: { gap: 26 },
   split: { flexDirection: 'row', gap: 28, alignItems: 'flex-start' },
-  stack: { flexDirection: 'column', alignItems: 'stretch', gap: 22 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, minHeight: 18 },
   sectionLink: { paddingHorizontal: 4, paddingVertical: 2, marginRight: -4 },
   quiet: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
