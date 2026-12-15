@@ -1,6 +1,9 @@
 {
   "name": "palo-app",
   "version": "1.0.0",
+  "description": "Tarefas e notas arrumadas por projetos e áreas.",
+  "author": "Luís Martins",
+  "license": "UNLICENSED",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",

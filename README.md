@@ -5,6 +5,27 @@
 **Tarefas e notas arrumadas por projetos e áreas.**
 Uma app de secretária, calma e rápida, para o Mac e para o browser.
 
+[**Abrir o PALO →**](https://palo-app-nu.vercel.app)
+
+<br>
+
+[![Site](https://img.shields.io/website?url=https%3A%2F%2Fpalo-app-nu.vercel.app&label=palo-app-nu.vercel.app&up_message=online&down_message=offline&style=flat-square)](https://palo-app-nu.vercel.app)
+[![Último commit](https://img.shields.io/github/last-commit/Litone11/palo-app?label=%C3%BAltimo%20commit&style=flat-square)](https://github.com/Litone11/palo-app/commits/main)
+[![Commits por mês](https://img.shields.io/github/commit-activity/m/Litone11/palo-app?label=commits%2Fm%C3%AAs&style=flat-square)](https://github.com/Litone11/palo-app/pulse)
+[![Linguagem principal](https://img.shields.io/github/languages/top/Litone11/palo-app?style=flat-square)](https://github.com/Litone11/palo-app)
+[![Tamanho do código](https://img.shields.io/github/languages/code-size/Litone11/palo-app?label=c%C3%B3digo&style=flat-square)](https://github.com/Litone11/palo-app)
+[![Estrelas](https://img.shields.io/github/stars/Litone11/palo-app?label=estrelas&style=flat-square)](https://github.com/Litone11/palo-app/stargazers)
+[![Licença](https://img.shields.io/badge/licen%C3%A7a-todos%20os%20direitos%20reservados-red?style=flat-square)](LICENSE)
+
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![React Native Web](https://img.shields.io/badge/React%20Native%20Web-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![Expo](https://img.shields.io/badge/Expo-000020?style=flat-square&logo=expo&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=flat-square&logo=supabase&logoColor=white)
+![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
+![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)
+
+<br>
+
 ![O Painel do PALO](docs/imagens/painel.png)
 
 </div>
@@ -97,3 +118,11 @@ Antes de dar uma tarefa por acabada: `npm run typecheck` e `npm run lint`.
 - **Mac** — `npm run build:mac` gera `desktop/mac/build/PALO.app`. Precisa só
   das ferramentas de linha de comandos do Xcode. A assinatura é local; para
   distribuir é preciso um Developer ID e notarização.
+
+## Licença
+
+© 2026 Luís Martins. Todos os direitos reservados.
+
+O código está à vista para se poder ler, mas não é de código aberto: não pode
+ser copiado, alterado, distribuído nem usado sem autorização por escrito. Ver
+[`LICENSE`](LICENSE).
