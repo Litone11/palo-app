@@ -10,7 +10,7 @@ import { useToast } from '@/ui';
 
 /** Tudo o que está aqui dentro precisa de sessão; sem ela vai para o login. */
 export default function AppLayout() {
-  const { session, loading, demo } = useAuth();
+  const { session, loading, demo, recovering } = useAuth();
   const c = useColors();
   if (loading) {
     return (
@@ -20,6 +20,7 @@ export default function AppLayout() {
     );
   }
   if (!session && !demo) return <Redirect href="/sign-in" />;
+  if (recovering) return <Redirect href="/reset-password" />;
 
   // A sidebar à esquerda e o ecrã ao lado.
   return (

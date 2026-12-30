@@ -78,7 +78,7 @@ browser.
 
 - **Expo + Expo Router**, com o **react-native-web**: uma app web em
   TypeScript.
-- **Supabase** — Postgres, login com email e sincronização em tempo real. O
+- **Supabase** — Postgres, login com email ou OAuth e sincronização em tempo real. O
   esquema está em [`supabase/migrations/`](supabase/migrations); cada linha tem
   dono e o RLS só deixa cada utilizador ver as suas.
 - **Mac** — a build web numa janela nativa com o WebKit do sistema
@@ -113,8 +113,12 @@ Antes de dar uma tarefa por acabada: `npm run typecheck` e `npm run lint`.
 
 - **Web** — `npm run build:web` gera `dist/`. Na Vercel, o `vercel.json` já
   está pronto: basta definir `EXPO_PUBLIC_SUPABASE_URL` e
-  `EXPO_PUBLIC_SUPABASE_KEY`, e acrescentar o domínio aos *Redirect URLs* do
-  Supabase (Authentication → URL Configuration).
+  `EXPO_PUBLIC_SUPABASE_KEY`.
+- **Conta** — no Supabase, em Authentication → URL Configuration, os *Redirect
+  URLs* precisam de `https://<domínio>/sign-in`, `https://<domínio>/reset-password`
+  e, para a app do Mac, `palo://**`. Para entrar com o Google, a Apple ou o
+  GitHub basta ligar o fornecedor em Authentication → Providers: o botão
+  aparece sozinho.
 - **Mac** — `npm run build:mac` gera `desktop/mac/build/PALO.app`. Precisa só
   das ferramentas de linha de comandos do Xcode. A assinatura é local; para
   distribuir é preciso um Developer ID e notarização.

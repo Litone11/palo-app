@@ -281,6 +281,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, WKNaviga
         }
     }
 
+    // MARK: Voltar do browser
+
+    /// Entrar com o Google e os links do email passam pelo browser, e voltam
+    /// por `palo://sign-in?code=…` ou `palo://reset-password?code=…`. Só estes
+    /// dois ecrãs se abrem de fora; o código só serve a quem fez o pedido (PKCE).
+    func open(link: URL) {
+        guard let parts = URLComponents(url: link, resolvingAgainstBaseURL: false),
+              let screen = parts.host, ["sign-in", "reset-password"].contains(screen),
+              var page = URLComponents(url: origin, resolvingAgainstBaseURL: false) else { return }
+        page.path = "/" + screen
+        page.percentEncodedQuery = parts.percentEncodedQuery
+        if let url = page.url { webView.load(URLRequest(url: url)) }
+    }
+
     // MARK: Links
 
     /// Só a app abre aqui dentro; um link para fora vai para o browser.
@@ -323,6 +337,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var server: LocalServer?
     private var controller: MainWindowController?
+    /// Um `palo://` que chegou antes de haver janela.
+    private var pendingLink: URL?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = makeMenu()
@@ -356,8 +372,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func open(_ url: URL) {
         let controller = MainWindowController(origin: url)
         self.controller = controller
+        if let link = pendingLink {
+            pendingLink = nil
+            controller.open(link: link)
+        }
         controller.showWindow(nil)
         if #available(macOS 14, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
+    }
+
+    /// O browser devolve aqui quem acabou de entrar ou abriu um link do email.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let link = urls.last(where: { $0.scheme == "palo" }) else { return }
+        guard let controller else {
+            pendingLink = link
+            return
+        }
+        controller.open(link: link)
+        controller.showWindow(nil)
     }
 
     /// Fechar a janela não fecha a app; carregar no ícone da Dock trá-la de volta.

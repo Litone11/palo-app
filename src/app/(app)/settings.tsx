@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
@@ -55,7 +56,10 @@ export default function Settings() {
       <View style={{ marginTop: space[2], paddingVertical: space[3], gap: space[1] }}>
         <Text variant="row">{session?.user.email}</Text>
         <Text variant="meta" color="textTertiary">As tarefas e notas sincronizam entre todos os aparelhos com esta conta.</Text>
-        <Button title="Terminar sessão" kind="destructive" onPress={() => supabase.auth.signOut()} style={{ alignSelf: 'flex-start', marginTop: space[2], marginLeft: -14 }} />
+        <View style={{ flexDirection: 'row', gap: space[2], marginTop: space[2], marginLeft: -14 }}>
+          {session && <Button title="Mudar palavra-passe" onPress={() => router.push('/reset-password')} />}
+          <Button title="Terminar sessão" kind="destructive" onPress={() => supabase.auth.signOut()} />
+        </View>
       </View>
 
       <SectionHeader title="Escrever tarefas depressa" />
