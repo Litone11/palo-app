@@ -44,6 +44,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // em todo o lado. Sem isto, com as barras sempre à vista (um rato ligado ao
   // Mac), cada lista tinha uma barra larga e escura.
   const scrollbar = value.colors.scrollbar;
+  const selection = value.colors.selection;
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     let tag = document.getElementById('palo-scrollbars');
@@ -58,8 +59,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       `* { scrollbar-width: thin; scrollbar-color: ${scrollbar} transparent; }`,
       'body { -webkit-user-select: none; user-select: none; }',
       'input, textarea, [contenteditable]:not([contenteditable="false"]) { -webkit-user-select: text; user-select: text; }',
+      `input::selection, textarea::selection { background-color: ${selection}; }`,
+      // Várias linhas de uma nota: a seleção é pintada pela nota, não por cada campo.
+      '[data-note-range] textarea::selection { background-color: transparent; }',
     ].join('\n');
-  }, [scrollbar]);
+  }, [scrollbar, selection]);
 
   // O fundo da página e a cor da barra do browser seguem o tema escolhido na
   // app, não só o do sistema.

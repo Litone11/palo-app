@@ -79,6 +79,8 @@ const ramps = {
   accentHover: ['#1F6EB9', '#2B7BC6'],
   /** O azul em ícones e texto: o ícone da página aberta, uma ligação. */
   accentText: ['#267FD4', '#3694E7'],
+  /** Por trás do texto selecionado, nos campos e nas notas. */
+  selection: ['#267FD440', '#3694E766'],
   accentSoft: ['#267FD41A', '#3694E71F'],
   onAccent: ['#FFFFFF', '#FFFFFF'],
   danger: ['#D9483B', '#ED6A5E'],
