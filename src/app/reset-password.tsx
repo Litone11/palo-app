@@ -1,10 +1,9 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { View } from 'react-native';
 
-import { AuthMessage, AuthPage, type AuthNote } from '@/components/AuthPage';
+import { AuthMessage, AuthPage } from '@/components/AuthPage';
 import { useAuth } from '@/lib/auth';
-import { authMessage, supabase } from '@/lib/supabase';
+import { useNewPassword } from '@/lib/useSignIn';
 import { space } from '@/theme/tokens';
 import { Button, Field, useToast } from '@/ui';
 
@@ -15,10 +14,14 @@ import { Button, Field, useToast } from '@/ui';
 export default function ResetPassword() {
   const { session, loading, endRecovery } = useAuth();
   const toast = useToast();
-  const [password, setPassword] = useState('');
-  const [again, setAgain] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<AuthNote>(null);
+  const leave = () => {
+    endRecovery();
+    router.replace('/');
+  };
+  const { password, setPassword, again, setAgain, note, ready, submit } = useNewPassword(() => {
+    toast('Palavra-passe mudada');
+    leave();
+  });
 
   if (loading) return null;
   if (!session) {
@@ -28,23 +31,6 @@ export default function ResetPassword() {
       </AuthPage>
     );
   }
-
-  const leave = () => {
-    endRecovery();
-    router.replace('/');
-  };
-  const ready = !busy && password.length >= 6 && !!again;
-  const submit = async () => {
-    if (!ready) return;
-    if (password !== again) return setNote({ text: 'As duas palavras-passe não são iguais.', error: true });
-    setBusy(true);
-    setNote(null);
-    const { error } = await supabase.auth.updateUser({ password });
-    setBusy(false);
-    if (error) return setNote({ text: authMessage(error.message), error: true });
-    toast('Palavra-passe mudada');
-    leave();
-  };
 
   return (
     <AuthPage title="Palavra-passe nova" subtitle={`Para a conta ${session.user.email ?? ''}`}>

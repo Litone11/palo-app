@@ -2,11 +2,10 @@ import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
+import type { AuthNote } from '@/lib/useSignIn';
 import { radius, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Text } from '@/ui';
-
-export type AuthNote = { text: string; error: boolean } | null;
 
 /** A moldura dos ecrãs da conta: o logótipo, o título e uma coluna estreita ao meio. */
 export function AuthPage({ title, subtitle, children }: { title: string; subtitle: string; children?: ReactNode }) {

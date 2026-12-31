@@ -1,4 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
+import { AppState, Platform } from 'react-native';
 
 import { macShell } from './web';
 
@@ -9,15 +11,19 @@ if (!url || !key) {
   throw new Error('Faltam EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_KEY — ver .env.example.');
 }
 
+/** A app de telemóvel: não há endereço nem localStorage. */
+const native = Platform.OS !== 'web';
+
 /**
- * A sessão vai para o localStorage do browser (o default). No render do
- * servidor não há localStorage, e a sessão não se guarda — só existe no cliente.
+ * A sessão vai para o localStorage do browser (o default); no telemóvel, para
+ * o AsyncStorage. No render do servidor não há localStorage, e a sessão não se
+ * guarda — só existe no cliente.
  */
-const isServer = typeof window === 'undefined';
+const isServer = !native && typeof window === 'undefined';
 
 /** O erro com que se voltou de um link do email ou do OAuth, lido antes de o cliente limpar o endereço. */
 export const returnError = ((): string | null => {
-  if (isServer) return null;
+  if (isServer || native) return null;
   const { search, hash } = window.location;
   for (const params of [new URLSearchParams(search), new URLSearchParams(hash.slice(1))]) {
     const code = params.get('error_code') ?? params.get('error');
@@ -30,16 +36,25 @@ export const supabase = createClient(url, key, {
   auth: {
     autoRefreshToken: !isServer,
     persistSession: !isServer,
-    detectSessionInUrl: !isServer,
-    // Na web, o link do email funciona em qualquer browser. Na app do Mac a
-    // volta é por `palo://`, que outra app podia apanhar: com PKCE, o que lá
-    // vem só serve a quem fez o pedido.
-    flowType: macShell ? 'pkce' : 'implicit',
+    detectSessionInUrl: !isServer && !native,
+    ...(native ? { storage: AsyncStorage } : {}),
+    // Na web, o link do email funciona em qualquer browser. Na app do Mac e no
+    // telemóvel a volta é por `palo://`, que outra app podia apanhar: com PKCE,
+    // o que lá vem só serve a quem fez o pedido.
+    flowType: macShell || native ? 'pkce' : 'implicit',
   },
 });
 
-/** Para onde voltam os links do email e do OAuth. Na app do Mac abrem o browser, e é o `palo://` que traz de volta à app. */
-export const returnTo = (path: 'sign-in' | 'reset-password') => (macShell ? `palo://${path}` : `${window.location.origin}/${path}`);
+// No telemóvel, a sessão só se renova com a app à frente.
+if (native) {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') supabase.auth.startAutoRefresh();
+    else supabase.auth.stopAutoRefresh();
+  });
+}
+
+/** Para onde voltam os links do email e do OAuth. Nas apps abrem o browser, e é o `palo://` que traz de volta. */
+export const returnTo = (path: 'sign-in' | 'reset-password') => (macShell || native ? `palo://${path}` : `${window.location.origin}/${path}`);
 
 const known = ['google', 'apple', 'github'] as const;
 export type OAuthProvider = (typeof known)[number];

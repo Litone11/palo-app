@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 
 import { useToast } from '@/ui';
 
+import { closeProject } from './closeProject';
 import { useStore } from './store';
 import type { Folder } from './types';
 
@@ -15,17 +16,8 @@ export function useCompleteProject() {
   const toast = useToast();
   return useCallback(
     (folder: Folder) => {
-      const at = new Date().toISOString();
-      const closed = tasks.filter((t) => t.folder_id === folder.id && !t.deleted_at && !t.is_completed).map((t) => t.id);
-      for (const id of closed) updateTask(id, { is_completed: true, completed_at: at });
-      updateFolder(folder.id, { completed_at: at });
-      toast('Projeto concluído', {
-        label: 'Desfazer',
-        onPress: () => {
-          updateFolder(folder.id, { completed_at: null });
-          for (const id of closed) updateTask(id, { is_completed: false, completed_at: null });
-        },
-      });
+      const reopen = closeProject({ tasks, updateFolder, updateTask }, folder);
+      toast('Projeto concluído', { label: 'Desfazer', onPress: reopen });
     },
     [tasks, updateFolder, updateTask, toast],
   );

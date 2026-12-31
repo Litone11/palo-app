@@ -1,4 +1,9 @@
-PALO is a desktop app: an Expo + Expo Router web app (react-native-web) that runs in the browser and, wrapped in WebKit, as a Mac app (`desktop/mac/`). There is no phone or tablet version: build for a wide window with a sidebar, mouse and keyboard.
+PALO has two faces over the same data (`src/lib/`):
+
+- **Desktop**: an Expo + Expo Router web app (react-native-web) that runs in the browser and, wrapped in WebKit, as a Mac app (`desktop/mac/`). Build it for a wide window with a sidebar, mouse and keyboard.
+- **Phone**: a native iPhone and Android app in `src/phone/`, with its own look and components: one hand, touch targets of at least 44, always dark. It does not use `src/ui/` or `src/components/`. There is no tablet version.
+
+Phone routes are one-line `src/app/**/X.native.tsx` files that re-export a screen from `src/phone/screens/`; each needs a plain `X.tsx` beside it. The four screens of the bar live in `src/app/(app)/(tabs)/` and must be listed in `src/phone/TabsLayout.tsx` or they render blank; everything else opens on top of them in the stack of `src/phone/Layout.tsx`. Between bar screens use `router.navigate`; from a pushed screen back to one, `router.dismissTo`. `npm run web:phone` shows the phone screens in a browser (routes in `src/phone/preview/`).
 
 ## Expo has changed — do not trust your training data
 

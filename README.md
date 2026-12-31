@@ -3,7 +3,7 @@
 # PALO
 
 **Tarefas e notas arrumadas por projetos e áreas.**
-Uma app de secretária, calma e rápida, para o Mac e para o browser.
+Uma app calma e rápida, para o Mac, para o browser e para o telemóvel.
 
 [**Abrir o PALO →**](https://palo-app-nu.vercel.app)
 
@@ -96,11 +96,31 @@ Para ver a app sem conta, abrir `http://localhost:8081/?demo`: entra com dados
 de exemplo em memória e nada vai para o Supabase. Só existe em
 desenvolvimento.
 
-Antes de dar uma tarefa por acabada: `npm run typecheck` e `npm run lint`.
+### No telemóvel
+
+A app do telemóvel (iPhone e Android) tem o Hoje com a Entrada, Em breve (em
+lista ou em calendário), Listas, Notas e a pesquisa. O arquivo, o registo do que
+está feito, a revisão e o lixo só existem no computador.
+
+```sh
+npm run phone                # no telemóvel, com a app Expo Go
+npm run web:phone            # os mesmos ecrãs no browser
+```
+
+Com `npm run phone`, lê-se o código QR com o telemóvel, na mesma rede. No
+iPhone é preciso ter a mesma conta da Expo no Expo Go e no computador
+(`npx expo login`). Com `npm run web:phone`, abre-se
+`http://localhost:8082/today?demo` numa janela estreita, e não é preciso conta.
+
+Antes de dar uma tarefa por acabada: `npm run typecheck`,
+`npm run lint` e `npm test`.
 
 ### Estrutura
 
 - `src/app/` — os ecrãs (rotas do Expo Router). `(app)/` precisa de sessão.
+- `src/phone/` — a app do telemóvel: os ecrãs, o cartão das tarefas e o seu
+  próprio desenho. As rotas dela são os ficheiros `.native.tsx` de `src/app/`;
+  em `(app)/(tabs)/` estão os quatro ecrãs da barra, e os outros abrem por cima.
 - `src/ui/` — os componentes base: texto, controlos, página, popover, janela,
   toast, progresso. Só usam os tokens.
 - `src/components/` — a moldura (`Shell`, com a barra lateral), as listas, o
@@ -116,7 +136,7 @@ Antes de dar uma tarefa por acabada: `npm run typecheck` e `npm run lint`.
   `EXPO_PUBLIC_SUPABASE_KEY`.
 - **Conta** — no Supabase, em Authentication → URL Configuration, os *Redirect
   URLs* precisam de `https://<domínio>/sign-in`, `https://<domínio>/reset-password`
-  e, para a app do Mac, `palo://**`. Para entrar com o Google, a Apple ou o
+  e, para as apps do Mac e do telemóvel, `palo://**`. Para entrar com o Google, a Apple ou o
   GitHub basta ligar o fornecedor em Authentication → Providers: o botão
   aparece sozinho.
 - **Mac** — `npm run build:mac` gera `desktop/mac/build/PALO.app`. Precisa só

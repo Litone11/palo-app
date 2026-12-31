@@ -1,11 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { newId } from './uuid';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
 import { useAuth } from './auth';
 import { nextOccurrence } from './dates';
 import { demoData } from './demo';
 import { parseLine } from './markdown';
+import { applyOp, createOutbox, type Op, type SendResult } from './outbox';
+import { outboxStorage } from './outboxStorage';
 import { supabase } from './supabase';
 import { ParaCategory, ProjectStatus, type AnyTable, type ChecklistItem, type Folder, type Heading, type Note, type TableName, type Task } from './types';
 
@@ -14,11 +17,13 @@ import { ParaCategory, ProjectStatus, type AnyTable, type ChecklistItem, type Fo
  *
  * Uma biblioteca de tarefas e notas pessoal cabe toda num ecrã de rede, por
  * isso carrega-se de uma vez e filtra-se no cliente. As alterações aparecem
- * logo (otimistas) e vão para o Supabase atrás; as que chegam de outro
+ * logo (otimistas) e vão para o Supabase atrás, por uma fila que sobrevive a
+ * ficar sem rede e a fechar a app (`outbox.ts`); as que chegam de outro
  * aparelho entram pelo canal de tempo real.
  *
  * Uma cópia fica guardada no aparelho para a app abrir já com conteúdo, mesmo
- * antes de a rede responder.
+ * antes de a rede responder. Quando os dados do servidor chegam, o que ainda
+ * está na fila repõe-se por cima deles.
  */
 export type Data = { folders: Folder[]; tasks: Task[]; notes: Note[]; headings: Heading[]; checklist_items: ChecklistItem[] };
 const empty: Data = { folders: [], tasks: [], notes: [], headings: [], checklist_items: [] };
@@ -40,7 +45,7 @@ type Store = Data & {
   addHeading: (folderId: string, title?: string) => Heading;
   updateHeading: (id: string, patch: Partial<Heading>) => void;
   deleteHeading: (id: string) => void;
-  addChecklistItem: (taskId: string, title: string) => ChecklistItem;
+  addChecklistItem: (taskId: string, title: string, fields?: Partial<ChecklistItem>) => ChecklistItem;
   updateChecklistItem: (id: string, patch: Partial<ChecklistItem>) => void;
   deleteChecklistItem: (id: string) => void;
   trash: (table: TableName, id: string) => void;
@@ -62,46 +67,101 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
 type Row = { id: string; updated_at: string };
 
+const STUCK = 'Não deu para sincronizar. O que mudares fica guardado aqui e segue assim que der.';
+/** Trocar de janela por uns segundos não pede tudo outra vez: o tempo real não chegou a cair. */
+const AWAY = 30_000;
+
+function send(op: Op): PromiseLike<SendResult> {
+  const table = supabase.from(op.table);
+  if (op.kind === 'insert') return table.insert(op.fields);
+  if (op.kind === 'update') return table.update(op.fields).eq('id', op.row);
+  return table.delete().eq('id', op.row);
+}
+
 /** Com `demo`, os dados vêm de `demoData()` e nada vai para a rede. */
 function StoreInner({ userId, demo, children }: { userId: string | null; demo: boolean; children: ReactNode }) {
   const [data, setData] = useState<Data>(() => (demo ? demoData() : empty));
   const [ready, setReady] = useState(demo);
   const [error, setError] = useState<string | null>(null);
 
-  // Carregar: primeiro a cópia local, depois a rede.
-  useEffect(() => {
-    if (!userId) return;
-    let cancelled = false;
-    AsyncStorage.getItem(cacheKey(userId)).then((raw) => {
-      if (!cancelled && raw) {
-        setData({ ...empty, ...JSON.parse(raw) });
-        setReady(true);
-      }
-    });
-    Promise.all(tables.map((t) => supabase.from(t).select('*'))).then((results) => {
-      if (cancelled) return;
-      const failure = results.find((r) => r.error)?.error;
-      if (failure) setError(`Não foi possível carregar: ${failure.message}`);
-      else setData(Object.fromEntries(tables.map((t, i) => [t, results[i].data ?? []])) as unknown as Data);
-      setReady(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+  const [outbox] = useState(() => (userId ? createOutbox(send, outboxStorage(userId)) : null));
+  // As mudanças feitas enquanto se espera pelo servidor, para as repor sobre a resposta.
+  const during = useRef<((d: Data) => Data)[] | null>(null);
+  const change = useCallback((fn: (d: Data) => Data) => {
+    during.current?.push(fn);
+    setData(fn);
+  }, []);
 
   // Guardar a cópia local quando os dados mudam.
   useEffect(() => {
     if (userId && ready) AsyncStorage.setItem(cacheKey(userId), JSON.stringify(data)).catch(() => {});
   }, [data, userId, ready]);
 
-  // Tempo real: o que muda noutro aparelho entra aqui.
+  // A ligação ao servidor: a cópia local primeiro, depois a rede, e daí em
+  // diante o tempo real. Ao voltar à app ou à rede, envia-se o que falta e
+  // carrega-se de novo, porque o que mudou entretanto não chegou por aqui.
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !outbox) return;
+    let cancelled = false;
+    let loaded = false;
+    let joined = false;
+    let leftAt = 0;
+    let refreshing: Promise<void> | null = null;
+    let again: ReturnType<typeof setTimeout> | undefined;
+
+    const load = async () => {
+      // O que ficou por enviar de uma janela que fechou também conta.
+      for (const op of await outbox.load()) if (!cancelled) change((d) => applyOp(d, op));
+      await outbox.flush();
+      if (cancelled) return;
+      const waiting = outbox.pending();
+      const meanwhile: ((d: Data) => Data)[] = [];
+      during.current = meanwhile;
+      const results = await Promise.all(tables.map((t) => supabase.from(t).select('*')));
+      if (during.current === meanwhile) during.current = null;
+      if (cancelled) return;
+      const failed = results.find((r) => r.error);
+      if (failed) setError(failed.status === 0 ? STUCK : `Não foi possível carregar: ${failed.error?.message}`);
+      else {
+        const fresh = Object.fromEntries(tables.map((t, i) => [t, results[i].data ?? []])) as unknown as Data;
+        setData(meanwhile.reduce((d, fn) => fn(d), waiting.reduce(applyOp, fresh)));
+      }
+      loaded = !failed;
+      if (failed) again = setTimeout(refresh, AWAY);
+      setReady(true);
+    };
+    const refresh = () => {
+      clearTimeout(again);
+      refreshing ??= load().finally(() => {
+        refreshing = null;
+      });
+      return refreshing;
+    };
+
+    const stop = outbox.start({
+      onStuck: () => setError(STUCK),
+      onRejected: (message) => {
+        setError(`Não foi possível guardar: ${message}`);
+        // O ecrã mostra uma coisa que o servidor recusou: volta-se ao que lá está.
+        refresh();
+      },
+    });
+
+    AsyncStorage.getItem(cacheKey(userId))
+      .then((raw) => {
+        if (cancelled || !raw) return;
+        // O que se escreveu antes de a cópia abrir fica por cima dela.
+        setData(outbox.pending().reduce(applyOp, { ...empty, ...JSON.parse(raw) } as Data));
+        setReady(true);
+      })
+      .catch(() => {})
+      .then(() => (cancelled ? undefined : refresh()));
+
     const channel = supabase.channel(`palo-${userId}`);
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `user_id=eq.${userId}` }, (payload) => {
-        setData((current) => {
+        const waiting = outbox.pending();
+        change((current) => {
           const rows = current[table] as unknown as Row[];
           if (payload.eventType === 'DELETE') {
             const id = (payload.old as { id: string }).id;
@@ -111,57 +171,53 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
           const existing = rows.find((r) => r.id === incoming.id);
           // Um eco de uma escrita nossa mais antiga não pode desfazer uma mais nova.
           if (existing && existing.updated_at > incoming.updated_at) return current;
-          return { ...current, [table]: existing ? rows.map((r) => (r.id === incoming.id ? incoming : r)) : [...rows, incoming] };
+          const next = { ...current, [table]: existing ? rows.map((r) => (r.id === incoming.id ? incoming : r)) : [...rows, incoming] };
+          // Nem o que veio de fora pode desfazer o que aqui ainda está por enviar.
+          return waiting.filter((op) => op.table === table && op.row === incoming.id).reduce(applyOp, next);
         });
       });
     }
-    channel.subscribe();
-    return () => {
-      supabase.removeChannel(channel);
+    channel.subscribe((status) => {
+      if (status !== 'SUBSCRIBED') return;
+      // A ligação caiu e voltou: o que mudou no meio não veio pelo canal.
+      if (joined || (!loaded && !refreshing)) refresh();
+      joined = true;
+    });
+
+    const app = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && Date.now() - leftAt > AWAY) refresh();
+      else outbox.flush();
+      if (state !== 'active') leftAt = Date.now();
+    });
+    const online = () => {
+      refresh();
     };
-  }, [userId]);
+    // Só existe no browser; na app nativa é o tempo real que avisa de que a rede voltou.
+    const page = typeof window === 'undefined' || !window.addEventListener ? null : window;
+    page?.addEventListener('online', online);
 
-  const report = useCallback((what: string) => (result: { error: { message: string } | null }) => {
-    if (result.error) setError(`${what}: ${result.error.message}`);
-  }, []);
+    return () => {
+      cancelled = true;
+      during.current = null;
+      clearTimeout(again);
+      stop();
+      supabase.removeChannel(channel);
+      app?.remove();
+      page?.removeEventListener('online', online);
+    };
+  }, [userId, outbox, change]);
 
-  const insertRow = useCallback(
-    (table: AnyTable, row: Row) => {
-      setData((d) => ({ ...d, [table]: [...(d[table] as unknown as Row[]), row] }));
-      if (!demo) supabase.from(table).insert(row).then(report('Não foi possível guardar'));
+  // Muda já no ecrã, e vai para a fila.
+  const write = useCallback(
+    (op: Op) => {
+      change((d) => applyOp(d, op));
+      outbox?.push(op);
     },
-    [report, demo],
+    [change, outbox],
   );
-
-  // Escrever um título letra a letra não pode ser um pedido por letra: as
-  // alterações à mesma linha juntam-se e vão de uma vez, 400 ms depois da última.
-  const pending = useRef(new Map<string, { patch: Record<string, unknown>; timer: ReturnType<typeof setTimeout> }>());
-
-  const patchRow = useCallback(
-    (table: AnyTable, id: string, patch: Record<string, unknown>) => {
-      const stamped = { ...patch, updated_at: now() };
-      setData((d) => ({ ...d, [table]: (d[table] as unknown as Row[]).map((r) => (r.id === id ? { ...r, ...stamped } : r)) }));
-      if (demo) return;
-      const key = `${table}:${id}`;
-      const queued = pending.current.get(key);
-      if (queued) clearTimeout(queued.timer);
-      const merged = { ...(queued?.patch ?? {}), ...patch };
-      const timer = setTimeout(() => {
-        pending.current.delete(key);
-        supabase.from(table).update(merged).eq('id', id).then(report('Não foi possível guardar'));
-      }, 400);
-      pending.current.set(key, { patch: merged, timer });
-    },
-    [report, demo],
-  );
-
-  const deleteRow = useCallback(
-    (table: AnyTable, id: string) => {
-      setData((d) => ({ ...d, [table]: (d[table] as unknown as Row[]).filter((r) => r.id !== id) }));
-      if (!demo) supabase.from(table).delete().eq('id', id).then(report('Não foi possível apagar'));
-    },
-    [report, demo],
-  );
+  const insertRow = useCallback((table: AnyTable, row: Row) => write({ kind: 'insert', table, row: row.id, fields: row, at: now() }), [write]);
+  const patchRow = useCallback((table: AnyTable, id: string, patch: Record<string, unknown>) => write({ kind: 'update', table, row: id, fields: patch, at: now() }), [write]);
+  const deleteRow = useCallback((table: AnyTable, id: string) => write({ kind: 'delete', table, row: id, fields: {}, at: now() }), [write]);
 
   const store = useMemo<Store>(() => {
     const stamp = () => {
@@ -195,7 +251,7 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
       return task;
     };
 
-    const addChecklistItem: Store['addChecklistItem'] = (taskId, title) => {
+    const addChecklistItem: Store['addChecklistItem'] = (taskId, title, fields = {}) => {
       const item: ChecklistItem = {
         id: newId(),
         task_id: taskId,
@@ -203,6 +259,7 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
         is_done: false,
         sort_order: data.checklist_items.filter((c) => c.task_id === taskId).length,
         ...stamp(),
+        ...fields,
       };
       insertRow('checklist_items', item);
       return item;
@@ -289,11 +346,7 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
         return heading;
       },
       updateHeading: (id, patch) => patchRow('headings', id, patch),
-      // Apagar uma secção não apaga as tarefas: ficam na pasta, sem secção.
-      deleteHeading: (id) => {
-        setData((d) => ({ ...d, tasks: d.tasks.map((t) => (t.heading_id === id ? { ...t, heading_id: null } : t)) }));
-        deleteRow('headings', id);
-      },
+      deleteHeading: (id) => deleteRow('headings', id),
       addChecklistItem,
       updateChecklistItem: (id, patch) => patchRow('checklist_items', id, patch),
       deleteChecklistItem: (id) => deleteRow('checklist_items', id),
