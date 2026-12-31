@@ -3,6 +3,7 @@ import { newId } from './uuid';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { allRows, PAGE } from './allRows';
 import { useAuth } from './auth';
 import { nextOccurrence } from './dates';
 import { demoData } from './demo';
@@ -78,6 +79,12 @@ function send(op: Op): PromiseLike<SendResult> {
   return table.delete().eq('id', op.row);
 }
 
+const fetchAll = (table: AnyTable) =>
+  allRows((after) => {
+    const rows = supabase.from(table).select('*');
+    return (after ? rows.gt('id', after) : rows).order('id').limit(PAGE);
+  });
+
 /** Com `demo`, os dados vêm de `demoData()` e nada vai para a rede. */
 function StoreInner({ userId, demo, children }: { userId: string | null; demo: boolean; children: ReactNode }) {
   const [data, setData] = useState<Data>(() => (demo ? demoData() : empty));
@@ -117,7 +124,7 @@ function StoreInner({ userId, demo, children }: { userId: string | null; demo: b
       const waiting = outbox.pending();
       const meanwhile: ((d: Data) => Data)[] = [];
       during.current = meanwhile;
-      const results = await Promise.all(tables.map((t) => supabase.from(t).select('*')));
+      const results = await Promise.all(tables.map(fetchAll));
       if (during.current === meanwhile) during.current = null;
       if (cancelled) return;
       const failed = results.find((r) => r.error);

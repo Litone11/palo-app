@@ -157,7 +157,9 @@ function Page({ note, fresh }: { note: NoteRow; fresh: boolean }) {
       settle(key);
     },
     erase: (key) => {
-      const at = caretOf(key);
+      const l = now().find((x) => x.key === key);
+      // Ao tocar numa linha vazia, o telemóvel pode não dizer onde ficou o cursor: só pode estar no início.
+      const at = caretOf(key) ?? (l && !blockOf(l).text ? { start: 0, end: 0 } : undefined);
       if (!at || at.start || at.end) return false;
       const next = erase(now(), key, (l) => !!taskOf(l), hidden);
       if (!next) return false;
