@@ -99,13 +99,12 @@ function SectionHead({ title, link }: { title: string; link?: { label: string; h
 /** O fio que abre uma lista. */
 function ListTop() {
   const c = useColors();
-  return <View style={{ height: 1, backgroundColor: c.border }} />;
+  return <View style={{ height: 1, marginBottom: 4, backgroundColor: c.border }} />;
 }
 
 function Quiet({ children }: { children: ReactNode }) {
-  const c = useColors();
   return (
-    <View style={[styles.quiet, { borderBottomColor: c.rowLine }]}>
+    <View style={styles.quiet}>
       <Text variant="row" color="textTertiary">{children}</Text>
     </View>
   );
@@ -177,12 +176,12 @@ function Upcoming() {
       {next.map((t) => (
         <Touchable
           key={t.id}
-          rounded={0}
+          rounded={radius.button}
           onPress={() => {
             router.navigate('/upcoming?view=list');
             open(t.id);
           }}
-          style={[styles.eventRow, { borderBottomColor: c.rowLine }]}
+          style={styles.eventRow}
           accessibilityRole="button"
           accessibilityLabel={`${t.title || 'Nova tarefa'}, ${formatDue(t.when_date!, t.has_when_time)}`}>
           <View style={styles.eventLeft}>
@@ -305,14 +304,14 @@ const styles = StyleSheet.create({
   split: { flexDirection: 'row', gap: 28, alignItems: 'flex-start' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, minHeight: 18 },
   sectionLink: { paddingHorizontal: 4, paddingVertical: 2, marginRight: -4 },
-  quiet: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  quiet: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 4 },
   banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[4], paddingVertical: 12, paddingHorizontal: 16, borderWidth: 1, borderRadius: radius.banner, flexWrap: 'wrap' },
   bannerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
   bannerIcon: { width: 28, height: 28, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
   bannerText: { flexDirection: 'row', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', flexShrink: 1 },
   bannerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dismiss: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
-  eventRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 36, paddingVertical: 6, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
+  eventRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 34, marginVertical: 1, paddingVertical: 5, paddingHorizontal: 4 },
   eventLeft: { flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 1 },
   eventBar: { width: 2.5, height: 14, borderRadius: 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },

@@ -41,7 +41,7 @@ function SectionGroup({ title, items, first }: { title: string; items: Entry[]; 
   const done = items.flatMap((e) => (e.kind === 'task' ? [e.task] : []));
   return (
     <>
-      <SectionHeader title={title} style={first ? { marginTop: 0 } : undefined} />
+      <SectionHeader title={title} style={[{ paddingBottom: 4 }, first && { marginTop: 0 }]} />
       {projects.map((f) => (
         <ListRow
           key={f.id}

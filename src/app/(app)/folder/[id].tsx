@@ -219,7 +219,7 @@ function FolderPage({ folder }: { folder: Folder }) {
 
         {/* As tarefas soltas primeiro, depois cada secção com as suas; as feitas, a pedido. */}
         <Section title="Tarefas" count={isArea ? open.length : undefined} action={<SectionAction icon="add" label="Nova secção" onPress={() => store.addHeading(folder.id)} />}>
-          <View style={[styles.list, { borderTopColor: c.border }]}>
+          <View style={[styles.list, styles.taskList, { borderTopColor: c.border }]}>
             {/* Arrastar entre secções muda a tarefa de secção; aqui é "sem secção". */}
             <TaskSection
               tasks={loose}
@@ -234,7 +234,7 @@ function FolderPage({ folder }: { folder: Folder }) {
             </View>
           )}
           {showDone && (
-            <View style={[styles.list, { borderTopColor: c.border, marginTop: space[2] }]}>
+            <View style={[styles.list, styles.taskList, { borderTopColor: c.border, marginTop: space[2] }]}>
               <TaskSection tasks={done} context="folder" />
             </View>
           )}
@@ -476,7 +476,7 @@ function HeadingBlock({ heading, tasks, slot }: { heading: Heading; tasks: Task[
                   </Anchored>
                 </View>
               </ContextMenu>
-              <View style={[styles.list, tone ? { borderTopColor: tone, borderTopWidth: 1 } : { borderTopColor: c.border }]} />
+              <View style={[styles.list, styles.taskList, tone ? { borderTopColor: tone, borderTopWidth: 1 } : { borderTopColor: c.border }]} />
             </>
           }
         />
@@ -528,6 +528,8 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 8, marginRight: -8, borderRadius: radius.xs },
   list: { borderTopWidth: StyleSheet.hairlineWidth },
+  // Para o fundo da primeira tarefa não se colar ao fio do título.
+  taskList: { paddingTop: 4 },
   tasksFooter: { flexDirection: 'row', marginTop: 12, marginLeft: -8 },
   empty: { paddingVertical: 16, paddingHorizontal: 4, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   // A mesma largura em todas as filas: sem o minWidth, um nome comprido esticava o

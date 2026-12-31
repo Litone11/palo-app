@@ -407,7 +407,7 @@ export function TaskSection({
 
   return (
     <View {...(zoneKey ? webData({ drop: zoneKey }) : {})}>
-      {title ? <SectionHeader title={title} trailing={trailing} style={first ? { marginTop: 0 } : undefined} /> : null}
+      {title ? <SectionHeader title={title} trailing={trailing} style={[{ paddingBottom: 4 }, first && { marginTop: 0 }]} /> : null}
       {head}
       {zone?.empty && display.length === 0 && !incomingSlot ? (
         <Text variant="meta" color="textQuaternary" style={styles.zoneEmpty}>{zone.empty}</Text>

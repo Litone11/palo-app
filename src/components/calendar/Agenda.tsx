@@ -51,7 +51,7 @@ export function Agenda({ month, onMonth, onPick }: { month: Date; onMonth: (n: n
 
       <View style={[styles.list, { borderTopColor: c.border }]}>
         {entries.length === 0 ? (
-          <Text variant="meta" color="textQuaternary" style={[styles.empty, { borderBottomColor: c.rowLine }]}>Nada marcado.</Text>
+          <Text variant="meta" color="textQuaternary" style={styles.empty}>Nada marcado.</Text>
         ) : (
           entries.map((e) => <AgendaRow key={e.key} entry={e} />)
         )}
@@ -68,7 +68,7 @@ function AgendaRow({ entry }: { entry: Entry }) {
   const timed = entry.minutes !== undefined;
   const end = timed ? Math.min(24 * 60, entry.minutes! + (entry.span ?? DEFAULT_SPAN)) : 0;
   return (
-    <View style={[styles.frame, { borderBottomColor: c.rowLine }]}>
+    <View style={styles.frame}>
       <Pressable
         onPress={(e) => measure(e.currentTarget).then((r) => openEntry(entry, r))}
         accessibilityRole="button"
@@ -98,9 +98,9 @@ const styles = StyleSheet.create({
   rule: { height: StyleSheet.hairlineWidth, marginTop: space[4], marginBottom: space[5] },
   dayHead: { flexDirection: 'row', alignItems: 'baseline', gap: space[2] },
   dayDate: { marginTop: 2, marginBottom: space[3] },
-  list: { borderTopWidth: StyleSheet.hairlineWidth },
-  empty: { paddingVertical: space[3], paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
-  frame: { paddingVertical: 2, borderBottomWidth: StyleSheet.hairlineWidth },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 30, paddingVertical: 4, paddingHorizontal: 8, marginHorizontal: -4, borderRadius: radius.button },
+  list: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 4 },
+  empty: { paddingVertical: space[3], paddingHorizontal: 4 },
+  frame: { paddingVertical: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32, paddingVertical: 4, paddingHorizontal: 8, marginHorizontal: -4, borderRadius: radius.button },
   mark: { width: 15, alignItems: 'center' },
 });

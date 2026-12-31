@@ -128,7 +128,6 @@ export const TaskRow = memo(function TaskRow({
   const showStar = today && (context === 'folder' || context === 'note');
   const showWhen = !!task.when_date && !today && !task.is_completed && context !== 'upcoming' && context !== 'logbook';
   const folder = folderName;
-  const rowLine = useColors().rowLine;
 
   // A tarefa abre no sítio, como um cartão no meio da lista.
   if (editing) return <TaskCard task={task} />;
@@ -147,10 +146,9 @@ export const TaskRow = memo(function TaskRow({
     note && context !== 'note' ? `na nota ${noteTitle(note)}` : null,
   ].filter(Boolean).join(', ');
 
-  // O fio fica por fora; por dentro, o fundo do hover e da seleção é arredondado
-  // e não toca no fio.
+  // Sem fio entre as tarefas: só o fundo do hover e da seleção, arredondado.
   return (
-    <View style={[styles.frame, { borderBottomColor: rowLine }]}>
+    <View style={styles.frame}>
       <Touchable
         onPress={(e) => handlers.press(task, e)}
         selected={selected}
@@ -706,11 +704,11 @@ const styles = StyleSheet.create({
   // A linha do Juice: 36 de altura nos ecrãs largos, com um fio por baixo.
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight, paddingHorizontal: space[1], paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   rowWide: { minHeight: 36, gap: 10 },
-  // Uma tarefa: o fio por baixo no `frame`, o fundo arredondado no `item`, que
-  // sai um pouco para os lados para o visto ficar onde estava.
-  frame: { paddingVertical: 2, borderBottomWidth: StyleSheet.hairlineWidth },
-  item: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight, paddingVertical: 4, paddingHorizontal: space[1] + 4, marginHorizontal: -4 },
-  itemWide: { minHeight: 32, gap: 10 },
+  // Uma tarefa: o `frame` separa por um triz os fundos de duas seguidas. O
+  // `item` não sai para os lados: a caixa da linha cortava-lhe os cantos.
+  frame: { paddingVertical: 1 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: layout.rowHeight, paddingVertical: 4, paddingHorizontal: space[1] },
+  itemWide: { minHeight: 34, gap: 10 },
   tag: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.xs, flexShrink: 0 },
   rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] },
   // O título ganha sempre: a informação à direita encolhe primeiro, e nunca
