@@ -9,19 +9,19 @@ import { useFrame } from '@/components/editing';
 import { ReorderItem, useReorder, type ReorderSlot } from '@/components/Reorder';
 import { AreaMenu, FolderMenu, NewTaskButton, useCapture } from '@/components/Shell';
 import { TaskSection, useSticky } from '@/components/TaskList';
-import { formatShortDate, relativeAge } from '@/lib/dates';
+import { formatShortDate } from '@/lib/dates';
 import { folderNotes, folderTasks, progress } from '@/lib/folders';
 import { byListOrder } from '@/lib/lists';
 import { isActiveProject, useCompleteProject } from '@/lib/projects';
 import { rememberRecent } from '@/lib/recent';
-import { byOrder, live, noteTitle, useStore } from '@/lib/store';
-import { ParaCategory, folderColors, type Folder, type Heading, type Note, type Task } from '@/lib/types';
+import { byOrder, live, useStore } from '@/lib/store';
+import { ParaCategory, folderColors, type Folder, type Heading, type Task } from '@/lib/types';
 import { useTrash } from '@/lib/useTrash';
 import { spring } from '@/theme/motion';
 import { elevation, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Anchored, Button, Empty, Field, Icon, IconButton, Menu, MenuItem, Page, ProgressPie, Separator, Text, Touchable, type IconName } from '@/ui';
-import { NoteContextMenu } from '@/components/NoteMenu';
+import { NoteCards } from '@/components/NoteCards';
 
 const singular: Record<ParaCategory, string> = {
   [ParaCategory.Projects]: 'Projeto',
@@ -244,7 +244,7 @@ function FolderPage({ folder }: { folder: Folder }) {
           title="Notas"
           count={isArea ? notes.length : undefined}
           action={<SectionAction icon="add" label="Nova nota" onPress={() => router.navigate(`/note/${store.addNote({ folder_id: folder.id }).id}`)} />}>
-          <NotesList notes={notes} withFolder={isArea} />
+          <NoteCards notes={notes} place={isArea} />
         </Section>
       </View>
     </Page>
@@ -364,38 +364,6 @@ function ProjectCard({ project }: { project: Folder }) {
       </View>
     </Pressable>
     </ContextMenu>
-  );
-}
-
-/** As notas: no projeto, nome e quando; na área, também de que projeto são. */
-function NotesList({ notes, withFolder }: { notes: Note[]; withFolder: boolean }) {
-  const c = useColors();
-  const { folders } = useStore();
-  if (notes.length === 0) {
-    return <Text variant="meta" color="textQuaternary" style={[styles.empty, { borderColor: c.border, borderBottomColor: c.rowLine }]}>Sem notas.</Text>;
-  }
-  return (
-    <View style={[styles.list, { borderTopColor: c.border }]}>
-      {withFolder && (
-        <View style={[styles.noteRow, styles.noteHead, { borderBottomColor: c.border }]}>
-          <Text variant="small" color="textQuaternary" style={[styles.noteCol, { fontWeight: '500' }]}>Nota</Text>
-          <Text variant="small" color="textQuaternary" style={[styles.noteCol, { fontWeight: '500' }]}>Projeto</Text>
-          <Text variant="small" color="textQuaternary" style={{ fontWeight: '500' }}>Editada</Text>
-        </View>
-      )}
-      {notes.map((n) => (
-        <NoteContextMenu key={n.id} note={n} style={[styles.noteFrame, { borderBottomColor: c.rowLine }]}>
-          <Pressable
-            onPress={() => router.navigate(`/note/${n.id}`)}
-            accessibilityRole="link"
-            style={(state) => [styles.noteRow, styles.noteItem, smooth, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
-            <Text variant="body" numberOfLines={1} style={styles.noteCol}>{noteTitle(n)}</Text>
-            {withFolder && <Text variant="row" color="textSecondary" numberOfLines={1} style={styles.noteCol}>{folders.find((f) => f.id === n.folder_id)?.name || '—'}</Text>}
-            <Text variant="meta" color="textTertiary" style={tabular}>{relativeAge(n.updated_at)}</Text>
-          </Pressable>
-        </NoteContextMenu>
-      ))}
-    </View>
   );
 }
 
@@ -528,7 +496,7 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: 8, marginRight: -8, borderRadius: radius.xs },
   list: { borderTopWidth: StyleSheet.hairlineWidth },
-  // Para o fundo da primeira tarefa não se colar ao fio do título.
+  // Para o fundo da primeira linha não se colar ao fio do título.
   taskList: { paddingTop: 4 },
   tasksFooter: { flexDirection: 'row', marginTop: 12, marginLeft: -8 },
   empty: { paddingVertical: 16, paddingHorizontal: 4, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
@@ -542,12 +510,6 @@ const styles = StyleSheet.create({
   track: { flex: 1, height: 3, borderRadius: 2, overflow: 'hidden' },
   pct: { minWidth: 28, textAlign: 'right' },
   logbookLink: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 10, paddingVertical: 4, alignSelf: 'flex-start' },
-  noteRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 38, paddingVertical: 8, paddingHorizontal: 4, borderBottomWidth: StyleSheet.hairlineWidth },
-  noteHead: { minHeight: 0 },
-  // A linha de uma nota: o fio por fora, o fundo do hover arredondado por dentro.
-  noteFrame: { paddingVertical: 2, borderBottomWidth: StyleSheet.hairlineWidth },
-  noteItem: { minHeight: 34, paddingVertical: 6, paddingHorizontal: 8, marginHorizontal: -4, borderRadius: radius.button, borderBottomWidth: 0 },
-  noteCol: { flex: 1, minWidth: 0 },
   headingRow: { flexDirection: 'row', alignItems: 'center', minHeight: 28, marginBottom: 6, gap: space[2] },
   lookButton: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginLeft: -4, marginRight: -2 },
   cardHost: { flex: 1, flexBasis: 0, minWidth: 0, flexDirection: 'row' },

@@ -11,7 +11,7 @@ import { linkedTaskIds, serialize } from '@/lib/markdown';
 import { rememberRecent } from '@/lib/recent';
 import { byOrder, live, useStore } from '@/lib/store';
 import { ParaCategory, type Note } from '@/lib/types';
-import { layout, space } from '@/theme/tokens';
+import { layout, radius, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Anchored, Empty, Field, Icon, IconButton, Menu, MenuItem, Page, Text } from '@/ui';
 
@@ -68,21 +68,19 @@ function NoteEditor({ note }: { note: Note }) {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingBottom: 160 }} keyboardShouldPersistTaps="handled">
-      {/* A barra de cima: de onde se veio, quando se mexeu e as opções. */}
-      <View style={[styles.bar, { paddingHorizontal: space[6], borderBottomColor: c.separator, borderBottomWidth: StyleSheet.hairlineWidth }]}>
-        <Pressable onPress={back} accessibilityRole="link" accessibilityLabel="Voltar às notas" style={(state) => [styles.crumb, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
-          <Text variant="crumb" color="textTertiary">Notas</Text>
+      {/* Por cima, só voltar e as opções: o nome já é o título da página. */}
+      <View style={styles.bar}>
+        <Pressable onPress={back} accessibilityRole="link" accessibilityLabel="Voltar" style={(state) => [styles.crumb, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
+          <Icon name="chevron-back" size={14} color="textTertiary" />
+          <Text variant="control" color="textTertiary">Voltar</Text>
         </Pressable>
-        <Icon name="chevron-forward" size={12} color="textQuaternary" />
-        <Text variant="crumb" numberOfLines={1} style={{ flexShrink: 1, paddingHorizontal: space[1] }}>{note.title.trim() || 'Sem título'}</Text>
         <View style={{ flex: 1 }} />
-        <Text variant="meta" color="textTertiary">Editada {relativeAge(note.updated_at)}</Text>
         <Anchored width={240} trigger={(open) => <IconButton icon="ellipsis-horizontal" label="Mais" size={16} color="textTertiary" onPress={open} />}>
           {(close) => <NoteMenu note={note} close={close} inside />}
         </Anchored>
       </View>
 
-      <View style={[styles.column, { paddingHorizontal: inset, paddingTop: space[10] }]}>
+      <View style={[styles.column, { paddingHorizontal: inset, paddingTop: space[8] }]}>
         <Field
           bare
           variant="largeTitle"
@@ -100,14 +98,14 @@ function NoteEditor({ note }: { note: Note }) {
           style={[styles.title, Platform.OS === 'web' && ({ fieldSizing: 'content' } as TextStyle)]}
         />
 
-        {/* A pasta (com a cor da área) e as tarefas da nota, por baixo do título. */}
-        <View style={styles.chips}>
+        {/* A pasta (com a cor da área), as tarefas da nota e quando se mexeu nela. */}
+        <View style={styles.facts}>
           <Anchored
             width={260}
             trigger={(open) => (
               <Chip onPress={open} label={folder ? `Mudar a pasta, agora ${folder.name}` : 'Escolher a pasta'}>
                 {folder ? <View style={[styles.dot, { backgroundColor: dot }]} /> : <Icon name="folder-outline" size={13} color="textTertiary" />}
-                <Text variant="control" color={folder ? 'textSecondary' : 'textTertiary'} numberOfLines={1}>{folder?.name || 'Sem pasta'}</Text>
+                <Text variant="control" color={folder ? 'textSecondary' : 'textTertiary'} numberOfLines={1}>{folder ? folder.name || 'Sem nome' : 'Pôr numa pasta'}</Text>
               </Chip>
             )}>
             {(close) => (
@@ -119,16 +117,9 @@ function NoteEditor({ note }: { note: Note }) {
               </Menu>
             )}
           </Anchored>
-          {allTasks.length > 0 && (
-            <View style={[styles.chip, { borderColor: c.border }]}>
-              <Icon name="checkmark-circle-outline" size={13} color="textTertiary" />
-              <Text variant="control" color="textSecondary">
-                {open ? `${open} por fazer` : 'Tarefas feitas'}
-              </Text>
-            </View>
-          )}
+          {allTasks.length > 0 && <Text variant="meta" color="textTertiary">{open ? `${open} por fazer` : 'Tarefas feitas'}</Text>}
+          <Text variant="meta" color="textTertiary">Editada {relativeAge(note.updated_at)}</Text>
         </View>
-        <View style={[styles.rule, { backgroundColor: c.separator }]} />
 
         <NoteBody ref={body} note={note} />
       </View>
@@ -137,7 +128,7 @@ function NoteEditor({ note }: { note: Note }) {
   );
 }
 
-/** Uma etiqueta redonda por baixo do título; com `onPress`, abre um menu. */
+/** Um facto por baixo do título que abre um menu: sem contorno, só o fundo do hover. */
 function Chip({ onPress, label, children }: { onPress: (e: GestureResponderEvent) => void; label: string; children: ReactNode }) {
   const c = useColors();
   return (
@@ -145,19 +136,19 @@ function Chip({ onPress, label, children }: { onPress: (e: GestureResponderEvent
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={(state) => [styles.chip, { borderColor: (state as Hover).hovered || state.pressed ? c.borderHover : c.border }]}>
+      style={(state) => [styles.chip, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
       {children}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: space[1], minHeight: 48 },
-  crumb: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 28, paddingHorizontal: space[2], borderRadius: 6 },
-  column: { width: '100%', maxWidth: layout.readingWidth + layout.pageInsetWide * 2, alignSelf: 'center' },
-  title: { fontSize: 34, lineHeight: 42, fontWeight: '700', letterSpacing: -0.7 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2], marginTop: space[3] },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 26, paddingHorizontal: 10, borderRadius: 13, borderWidth: StyleSheet.hairlineWidth },
+  bar: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: space[4] },
+  crumb: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 28, paddingLeft: 6, paddingRight: 10, borderRadius: radius.sm },
+  column: { width: '100%', maxWidth: layout.noteWidth + layout.pageInsetWide * 2, alignSelf: 'center' },
+  title: { fontSize: 30, lineHeight: 38, letterSpacing: -0.7 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[3], marginTop: space[2], marginBottom: space[6] },
+  // Sai para a esquerda para a bolinha ficar alinhada com o título.
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 26, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: radius.sm },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  rule: { height: StyleSheet.hairlineWidth, marginTop: space[6], marginBottom: space[6] },
 });

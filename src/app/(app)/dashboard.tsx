@@ -9,12 +9,12 @@ import { formatDue } from '@/lib/dates';
 import { folderTasks, progress } from '@/lib/folders';
 import { byListOrder, isToday, isUpcoming, when } from '@/lib/lists';
 import { isActiveProject } from '@/lib/projects';
-import { byOrder, live, noteTitle, useStore } from '@/lib/store';
-import { ParaCategory, type Folder, type Note } from '@/lib/types';
+import { byOrder, live, useStore } from '@/lib/store';
+import { ParaCategory, type Folder } from '@/lib/types';
 import { layout, radius, space, tabular } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
 import { Button, Icon, Page, Text, TitleIcon, Touchable } from '@/ui';
-import { NoteContextMenu } from '@/components/NoteMenu';
+import { NoteRow } from '@/components/NoteRow';
 
 const LAST_REVIEW = 'palo.review.last';
 const DAY = 86_400_000;
@@ -247,56 +247,20 @@ function ProjectCard({ project, area, ratio }: { project: Folder; area?: Folder;
   );
 }
 
-/** As últimas notas mexidas, numa tabela: nota, projeto, área e há quanto tempo. */
+/** As últimas notas mexidas, com as mesmas linhas do ecrã das notas. */
 function Notes() {
-  const c = useColors();
-  const { notes, folders } = useStore();
+  const { notes } = useStore();
   const recent = live(notes)
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
     .slice(0, NOTE_ROWS);
-  const where = (n: Note) => {
-    const f = folders.find((x) => x.id === n.folder_id);
-    if (!f) return { project: '—', area: '—' };
-    if (f.category === ParaCategory.Areas) return { project: '—', area: f.name || 'Sem nome' };
-    const area = folders.find((x) => x.id === f.parent_area_id);
-    return { project: f.name || 'Novo projeto', area: area?.name || '—' };
-  };
-
   return (
     <View>
       <SectionHead title="Notas" link={{ label: 'Todas as notas →', href: '/notes' }} />
-      <View style={[styles.tableRow, styles.tableHead, { borderTopColor: c.border, borderTopWidth: 1, borderBottomColor: c.border }]}>
-        <Text variant="label" color="textQuaternary" style={styles.colNote}>Nota</Text>
-        <Text variant="label" color="textQuaternary" style={styles.col}>Projeto</Text>
-        <Text variant="label" color="textQuaternary" style={styles.col}>Área</Text>
-        <Text variant="label" color="textQuaternary" style={styles.colEdited}>Editada</Text>
-      </View>
+      <ListTop />
       {recent.length === 0 && <Quiet>Ainda não há notas.</Quiet>}
-      {recent.map((n) => {
-        const w = where(n);
-        return (
-          <NoteContextMenu key={n.id} note={n}>
-          <Touchable rounded={0} onPress={() => router.navigate(`/note/${n.id}`)} style={[styles.tableRow, styles.tableCell, { borderBottomColor: c.rowLine }]} accessibilityRole="link">
-            <Text variant="row" numberOfLines={1} style={styles.colNote}>{noteTitle(n)}</Text>
-            <Text variant="row" color="textSecondary" numberOfLines={1} style={styles.col}>{w.project}</Text>
-            <Text variant="row" color="textSecondary" numberOfLines={1} style={styles.col}>{w.area}</Text>
-            <Text variant="meta" color="textTertiary" numberOfLines={1} style={[tabular, styles.colEdited]}>{relative(n.updated_at)}</Text>
-          </Touchable>
-          </NoteContextMenu>
-        );
-      })}
+      {recent.map((n) => <NoteRow key={n.id} note={n} place />)}
     </View>
   );
-}
-
-/** "2 min", "3 h", "5 d": a idade curta da tabela das notas. */
-function relative(iso: string) {
-  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  if (mins < 1) return 'agora';
-  if (mins < 60) return `${mins} min`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours} h`;
-  return `${Math.round(hours / 24)} d`;
 }
 
 const styles = StyleSheet.create({
@@ -319,10 +283,4 @@ const styles = StyleSheet.create({
   progress: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 'auto' },
   track: { flex: 1, height: 3, borderRadius: 2, overflow: 'hidden' },
   pct: { minWidth: 26, textAlign: 'right' },
-  tableRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
-  tableHead: { paddingVertical: 8, borderBottomWidth: 1 },
-  tableCell: { paddingVertical: 9, minHeight: 36, borderBottomWidth: StyleSheet.hairlineWidth },
-  colNote: { flex: 2.2 },
-  col: { flex: 1.3 },
-  colEdited: { width: 54, textAlign: 'right' },
 });

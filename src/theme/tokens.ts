@@ -201,6 +201,14 @@ const wideType = {
   badge: { ...font('600'), fontSize: 10.5, lineHeight: 13 },
 } satisfies Record<string, TextStyle>;
 
+/** Dentro de uma nota lê-se e escreve-se: a letra é maior do que na app, e os três títulos distinguem-se do texto. */
+export const noteType = {
+  body: { ...font('400'), fontSize: 15, lineHeight: 24 },
+  h1: { ...font('600'), fontSize: 22, lineHeight: 30, letterSpacing: -0.4 },
+  h2: { ...font('600'), fontSize: 18, lineHeight: 26, letterSpacing: -0.25 },
+  h3: { ...font('600'), fontSize: 15, lineHeight: 24 },
+} satisfies Record<string, TextStyle>;
+
 export type TypeStyle = keyof typeof wideType;
 export type TypeScale = Record<TypeStyle, TextStyle>;
 
@@ -221,6 +229,8 @@ export const layout = {
   rowHeight: 44,
   /** Largura máxima das listas, para não se lerem de ponta a ponta do monitor. */
   readingWidth: 720,
+  /** A coluna de uma nota: linhas curtas, para ler e escrever. */
+  noteWidth: 640,
   sidebarWidth: 224,
   /** A largura do Painel. */
   dashboardWidth: 920,

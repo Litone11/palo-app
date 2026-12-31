@@ -1,172 +1,90 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { relativeAge } from '@/lib/dates';
-import { areaOf } from '@/lib/folders';
-import { linkedTaskIds } from '@/lib/markdown';
-import { byOrder, live, noteExcerpt, noteTitle, useStore } from '@/lib/store';
-import { type Folder, type Note } from '@/lib/types';
-import { layout, radius, space, tabular } from '@/theme/tokens';
+import { NoteRow } from '@/components/NoteRow';
+import { addDays, startOfDay } from '@/lib/dates';
+import { linkedTaskIds, parseLine } from '@/lib/markdown';
+import { live, noteExcerpt, useStore } from '@/lib/store';
+import type { Note } from '@/lib/types';
+import { radius, space } from '@/theme/tokens';
 import { useColors } from '@/theme/theme';
-import { Button, Empty, Field, Icon, Page, Text, TitleIcon, Touchable } from '@/ui';
-import { NoteContextMenu } from '@/components/NoteMenu';
+import { Button, Empty, Field, Icon, Page, SectionHeader, TitleIcon } from '@/ui';
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const smooth = Platform.OS === 'web' ? ({ transitionProperty: 'border-color', transitionDuration: '150ms' } as object) : null;
-type Hover = { pressed: boolean; hovered?: boolean };
 
-const GROUP_GAP = space[8];
-/** Três colunas de pastas. */
-const third = { width: `calc((100% - ${GROUP_GAP * 2}px) / 3)` } as unknown as ViewStyle;
+/** Há quanto tempo se mexeu na nota: os grupos da lista. */
+function period(iso: string, today: Date): string {
+  const at = new Date(iso);
+  if (at >= today) return 'Hoje';
+  if (at >= addDays(today, -7)) return 'Últimos 7 dias';
+  if (at >= addDays(today, -30)) return 'Últimos 30 dias';
+  return 'Mais antigas';
+}
+
+/** A linha do texto onde está o que se procurou; se só o nome bate, a primeira. */
+const foundIn = (note: Note, q: string) =>
+  note.body.split('\n').map((l) => parseLine(l.trim()).text.trim()).find((t) => fold(t).includes(q)) ?? noteExcerpt(note);
 
 /**
- * O painel das notas: as três mais recentes em cartões, e depois todas
- * arrumadas pela pasta onde estão, com as soltas no fim. Com texto na
- * pesquisa, passa a ser só a lista do que bate.
+ * As notas: uma lista só, da última mexida para a mais antiga, cada nota uma
+ * vez. A pesquisa procura no nome, no texto e no nome da pasta.
  */
 export default function Notes() {
+  const c = useColors();
   const { notes, folders, tasks, addNote } = useStore();
   const [query, setQuery] = useState('');
 
   const all = live(notes).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const q = fold(query.trim());
-  const found = q ? all.filter((n) => fold(n.title).includes(q) || fold(n.body).includes(q)) : [];
-  const create = () => router.navigate(`/note/${addNote().id}`);
-  const openCount = (n: Note) => {
-    const ids = new Set(linkedTaskIds(n.body));
-    return tasks.filter((t) => ids.has(t.id) && !t.deleted_at && !t.is_completed).length;
-  };
+  const folderName = (n: Note) => folders.find((f) => f.id === n.folder_id && !f.deleted_at)?.name ?? '';
+  const found = q ? all.filter((n) => [n.title, n.body, folderName(n)].some((s) => fold(s).includes(q))) : [];
+  const undone = new Set(tasks.filter((t) => !t.deleted_at && !t.is_completed).map((t) => t.id));
+  const openCount = (n: Note) => new Set(linkedTaskIds(n.body).filter((id) => undone.has(id))).size;
 
-  // As pastas pela ordem da sidebar; só as que têm notas. As soltas no fim.
-  const groups: { folder: Folder | null; notes: Note[] }[] = live(folders)
-    .sort(byOrder)
-    .map((folder) => ({ folder, notes: all.filter((n) => n.folder_id === folder.id) }))
-    .filter((g) => g.notes.length > 0);
-  const loose = all.filter((n) => !n.folder_id || !folders.some((f) => f.id === n.folder_id && !f.deleted_at));
-  if (loose.length) groups.push({ folder: null, notes: loose });
-
-  const search = (
-    <View style={[styles.search, { width: 240 }]}>
-      <Icon name="search" size={14} color="textTertiary" />
-      <Field bare value={query} onChangeText={setQuery} placeholder="Procurar nas notas" style={{ flex: 1 }} />
-    </View>
-  );
+  const today = startOfDay(new Date());
+  const groups = new Map<string, Note[]>();
+  for (const n of all) {
+    const key = period(n.updated_at, today);
+    groups.set(key, [...(groups.get(key) ?? []), n]);
+  }
 
   return (
     <Page
       title="Notas"
       icon={<TitleIcon name="document-text-outline" />}
-      width={layout.dashboardWidth}
       actions={
         <>
-          {search}
-          <Button kind="primary" icon="add" title="Nova nota" onPress={create} style={styles.newNote} />
+          <View style={[styles.search, { backgroundColor: c.chip }]}>
+            <Icon name="search" size={14} color="textTertiary" />
+            <Field bare value={query} onChangeText={setQuery} placeholder="Procurar nas notas" style={{ flex: 1 }} />
+          </View>
+          <Button kind="primary" icon="add" title="Nova nota" onPress={() => router.navigate(`/note/${addNote().id}`)} style={styles.newNote} />
         </>
       }>
-
       {q ? (
-        <View>
-          {found.map((n) => (
-            <NoteRow key={n.id} note={n} />
-          ))}
-          {found.length === 0 && <Empty icon="search-outline" label="Nenhuma nota tem isto" />}
-        </View>
+        found.length ? (
+          found.map((n) => <NoteRow key={n.id} note={n} excerpt={foundIn(n, q)} place open={openCount(n)} />)
+        ) : (
+          <Empty icon="search-outline" label="Nenhuma nota tem isto" />
+        )
       ) : all.length === 0 ? (
         <Empty icon="document-text-outline" label="Ainda não há notas" />
       ) : (
-        <View style={{ gap: space[8] }}>
-          <View style={{ gap: space[3] }}>
-            <Text variant="label" color="textTertiary">Recentes</Text>
-            <View style={styles.cards}>
-              {all.slice(0, 3).map((n) => (
-                <NoteCard key={n.id} note={n} folders={folders} open={openCount(n)} />
-              ))}
-              {all.length < 3 && Array.from({ length: 3 - all.length }, (_, i) => <View key={i} style={{ flex: 1 }} />)}
-            </View>
-          </View>
-
-          <View style={styles.groups}>
-            {groups.map((g) => (
-              <View key={g.folder?.id ?? 'loose'} style={third}>
-                <GroupHead folder={g.folder} folders={folders} count={g.notes.length} />
-                {g.notes.map((n) => (
-                  <NoteRow key={n.id} note={n} line />
-                ))}
-              </View>
+        [...groups].map(([title, list], i) => (
+          <View key={title}>
+            <SectionHeader title={title} style={[{ paddingBottom: 4 }, i === 0 && { marginTop: 0 }]} />
+            {list.map((n) => (
+              <NoteRow key={n.id} note={n} excerpt={noteExcerpt(n)} place open={openCount(n)} />
             ))}
           </View>
-        </View>
+        ))
       )}
     </Page>
   );
 }
 
-/** A bolinha de uma pasta: a cor da área onde está (as cores só vivem nas áreas). */
-function useDot(folder: Folder | null | undefined, folders: Folder[]) {
-  const c = useColors();
-  if (!folder) return null;
-  return areaOf(folder.id, folders)?.color_hex || c.textQuaternary;
-}
-
-function NoteCard({ note, folders, open }: { note: Note; folders: Folder[]; open: number }) {
-  const c = useColors();
-  const folder = folders.find((f) => f.id === note.folder_id && !f.deleted_at);
-  const dot = useDot(folder, folders);
-  const excerpt = noteExcerpt(note);
-  return (
-    <NoteContextMenu note={note} style={{ flex: 1 }}>
-    <Pressable
-      onPress={() => router.navigate(`/note/${note.id}`)}
-      accessibilityRole="link"
-      style={(state) => [styles.card, smooth, { backgroundColor: c.card, borderColor: (state as Hover).hovered ? c.borderHover : c.border }]}>
-      <Text variant="headline" numberOfLines={1}>{noteTitle(note)}</Text>
-      <Text variant="body" color="textSecondary" numberOfLines={3} style={{ flex: 1 }}>{excerpt || ' '}</Text>
-      <View style={styles.cardFoot}>
-        {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
-        <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1 }}>{folder?.name || 'Sem pasta'}</Text>
-        <View style={{ flex: 1 }} />
-        {open > 0 && <Text variant="meta" color="accentText" style={tabular}>{open} por fazer</Text>}
-        <Text variant="meta" color="textTertiary" style={tabular}>{relativeAge(note.updated_at)}</Text>
-      </View>
-    </Pressable>
-    </NoteContextMenu>
-  );
-}
-
-function GroupHead({ folder, folders, count }: { folder: Folder | null; folders: Folder[]; count: number }) {
-  const dot = useDot(folder, folders);
-  return (
-    <View style={styles.groupHead}>
-      {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
-      <Text variant="label" color="textTertiary" numberOfLines={1} style={{ flex: 1 }}>{folder ? folder.name || 'Sem nome' : 'Sem pasta'}</Text>
-      <Text variant="label" color="textTertiary" style={tabular}>{count}</Text>
-    </View>
-  );
-}
-
-function NoteRow({ note, line }: { note: Note; line?: boolean }) {
-  const c = useColors();
-  return (
-    <NoteContextMenu note={note}>
-    <Touchable
-      onPress={() => router.navigate(`/note/${note.id}`)}
-      style={[styles.row, line && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.separator, borderRadius: 0 }]}>
-      <Text variant="row" numberOfLines={1} style={{ flex: 1 }}>{noteTitle(note)}</Text>
-      <Text variant="meta" color="textTertiary" style={tabular}>{relativeAge(note.updated_at)}</Text>
-    </Touchable>
-    </NoteContextMenu>
-  );
-}
-
 const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: space[2], height: 28, paddingHorizontal: space[3], borderRadius: radius.sm, backgroundColor: 'rgba(128,128,128,0.10)' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: space[2], width: 220, height: 28, paddingHorizontal: space[3], borderRadius: radius.sm },
   newNote: { minHeight: 26, paddingHorizontal: 9, paddingRight: 10, gap: 4 },
-  cards: { flexDirection: 'row', gap: space[3] },
-  card: { flex: 1, minHeight: 150, padding: space[4], gap: space[2], borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
-  cardFoot: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: space[1] },
-  dot: { width: 7, height: 7, borderRadius: 4 },
-  groups: { flexDirection: 'row', flexWrap: 'wrap', columnGap: GROUP_GAP, rowGap: GROUP_GAP },
-  groupHead: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingBottom: space[2] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 36, paddingHorizontal: space[1] },
 });

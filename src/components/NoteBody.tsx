@@ -8,8 +8,8 @@ import { useStore } from '@/lib/store';
 import { ordered, rangeText, replaceRange, type NoteRange, type Pos } from '@/lib/noteRange';
 import type { Note, Task } from '@/lib/types';
 import { webData } from '@/lib/web';
-import { elevation, radius, space, tabular, type TypeScale } from '@/theme/tokens';
-import { useColors, useType } from '@/theme/theme';
+import { elevation, noteType, radius, space, tabular } from '@/theme/tokens';
+import { useColors } from '@/theme/theme';
 import { Icon, Text, useToast, type IconName } from '@/ui';
 
 import { ReorderItem, useReorder } from './Reorder';
@@ -24,7 +24,7 @@ const web = Platform.OS === 'web';
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 type Hover = { pressed: boolean; hovered?: boolean };
 /** O lado dos botões da margem (+ e pega). */
-const HANDLE = 28;
+const HANDLE = 24;
 
 /** Os blocos que o "/" insere, com as palavras por onde se procuram. */
 type Kind = Block['kind'];
@@ -63,8 +63,7 @@ const detached = new Set<string>();
 const stepLeft = (s: string, at: number, word: boolean) => (word ? s.slice(0, at).replace(/[^\s]*\s*$/u, '').length : at - ([...s.slice(0, at)].pop()?.length ?? 0));
 const stepRight = (s: string, at: number, word: boolean) => (word ? s.length - s.slice(at).replace(/^[^\s]*\s*/u, '').length : at + ([...s.slice(at)][0]?.length ?? 0));
 
-const variantOf = (b: Block, type: TypeScale): TextStyle =>
-  b.kind === 'h1' ? type.title : b.kind === 'h2' ? type.headline : b.kind === 'h3' ? { ...type.body, fontFamily: type.rowStrong.fontFamily, fontWeight: type.rowStrong.fontWeight } : type.body;
+const variantOf = (b: Block): TextStyle => (b.kind === 'h1' || b.kind === 'h2' || b.kind === 'h3' ? noteType[b.kind] : noteType.body);
 
 /**
  * O corpo da nota, escrito linha a linha. Cada linha é um campo com o aspeto
@@ -89,7 +88,6 @@ const variantOf = (b: Block, type: TypeScale): TextStyle =>
  */
 export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> }) {
   const c = useColors();
-  const type = useType();
   const store = useStore();
   const lines = note.body.split('\n');
   const blocks = lines.map(parseLine);
@@ -634,14 +632,14 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
         if (hidden[i]) return null;
         const task = taskOf(b);
         const done = b.kind === 'check' && (task ? task.is_completed : b.checked);
-        const style = variantOf(b, type);
+        const style = variantOf(b);
         const gutter = { height: style.lineHeight };
         const embed = b.kind === 'check' && !!task;
         const hints = focused === i && !range ? suggest(i) : [];
         const slash = slashFor(i);
         const s = slot(i);
         const heading = b.kind[0] === 'h' && i > 0 && blocks[i - 1].text !== '';
-        const padTop = embed ? 11 : heading ? space[5] : 4;
+        const padTop = heading ? space[5] : 4;
         return (
           <ReorderItem
             key={i}
@@ -653,21 +651,21 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
               {/* Uma tarefa no texto leva a marca das linhas de tarefa: o clique direito abre o menu dela. */}
               <View
                 {...(embed && task ? webData({ taskId: task.id, noteEmbed: '1' }) : {})}
-                style={[styles.line, heading && styles.heading, embed && [styles.embed, { backgroundColor: c.well, borderColor: c.border }]]}>
+                style={[styles.line, heading && styles.heading]}>
                 {b.kind === 'bullet' ? (
                   <View style={[styles.gutter, gutter]}>
                     <View style={[styles.dot, { backgroundColor: c.textTertiary }]} />
                   </View>
                 ) : b.kind === 'number' ? (
                   <View style={[styles.gutter, gutter]}>
-                    <Text variant="body" color="textTertiary" style={tabular}>{numbers[i]}.</Text>
+                    <Text variant="body" color="textTertiary" style={[noteType.body, tabular]}>{numbers[i]}.</Text>
                   </View>
                 ) : b.kind === 'check' ? (
                   <View style={[styles.gutter, gutter]}>
                     <Checkbox checked={done} onPress={() => toggle(i)} label={b.text || 'Tarefa'} />
                   </View>
                 ) : b.kind === 'quote' ? (
-                  <View style={[styles.quote, { backgroundColor: c.textQuaternary }]} />
+                  <View style={[styles.quote, { backgroundColor: c.control }]} />
                 ) : null}
                 <TextInput
                   ref={(r) => {
@@ -689,7 +687,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
                   style={[
                     style,
                     styles.input,
-                    { color: done || b.kind === 'quote' ? c.textTertiary : c.text },
+                    { color: done ? c.textTertiary : b.kind === 'quote' ? c.textSecondary : c.text },
                     done && styles.done,
                     web && (webInput as TextStyle),
                   ]}
@@ -698,7 +696,7 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
                 {range && i >= range.from.i && i <= range.to.i && (
                   <SelectedText inputs={inputs} i={i} start={i === range.from.i ? range.from.at : 0} end={i === range.to.i ? range.to.at : b.text.length} newline={i < range.to.i} />
                 )}
-                {embed && task && <TaskMeta task={task} onOpen={() => openTaskWhereItLives(frame, task)} />}
+                {embed && task && <TaskMeta task={task} note={note} height={style.lineHeight} active={hover === i || focused === i} onOpen={() => openTaskWhereItLives(frame, task)} />}
               </View>
               {picking === i && focused === i && hints.length === 0 && (
                 <View {...webData({ noteSkip: '1' })} style={[styles.hints, { backgroundColor: c.raised, borderColor: c.border }]}>
@@ -728,13 +726,13 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
 
                 {/* O + e a pega, na margem: só com o rato por cima. */}
                 {s.enabled && (
-                  <View {...webData({ noteSkip: '1' })} style={[styles.handles, { top: padTop + (embed ? 8 : 0) + ((style.lineHeight ?? HANDLE) - HANDLE) / 2, opacity: hover === i || s.dragging ? 1 : 0 }]}>
+                  <View {...webData({ noteSkip: '1' })} style={[styles.handles, { top: padTop + ((style.lineHeight ?? HANDLE) - HANDLE) / 2, opacity: hover === i || s.dragging ? 1 : 0 }]}>
                     <Pressable onPress={() => insertBelow(i)} accessibilityRole="button" accessibilityLabel="Novo bloco por baixo" style={(state) => [styles.handle, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
-                      <Icon name="add" size={20} color="textTertiary" />
+                      <Icon name="add" size={17} color="textTertiary" />
                     </Pressable>
                     {grip(
                       <View accessibilityLabel="Arrastar bloco" style={[styles.handle, { cursor: s.dragging ? 'grabbing' : 'grab' } as object]}>
-                        <Icon name="reorder-two-outline" size={19} color="textTertiary" />
+                        <Icon name="reorder-two-outline" size={16} color="textTertiary" />
                       </View>,
                     )}
                   </View>
@@ -789,8 +787,11 @@ export function NoteBody({ note, ref }: { note: Note; ref?: Ref<NoteBodyHandle> 
 
 
 
-/** À direita de uma tarefa no texto: quando, onde vive, e abrir. */
-function TaskMeta({ task, onOpen }: { task: Task; onOpen: () => void }) {
+/**
+ * À direita de uma tarefa no texto: quando, onde vive (se a nota ou a data não o
+ * disserem já) e, com o rato ou o cursor na linha, abrir.
+ */
+function TaskMeta({ task, note, height, active, onOpen }: { task: Task; note: Note; height?: TextStyle['height']; active: boolean; onOpen: () => void }) {
   const store = useStore();
   const c = useColors();
   const open = !task.is_completed;
@@ -800,7 +801,7 @@ function TaskMeta({ task, onOpen }: { task: Task; onOpen: () => void }) {
   const stepsDone = steps.filter((s) => s.is_done).length;
   const whenColor = overdue ? c.danger : c.textSecondary;
   return (
-    <View style={styles.meta}>
+    <View style={[styles.meta, { height }]}>
       {open && task.when_date ? (
         <View style={styles.when}>
           <Icon name="calendar-outline" size={12} color={overdue ? 'danger' : 'textTertiary'} />
@@ -819,12 +820,12 @@ function TaskMeta({ task, onOpen }: { task: Task; onOpen: () => void }) {
         <Text variant="meta" color="textTertiary" style={tabular}>{stepsDone}/{steps.length}</Text>
       ) : null}
       {open && <PriorityBadge priority={task.priority} />}
-      <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1 }}>{taskPlace(store, task)}</Text>
+      {task.folder_id !== note.folder_id && (task.folder_id || !task.when_date) && <Text variant="meta" color="textTertiary" numberOfLines={1} style={{ flexShrink: 1 }}>{taskPlace(store, task)}</Text>}
       <Pressable
         onPress={onOpen}
         accessibilityRole="button"
         accessibilityLabel="Abrir a tarefa"
-        style={(state) => [styles.open, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
+        style={(state) => [styles.open, { opacity: active ? 1 : 0 }, ((state as Hover).hovered || state.pressed) && { backgroundColor: c.hover }]}>
         <Icon name="arrow-forward" size={13} color="textTertiary" />
       </Pressable>
     </View>
@@ -836,18 +837,15 @@ const webInput = { outlineStyle: 'none', fieldSizing: 'content', resize: 'none' 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 4 },
   heading: { paddingTop: space[5] },
-  gutter: { width: 30, alignItems: 'flex-start', justifyContent: 'center' },
+  gutter: { width: 26, alignItems: 'flex-start', justifyContent: 'center' },
   dot: { width: 5, height: 5, borderRadius: 3, marginLeft: 6 },
   quote: { width: 3, alignSelf: 'stretch', borderRadius: 2, marginRight: space[3] },
   input: { flex: 1, padding: 0, paddingTop: 0, paddingBottom: 0, margin: 0, minWidth: 0 },
   done: { textDecorationLine: 'line-through' },
-  // A tarefa no texto: uma linha com fundo, como um bloco metido na nota.
-  // Com a margem negativa, a caixa fica alinhada com as caixas das outras linhas.
-  embed: { alignItems: 'center', marginVertical: 8, marginLeft: -space[3], paddingVertical: 11, paddingLeft: space[3], paddingRight: space[2], borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   // Fixa por cima do teclado (o `bottom` vem da janela visível).
   lifted: { borderRadius: radius.sm },
   // Na margem, bem fora do bloco: o + e a pega, do tamanho de um botão.
-  handles: { position: 'absolute', left: -84, flexDirection: 'row', alignItems: 'center', gap: 4, height: HANDLE },
+  handles: { position: 'absolute', left: -68, flexDirection: 'row', alignItems: 'center', gap: 2, height: HANDLE },
   handle: { width: HANDLE, height: HANDLE, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
   slash: { position: 'absolute', top: '100%', left: 0, width: 280, marginTop: 2, padding: 4, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   slashItem: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 40, paddingHorizontal: space[2], borderRadius: radius.sm },
@@ -855,7 +853,7 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: space[3], marginLeft: space[4], maxWidth: '55%' },
   when: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 },
   open: { width: 24, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  hints: { marginLeft: 30, marginTop: 2, marginBottom: space[2], padding: 4, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
+  hints: { marginLeft: 26, marginTop: 2, marginBottom: space[2], padding: 4, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   hintHead: { paddingHorizontal: space[2], paddingTop: 4, paddingBottom: 2 },
   hint: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 32, paddingHorizontal: space[2], borderRadius: radius.sm },
 });
