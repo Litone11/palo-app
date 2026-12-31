@@ -795,7 +795,6 @@ function TaskMeta({ task, onOpen }: { task: Task; onOpen: () => void }) {
   const c = useColors();
   const open = !task.is_completed;
   const overdue = !!task.when_date && open && new Date(task.when_date) < new Date(new Date().toDateString());
-  const evening = open && task.when_bucket === 'evening';
   const someday = open && task.when_bucket === 'someday';
   const steps = store.checklist_items.filter((s) => s.task_id === task.id);
   const stepsDone = steps.filter((s) => s.is_done).length;
@@ -804,9 +803,9 @@ function TaskMeta({ task, onOpen }: { task: Task; onOpen: () => void }) {
     <View style={styles.meta}>
       {open && task.when_date ? (
         <View style={styles.when}>
-          <Icon name={evening ? 'moon-outline' : 'calendar-outline'} size={12} color={overdue ? 'danger' : 'textTertiary'} />
+          <Icon name="calendar-outline" size={12} color={overdue ? 'danger' : 'textTertiary'} />
           <Text variant="meta" numberOfLines={1} style={[tabular, { color: whenColor }]}>
-            {formatDue(task.when_date, task.has_when_time)}{evening && !task.has_when_time ? ' à noite' : ''}
+            {formatDue(task.when_date, task.has_when_time)}
           </Text>
         </View>
       ) : someday ? (

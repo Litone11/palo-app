@@ -138,7 +138,7 @@ export const TaskRow = memo(function TaskRow({
   const spoken = [
     task.title || 'Nova tarefa',
     task.is_completed ? 'concluída' : null,
-    today && !task.is_completed ? (task.when_bucket === 'evening' ? 'esta noite' : 'hoje') : null,
+    today && !task.is_completed ? 'hoje' : null,
     showWhen ? formatDue(task.when_date!, task.has_when_time) : null,
     folderName ?? null,
     stepsTotal ? `${stepsDone} de ${stepsTotal} passos` : null,
@@ -169,7 +169,7 @@ export const TaskRow = memo(function TaskRow({
         onAccessibilityAction={(e) => handlers.action(task, e.nativeEvent.actionName)}>
         <Checkbox checked={task.is_completed} onPress={() => handlers.toggle(task)} label={task.title || 'Nova tarefa'} />
         <View style={styles.rowBody}>
-          {showStar && <Icon name={task.when_bucket === 'evening' ? 'moon-outline' : 'star-outline'} size={13} color="textTertiary" />}
+          {showStar && <Icon name="star-outline" size={13} color="textTertiary" />}
           <Text
             variant="row"
             color={task.is_completed ? 'doneText' : 'text'}
@@ -212,7 +212,7 @@ export function QuickAdd({ defaults = {}, placeholder }: { defaults?: Partial<Ta
   const parsed = text.trim() ? parseQuickAdd(text, live(folders).filter((f) => !f.completed_at)) : null;
   const hints = parsed
     ? [
-        parsed.when_bucket === 'evening' ? 'Esta noite' : parsed.when_date && formatDue(parsed.when_date, parsed.has_when_time),
+        parsed.when_date && formatDue(parsed.when_date, parsed.has_when_time),
         parsed.folder_id && folders.find((f) => f.id === parsed.folder_id)?.name,
         parsed.priority < 4 && `P${parsed.priority}`,
         parsed.recurrence && recurrenceName(parsed.recurrence),
@@ -221,13 +221,12 @@ export function QuickAdd({ defaults = {}, placeholder }: { defaults?: Partial<Ta
 
   const submit = () => {
     if (!parsed || !parsed.title) return;
-    const decided = parsed.when_date || parsed.when_bucket;
     addTask({
       ...defaults,
       title: parsed.title,
       priority: parsed.priority < 4 ? parsed.priority : (defaults.priority ?? 4),
       recurrence: parsed.recurrence ?? defaults.recurrence ?? null,
-      ...(decided ? { when_date: parsed.when_date, when_bucket: parsed.when_bucket, has_when_time: parsed.has_when_time } : {}),
+      ...(parsed.when_date ? { when_date: parsed.when_date, has_when_time: parsed.has_when_time } : {}),
       ...(parsed.folder_id ? { folder_id: parsed.folder_id, heading_id: null } : {}),
     });
     setText('');
@@ -546,7 +545,7 @@ export function EditorBody({ task, onClose, onTrash, inline, pop }: { task: Task
   const folderLabel = folder ? (heading ? `${folder.name} › ${heading.title || 'Secção'}` : folder.name) : 'Sem pasta';
 
   const whenLabel = whenText(task);
-  const whenIcon: IconName = task.when_bucket === 'evening' ? 'moon-outline' : task.has_when_time ? 'time-outline' : 'calendar-outline';
+  const whenIcon: IconName = task.has_when_time ? 'time-outline' : 'calendar-outline';
   const notesOpen = showNotes || !!task.notes;
   const stepsOpen = showSteps || steps.length > 0;
   const meta = [whenLabel, task.recurrence ? recurrenceName(task.recurrence) : null].filter(Boolean).join(' · ');

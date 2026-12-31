@@ -1,11 +1,10 @@
 import { addDays, startOfDay } from './dates';
-import type { Folder, Priority, Recurrence, WhenBucket } from './types';
+import type { Folder, Priority, Recurrence } from './types';
 
 export type ParsedTask = {
   title: string;
   when_date: string | null;
   has_when_time: boolean;
-  when_bucket: WhenBucket | null;
   priority: Priority;
   folder_id: string | null;
   recurrence: Recurrence | null;
@@ -20,7 +19,6 @@ const strip = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerC
 /**
  * Linguagem natural do quick-add, como no ⌘K da app Swift:
  * "ligar ao banco amanhã 15h p1 #casa" → título, quando, hora, prioridade, pasta.
- * Também percebe "esta noite".
  */
 export function parseQuickAdd(input: string, folders: Folder[], now = new Date()): ParsedTask {
   let text = ` ${input.trim()} `;
@@ -29,7 +27,6 @@ export function parseQuickAdd(input: string, folders: Folder[], now = new Date()
   let priority: Priority = 4;
   let folderId: string | null = null;
   let recurrence: Recurrence | null = null;
-  let bucket: WhenBucket | null = null;
 
   const take = (re: RegExp, fn: (m: RegExpMatchArray) => void) => {
     const m = text.match(re);
@@ -58,10 +55,6 @@ export function parseQuickAdd(input: string, folders: Folder[], now = new Date()
   take(/\s(dias úteis|dias uteis)(?=\s)/i, () => (recurrence = { kind: 'weekdays' }));
 
   const today = startOfDay(now);
-  take(/\s(esta noite|hoje à noite|hoje a noite|logo à noite)(?=\s)/i, () => {
-    date = today;
-    bucket = 'evening';
-  });
   take(/\s(hoje)(?=\s)/i, () => (date = today));
   take(/\s(depois de amanhã|depois de amanha)(?=\s)/i, () => (date = addDays(today, 2)));
   take(/\s(amanhã|amanha)(?=\s)/i, () => (date = addDays(today, 1)));
@@ -89,7 +82,6 @@ export function parseQuickAdd(input: string, folders: Folder[], now = new Date()
     title: text.replace(/\s+/g, ' ').trim(),
     when_date: date ? (date as Date).toISOString() : null,
     has_when_time: hasTime,
-    when_bucket: bucket,
     priority,
     folder_id: folderId,
     recurrence,

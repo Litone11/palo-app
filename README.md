@@ -40,7 +40,7 @@ browser.
 - **Painel** — o dia num relance: o que é para hoje, o que vem aí, os
   projetos a correr e as últimas notas.
 - **Entrada, Hoje e Em breve** — o que ainda não foi arrumado, o que se decidiu
-  fazer hoje (e esta noite), e um calendário com vista de dia, semana, mês ou
+  fazer hoje, e um calendário com vista de dia, semana, mês ou
   lista.
 - **Projetos e áreas** — cada projeto com secções, progresso e as notas dele;
   as áreas juntam os projetos e têm a sua cor.

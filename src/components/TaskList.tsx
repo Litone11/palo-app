@@ -69,7 +69,7 @@ function dropTargetAt(x: number, y: number, dragged: string): DropTarget | null 
 
 /**
  * O que cada secção com `zone` muda numa tarefa que lá se larga (a secção do
- * projeto, hoje ou esta noite). Uma secção não conhece as outras: lê daqui.
+ * projeto). Uma secção não conhece as outras: lê daqui.
  */
 const zones = new Map<string, Partial<Task>>();
 
@@ -142,8 +142,8 @@ type Drag = { id: string; from: number; target: number; h: number };
  * rato e as outras afastam-se para lhe dar lugar.
  *
  * Com `zone`, a secção também recebe tarefas arrastadas de outra secção da
- * página: largada lá, a tarefa ganha o `patch` (a secção do projeto, hoje ou
- * esta noite) e fica no sítio onde se largou. `empty` é o que se lê numa
+ * página: largada lá, a tarefa ganha o `patch` (a secção do projeto)
+ * e fica no sítio onde se largou. `empty` é o que se lê numa
  * secção vazia, para haver onde largar.
  */
 export function TaskSection({

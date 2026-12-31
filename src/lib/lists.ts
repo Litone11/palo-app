@@ -32,8 +32,6 @@ export const isInbox = (t: Task) => open(t) && !t.folder_id && !t.when_date;
 /** Marcada para hoje, ou para um dia que já passou. */
 export const isToday = (t: Task, now = new Date()) => open(t) && onOrBefore(t.when_date, now);
 
-export const isEvening = (t: Task, now = new Date()) => isToday(t, now) && t.when_bucket === 'evening';
-
 /** Com "quando" num dia que ainda não chegou. */
 export const isUpcoming = (t: Task, now = new Date()) =>
   open(t) && !isToday(t, now) && !!t.when_date && startOfDay(new Date(t.when_date)).getTime() > dayStart(now);
@@ -49,10 +47,9 @@ export function inList(t: Task, list: SystemList, now = new Date()): boolean {
   }
 }
 
-/** Valores para pôr uma tarefa em "Hoje", "Esta noite" ou "Amanhã", ou tirar-lhe a data. */
+/** Valores para pôr uma tarefa em "Hoje" ou "Amanhã", ou tirar-lhe a data. */
 export const when = {
   today: () => ({ when_date: startOfDay(new Date()).toISOString(), when_bucket: null, has_when_time: false }),
-  evening: () => ({ when_date: startOfDay(new Date()).toISOString(), when_bucket: 'evening' as const, has_when_time: false }),
   tomorrow: () => ({ when_date: addDays(startOfDay(new Date()), 1).toISOString(), when_bucket: null, has_when_time: false }),
   clear: () => ({ when_date: null, when_bucket: null, has_when_time: false }),
   on: (d: Date) => ({ when_date: startOfDay(d).toISOString(), when_bucket: null, has_when_time: false }),

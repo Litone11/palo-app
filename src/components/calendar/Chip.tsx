@@ -151,8 +151,6 @@ export function EventChip({ entry, compact }: { entry: Entry; compact?: boolean 
             <Icon name="repeat" size={10} color={faint} />
             <Text variant="small" color={faint} style={styles.meta}>{recurrenceName(task.recurrence)}</Text>
           </View>
-        ) : task.when_bucket === 'evening' ? (
-          <Text key="evening" variant="small" color={faint} style={styles.meta}>Esta noite</Text>
         ) : null,
         note && <NoteLink key="note" note={note} color={soft} />,
       ].filter(Boolean);

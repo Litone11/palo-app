@@ -46,7 +46,7 @@ export type Folder = {
   deleted_at: string | null;
 };
 
-/** "Esta noite" é hoje mas para depois. "someday" só aparece em dados antigos e conta como sem data. */
+/** Só aparece em dados antigos: "evening" conta como um dia normal e "someday" como sem data. */
 export type WhenBucket = 'evening' | 'someday';
 
 export type Task = {

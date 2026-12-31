@@ -24,7 +24,6 @@ const at = (d: Date, m: number) => new Date(d.getFullYear(), d.getMonth(), d.get
 export function whenText(t: When): string | null {
   if (!t.when_date) return null;
   const d = new Date(t.when_date);
-  if (t.when_bucket === 'evening' && sameDay(d, new Date())) return 'Esta noite';
   if (!t.has_when_time) return formatDue(t.when_date, false);
   const start = d.getHours() * 60 + d.getMinutes();
   return `${formatDue(t.when_date, false)}, ${clock(start)}–${endClock(Math.min(DAY_END, start + (t.duration ?? DEFAULT_SPAN)))}`;
@@ -33,7 +32,7 @@ export function whenText(t: When): string | null {
 /** O botão do "Quando" e o seletor por baixo dele: no editor e no calendário é este. */
 export function WhenButton({ task, onChange }: { task: When; onChange: (patch: Partial<Task>) => void }) {
   const label = whenText(task);
-  const icon: IconName = task.when_bucket === 'evening' ? 'moon-outline' : task.has_when_time ? 'time-outline' : 'calendar-outline';
+  const icon: IconName = task.has_when_time ? 'time-outline' : 'calendar-outline';
   return (
     <Anchored width={300} trigger={(open) => <ToolChip icon={icon} label={label ?? 'Quando'} active={!!label} onPress={open} />}>
       {(close) => <WhenPicker value={task} onChange={onChange} onClose={close} />}
@@ -42,7 +41,7 @@ export function WhenButton({ task, onChange }: { task: When; onChange: (patch: P
 }
 
 /**
- * O seletor do "quando", o mesmo em todo o lado: três atalhos, o mês, e a
+ * O seletor do "quando", o mesmo em todo o lado: dois atalhos, o mês, e a
  * hora com início, fim e duração. Sem `value` (várias tarefas de uma vez)
  * não há hora, e escolher um dia fecha logo.
  */
@@ -57,10 +56,8 @@ export function WhenPicker({ value, onChange, onClose }: { value: When | null; o
   };
   // Mudar de dia guarda a hora que já tinha.
   const onDay = (d: Date): Partial<Task> => (start === null ? when.on(d) : { when_date: at(d, start), when_bucket: null, has_when_time: true });
-  const evening = value?.when_bucket === 'evening';
   const quick: { icon: IconName; label: string; active: boolean; patch: Partial<Task> }[] = [
-    { icon: 'star-outline', label: 'Hoje', active: !!date && !evening && sameDay(date, today), patch: onDay(today) },
-    { icon: 'moon-outline', label: 'Esta noite', active: evening, patch: when.evening() },
+    { icon: 'star-outline', label: 'Hoje', active: !!date && sameDay(date, today), patch: onDay(today) },
     { icon: 'sunny-outline', label: 'Amanhã', active: !!date && sameDay(date, addDays(today, 1)), patch: onDay(addDays(today, 1)) },
   ];
 

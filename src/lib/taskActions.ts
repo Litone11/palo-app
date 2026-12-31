@@ -6,7 +6,7 @@ import { when } from './lists';
 import { useStore } from './store';
 import type { Task } from './types';
 
-export type WhenChoice = 'today' | 'evening' | 'tomorrow' | 'clear';
+export type WhenChoice = 'today' | 'tomorrow' | 'clear';
 
 /**
  * O que se faz a uma ou várias tarefas de uma vez: o menu de contexto, a

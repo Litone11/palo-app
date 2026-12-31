@@ -58,7 +58,7 @@ export function demoData(): Data {
     task('Rever o orçamento da transportadora', { when_date: iso(today), folder_id: mudanca.id, notes: 'Comparar com a segunda proposta.' }),
     task('Responder ao email da Ana', { when_date: iso(new Date(today.getFullYear(), today.getMonth(), today.getDate(), 15)), has_when_time: true, duration: 45 }),
     task('Ir ao ginásio', { when_date: iso(today), recurrence: { kind: 'weekdays' } }),
-    task('Ler um capítulo', { when_date: iso(today), when_bucket: 'evening' }),
+    task('Ler um capítulo', { when_date: iso(today) }),
     task('Enviar faturas de novembro', { when_date: iso(addDays(today, -2)), folder_id: trabalho.id }),
     task('Wireframes da página inicial', { when_date: iso(addDays(today, 1)), folder_id: site.id, heading_id: design.id }),
     task('Escolher tipografia', { when_date: iso(addDays(today, 3)), folder_id: site.id, heading_id: design.id }),
